@@ -4,125 +4,156 @@
 **Goal:** Build the guided workout screen, set entry UI, rest timer, and integrate with Phase 1 prescription engine.
 
 **Date:** 2026-05-15  
-**Status:** Context captured, ready for research and planning
+**Status:** Context updated — ready for research and planning
 
 ---
 
-## Domain
+<domain>
+## Phase Boundary
 
 Workout Logging UI is the primary user-facing feature. It delivers:
 
 - Home screen: Current block/week, TM grid, 4 day buttons with completion tracking (checkmarks), TM settings
-- Workout screen: Guided section flow (T1 warmup → T1 RM → T1 drops → T2a → T3A/3B → notes)
+- Workout screen: Guided section flow (T1 warmup → T1 RM → T1 drops → T2a → T3A/T3B superset → notes)
 - Section collapse/expand: Auto-collapse on completion, manual toggle always available
 - Set entry: Row-based UI with inline inputs [Weight] [Reps] [RPE] [Delete]; native keyboard on tap
-- Rest timer: FAB in bottom right (configurable to turn off); tap to expand/collapse, always closeable
+- Rest timer: FAB in bottom right (configurable to turn off); tap to expand/collapse
 - PR celebration: Modal shown on new PRs after workout submit
 - Settings screen: TM editing with warning during active block
 
 Offline-first data (localStorage draft + write queue) is Phase 4. Phase 2 assumes online/server-connected operation for testing.
 
----
+</domain>
 
-## Canonical References
+<decisions>
+## Implementation Decisions
 
-Downstream agents must read before acting:
+### Visual Design Language
 
-- `.planning/PROJECT.md` — Project context, core value, builder profile
-- `.planning/REQUIREMENTS.md` — Full v1 requirements, including all UI/UX specs (UI-01 through UI-10)
-- `.planning/ROADMAP.md` — Phase structure, Phase 2 success criteria
-- `.planning/phases/1-prescription-engine/1-CONTEXT.md` — Phase 1 decisions (T2a calculation, error handling, block transition workflow)
-- `requirements.md` (at repo root) — User's original detailed program spec
+- **D-01:** Dark theme. Background `#111111`, primary text `#f0f0f0`, secondary text `#888888`.
+- **D-02:** Accent color: electric blue `#3b82f6`. Used for buttons, active states, highlights, timer, PR badges.
+- **D-03:** Typography: system font stack — `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`. No external font CDN (aligns with no-build-step decision).
+- **D-04:** Minimum font size 14px everywhere (per UI-04). RM attempt display uses large text (32px+).
+- **D-05:** All tap targets minimum 44px height (per UI-03).
 
----
+### Empty State / First Load
 
-## Code Context
-
-Phase 1 creates `api/main.py` with FastAPI endpoints. Phase 2 creates:
-
-- `index.html` — Single-page application with all HTML/CSS/JS inline
-- Sections: Home view, Workout view, Settings view, PR board view (v3), Block history (v3)
-- localStorage for draft workout state (per Phase 4 design)
-- Fetch calls to Phase 1 API endpoints (prescription, workout submit, block info)
-
-**Key patterns from Phase 1 to use in Phase 2:**
-- Response structure: JSON with ISO 8601 timestamps, clear field names
-- Error codes: 4xx for client errors, 5xx for server
-- Async/await for all API calls; graceful offline behavior (phase 4 escalates with service worker)
-
----
-
-## Locked Decisions
+- **D-06:** When no active block exists, home screen renders with `---` placeholders in block/week and TM grid.
+- **D-07:** A single prominent "▶ Start Block 1" button (accent color) replaces the 4 day buttons.
+- **D-08:** Tapping "Start Block 1" opens a TM entry form (T1 TMs + T2a starting weights); on submit calls `POST /api/v1/blocks` and transitions to the normal home screen.
+- **D-09:** "View PRs" and "Block History" buttons remain visible in empty state (they gracefully show empty states).
 
 ### Section Collapse/Expand Behavior
 
-**Decision:** Sections auto-collapse on completion; manual toggle always available.
-
-**Behavior:**
-- When section complete (all inputs valid and user submits), header collapses the section automatically
-- User can tap section header anytime to toggle expanded/collapsed state
-- Collapsed state shows section name + checkmark or summary (e.g., "T1 Warmup: 2x5@45%")
-- All sections remain editable after collapse (no read-only state)
-
-**Why:** Auto-collapse provides clear progression feedback while manual toggle allows user to re-visit/adjust earlier sections without friction.
+- **D-10:** Sections auto-collapse on completion; manual toggle always available via section header tap.
+- **D-11:** Collapsed state shows section name + checkmark and a brief summary (e.g., "T1 Warmup: 4 sets complete").
+- **D-12:** All sections remain fully editable after collapse — no read-only lock.
+- **D-13:** Sections render in order: T1 Warmup → T1 RM → T1 Drops → T2a → T3 Superset → Notes → Complete.
 
 ### Set Input UI Pattern
 
-**Decision:** Row-based structure with native keyboard interaction.
+- **D-14:** Row-based structure: `Set N: [Weight] [Reps] [RPE] [Delete]` per row.
+- **D-15:** `<input type="number" inputmode="decimal">` for weight; `inputmode="numeric"` for reps and RPE.
+- **D-16:** Browser/OS handles all numeric keyboard UX. No custom number pickers.
+- **D-17:** Delete removes the set row immediately; no undo.
 
-**Layout:**
-```
-Set 1: [Weight] [Reps] [RPE] [Delete]
-Set 2: [Weight] [Reps] [RPE] [Delete]
-Set 3: [Weight] [Reps] [RPE] [Delete]
-```
+### Drop Set Calculation UX
 
-**Interaction:**
-- Tap any input field (weight, reps, RPE) → native numeric keyboard picker appears
-- Input type `<input type="number" inputmode="decimal">` for weight; `inputmode="numeric"` for reps/RPE
-- Browser/OS handles all picker UX (increment buttons, haptics, decimal support)
-- Delete button removes set from UI; no undo
+- **D-18:** After T1 RM weight+reps are logged, the T1 Drops section auto-expands below with calculated weights pre-filled.
+- **D-19:** Pre-filled weight fields use the editable default pattern: focusing a weight field clears it for manual override; blurring without input restores the calculated value. This lets users quickly accept the calculation (just enter reps) or override any individual drop weight without friction.
+- **D-20:** Final drop set is AMRAP — marked with an asterisk or "AMRAP" label; reps are required before the section can be marked complete.
+- **D-21:** Calculation is client-side, real-time. No API round-trip needed (prescription data already loaded).
 
-**Why:** Row-based is compact and scannable (aligns with gym notebook experience). Native keyboard is fast, familiar, and requires no custom code.
+### T3 Superset Display
 
-### Rest Timer Placement & Toggle
+- **D-22:** T3A and T3B appear together in a single "T3 Superset" collapsible section.
+- **D-23:** Inside the section: T3A exercise block, a visual divider ("⁓⁓ superset pair ⁓⁓"), then T3B exercise block.
+- **D-24:** One shared rest timer at the bottom of the T3 Superset section (not the global FAB — within the section).
+- **D-25:** Nordic curl negatives (T3A on squat day) use the quality-rating variant: `[reps] [slow/moderate/fast]` selector instead of weight field.
 
-**Decision:** Floating Action Button (FAB) in bottom right, configurable to disable globally.
+### Rest Timer (FAB)
 
-**Placement:**
-- FAB appears bottom-right corner of workout screen
-- Always visible when scrolling through sets
-- 56px diameter (Material Design standard)
-- Shows current timer state (stopped: "0:00", running: "2:45", done: checkmark)
-
-**Toggle behavior:**
-- Tap FAB to expand into full timer UI (start/pause/reset buttons, preset intervals 30s/1m/3m/4m, custom input)
-- Tap again to collapse back to FAB
-- Always closeable; timer doesn't auto-expand on set completion
-
-**Global configuration:**
-- Settings screen includes toggle: "Show rest timer FAB" (default: on)
-- When disabled, FAB hidden entirely; user tracks rest manually
-
-**Why:** FAB is minimal and doesn't interrupt workflow. Configurable means power users can disable if they prefer manual tracking. Tap-control gives user agency.
+- **D-26:** Floating Action Button (FAB), 56px diameter, bottom-right of workout screen.
+- **D-27:** Shows current timer state: stopped ("0:00"), running ("2:45"), done (checkmark).
+- **D-28:** Tap to expand: shows start/pause/reset, presets (30s, 1m, 3m, 4m), custom input.
+- **D-29:** Global setting in Settings screen: "Show rest timer FAB" (default: on). When off, FAB hidden entirely.
 
 ### Home Screen Day Tracking
 
-**Decision:** Checkmarks on day buttons; allow restart with confirmation dialog.
+- **D-30:** Each day button (Squat, Bench, Deadlift, OHP) shows a checkmark (✓) or filled accent dot when logged this week.
+- **D-31:** Tapping a logged day shows modal: "You already logged [Day] this week. Start again?" with Cancel / Confirm.
+- **D-32:** Confirm navigates to fresh workout screen (Phase 4 will add draft recovery; Phase 2 starts fresh).
 
-**Visual indicator:**
-- Each day button (Squat, Bench, Deadlift, OHP) displays a checkmark (✓) or filled circle when a workout exists for that day this week
-- Checkmark overlaid on button or beside label (design details in Phase 2 planning)
-- Non-logged days show no indicator
+### Claude's Discretion
 
-**Duplicate day (restart) behavior:**
-- User can tap a day that's already logged this week
-- Modal confirmation appears: "You already logged [Day] this week. Start again?"
-  - "Cancel" → dismiss modal, stay on home screen
-  - "Confirm" → navigate to workout screen with existing workout loaded (Phase 4: draft recovery) or blank form (Phase 2: fresh start)
-- API accepts overwrites (no rejection); frontend provides UX guard
+- Exact layout of the home screen TM grid (2×2 is implied by UI-01 but exact styling is open).
+- Loading state treatment: simple spinner or skeleton is fine; no specific preference stated.
+- Error display for API failures: standard alert/toast pattern; specifics left to planner.
+- Navigation between Home / Workout / Settings: single-page view switching (show/hide) is consistent with the no-build-step, single `index.html` decision.
 
-**Why:** Checkmarks are instant visual feedback. Confirmation dialog prevents accidental restarts while honoring permissive error handling from Phase 1.
+</decisions>
+
+<canonical_refs>
+## Canonical References
+
+**Downstream agents MUST read these before planning or implementing.**
+
+### Project Context
+- `.planning/PROJECT.md` — Project context, core value, builder profile, hosting infrastructure
+- `.planning/REQUIREMENTS.md` — Full v1 requirements, including all UI/UX specs (UI-01 through UI-10, LOG-01 through LOG-11)
+- `.planning/ROADMAP.md` — Phase structure, Phase 2 success criteria, dependencies between phases
+
+### Prior Phase Decisions
+- `.planning/phases/1-prescription-engine/1-CONTEXT.md` — Phase 1 decisions: T2a calculation, error handling, block transition workflow, API response structure
+
+### Program Specification
+- `requirements.md` (at repo root) — User's original detailed program spec (T2a TM rules, RM calculation logic, T3 superset structure)
+
+</canonical_refs>
+
+<code_context>
+## Existing Code Insights
+
+### Phase 1 Creates (Phase 2 Consumes)
+- `api/main.py` — FastAPI application with all endpoints; Phase 2 fetches from it
+- Response structure: JSON with ISO 8601 timestamps, clear field names
+- Error responses: JSON `{"error": "message", "code": "ERROR_CODE"}`
+
+### Key API Calls Phase 2 Makes
+1. `GET /api/v1/blocks/{block_id}` — Current block info (week, day, TM values) for home screen
+2. `GET /api/v1/prescription/{week}/{day}` — Full workout prescription for workout screen
+3. `POST /api/v1/workouts` — Submit completed workout; returns any new PRs
+4. `PUT /api/v1/blocks/{block_id}/transition-to-block-2` — Called from home screen when user starts Block 2
+5. `POST /api/v1/blocks` — Called on first-load TM entry to create the initial block
+
+### Phase 2 Creates
+- `index.html` — Single-page application with all HTML/CSS/JS inline; no build step
+- Views: Home, Workout, Settings (PR board and Block History are Phase 3)
+
+### Established Patterns
+- No framework: vanilla HTML/CSS/JS — no React, no Vue, no bundler
+- Single `index.html` — everything inline or referenced from nginx static serving
+- Async/await for all API calls; graceful error display (offline resilience is Phase 4)
+
+</code_context>
+
+<specifics>
+## Specific Ideas
+
+- **Drop set editable defaults:** Focus a pre-filled weight field → clears for typing; blur without input → restores calculated weight. This is the key interaction for the drop set UX.
+- **T3 Nordic curl quality:** Quality selector should be a button group or segmented control (`[slow] [moderate] [fast]`), not a text field — one-tap selection is faster in a garage gym.
+- **FAB timer always visible:** Timer FAB should stay visible while scrolling through the workout screen (position: fixed or sticky).
+
+</specifics>
+
+<deferred>
+## Deferred Ideas
+
+- **Per-movement weight history** — Show previous weights for reference before logging; logged as v2 backlog
+- **Exercise substitution UI** — Swap T2a/T3 exercises per day; out of scope for v1
+- **Offline draft recovery** — localStorage draft restoration on reload is Phase 4, not Phase 2
+
+</deferred>
 
 ---
 
@@ -130,47 +161,18 @@ Set 3: [Weight] [Reps] [RPE] [Delete]
 
 Researcher should investigate and report back:
 
-1. **Native keyboard behavior on iOS vs Android** — Do numeric pickers behave consistently? Any issues with decimal input for weights? Does inputmode work on all browsers/devices?
-
-2. **PWA installation and native controls** — When app is installed as PWA (home screen icon), do native numeric keyboards still appear? Any differences vs. browser tab?
-
-3. **Gym usability patterns** — Are row-based set inputs and checkmarks actually optimal for mobile under real conditions (sweat, gloves, one-handed use)? Any accessibility concerns?
-
----
-
-## Deferred Ideas (Not Phase 2)
-
-These came up during discussion but belong in later phases:
-
-- **Per-movement weight history** — Show previous weights for reference; logged as v2 backlog
-- **Exercise substitution UI** — Let users swap T2a/T3 exercises per day; out of scope for v1
-
----
-
-## Integration Points with Phase 1
-
-**API calls Phase 2 makes to Phase 1:**
-
-1. `GET /api/v1/blocks/{block_id}` — Fetch current block info (week, day, TM values)
-2. `GET /api/v1/prescription/{week}/{day}` — Fetch prescribed weights and structure for workout screen
-3. `POST /api/v1/workouts` — Submit completed workout with all set data
-4. `GET /api/v1/blocks/{block_id}/summary` — For block summary before Phase 4 PR board (Phase 3)
-5. `PUT /api/v1/blocks/{block_id}/transition-to-block-2` — Called when user clicks "Start Block 2" on home screen
-
-**Data structure expectations from Phase 1:**
-- Block state includes: `block_number`, `current_week`, `status` (active/complete)
-- Prescription includes: T1 RM target, drop set percentages, drop set counts, T2a prescribed weights per movement
-- Response timestamps: ISO 8601 format
-- Error responses: JSON `{"error": "message", "code": "ERROR_CODE"}`
+1. **Native keyboard behavior on iOS vs Android** — Do numeric pickers behave consistently? Any issues with decimal input for weights? Does `inputmode` work on all browsers/devices?
+2. **PWA installation and native controls** — When app is installed as PWA, do native numeric keyboards still appear?
+3. **Editable default input pattern** — What's the cleanest vanilla JS implementation of "clear on focus, restore on blur if empty"? Any gotchas with mobile keyboard events?
 
 ---
 
 ## Summary for Downstream Agents
 
-**Researcher:** Focus on native keyboard behavior across iOS/Android, PWA installation gotchas, and gym usability patterns for set entry UI.
+**Researcher:** Focus on native keyboard behavior across iOS/Android/PWA, the editable default input pattern implementation, and any T3 superset UX patterns in other logging apps.
 
-**Planner:** Sections auto-collapse on completion with manual toggle. Set entry is row-based with native keyboard. Rest timer is FAB (configurable). Home screen shows checkmarks; duplicate day allows restart with confirmation. Design the UI with these contracts in mind.
+**Planner:** Dark theme with electric blue accent, system fonts. Empty state uses "Start Block 1" CTA. Sections auto-collapse. Set entry is row-based with native keyboard. Drop sets auto-expand with editable defaults. T3 is one unified superset section with shared timer. Rest timer is a FAB. Design the UI with these constraints in mind.
 
 ---
 
-*Last updated: 2026-05-15 — Phase 2 context captured*
+*Last updated: 2026-05-15 — Phase 2 context updated with visual design, empty state, drop set UX, and T3 superset decisions*
