@@ -28,13 +28,22 @@ Each phase is shippable and immediately valuable. Phase 1 allows manual testing 
 
 **Requirements Mapped:**
 - PROG-01 through PROG-10 (all program logic)
+- API-01 (healthcheck — Phase 4 infra prep, built with the scaffold)
 - API-02, API-03, API-04, API-06, API-07, API-08, API-09 (block management endpoints)
+- API-10 (workout logging — needed for rep-max maintenance and prescription PR data)
 - API-15 (prescription endpoint)
 
 **Key Decisions:**
 - Prescription endpoint is most complex; build and test first before frontend integration
 - Block 2 drop-set calculation must happen client-side (real-time after RM logged)
 - T2a percentage table and rounding rules (5 lbs for barbell, 2.5 lbs for per-hand DB) centralized on server
+
+**Plans:** 5 plans across 4 waves
+- [ ] 1-01-PLAN.md — API scaffold, SQLite schema (six tables), DB connection layer, health endpoint
+- [ ] 1-02-PLAN.md — Pure prescription layer: program tables, calculate_t2a_weight, prescription assembly
+- [ ] 1-03-PLAN.md — Block lifecycle endpoints (create, current, by-id, advance-week, complete, t2a-tms)
+- [ ] 1-04-PLAN.md — Prescription, t2a-weights, workout-logging, and atomic Block 1→2 transition endpoints
+- [ ] 1-05-PLAN.md — Exhaustive unit + integration test suite (all 12 weeks, both blocks, 4 lifts)
 
 ---
 
@@ -163,4 +172,4 @@ These are deferred to post-v1:
 
 ---
 
-*Last updated: 2026-05-15 — Initial roadmap created*
+*Last updated: 2026-05-15 — Phase 1 planned (5 plans, 4 waves)*
