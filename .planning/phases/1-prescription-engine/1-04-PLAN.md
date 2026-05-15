@@ -55,6 +55,7 @@ Output: Four endpoints in `main.py`, backed by a new `workouts.py` data-access m
 @.planning/REQUIREMENTS.md
 @requirements.md
 @.planning/phases/1-prescription-engine/1-CONTEXT.md
+@.planning/phases/1-prescription-engine/1-RESEARCH.md
 
 <interfaces>
 <!-- From api/prescription.py (plan 02): -->
@@ -66,9 +67,10 @@ DAY_EXERCISES: dict  # day -> {lift, t1_name, t2a_exercise, t2a_unit, t3a, t3b}
 
 <!-- From api/blocks.py (plan 03): -->
 get_block(block_id:int) -> dict | None
+get_current_block() -> dict | None
 row_to_dict(row) -> dict
 
-<!-- From api/db.py (plan 01): db.get_connection(), db.init_db() -->
+<!-- From api/db.py (plan 01): db.get_connection() — WAL, foreign_keys ON, synchronous=NORMAL, row_factory=Row; db.init_db() -->
 <!-- Tables (api/schema.sql): workouts, t1_sets, t2a_sets, t3_sets, rep_maxes -->
 <!-- rep_maxes columns: id, block_id, lift, reps, weight, logged_at, workout_id, is_alltime -->
 </interfaces>
@@ -84,9 +86,12 @@ row_to_dict(row) -> dict
     - api/schema.sql (workouts, t1_sets, t2a_sets, t3_sets, rep_maxes column definitions)
     - requirements.md (lines 283-342: workouts/t1_sets/t2a_sets/t3_sets/rep_maxes tables; lines 381-395: POST /workouts behavior — rep_maxes update + return new PRs; lines 213-221: PR categories)
     - .planning/phases/1-prescription-engine/1-CONTEXT.md (duplicate-day overwrite decision: workout_id present = update, absent = create)
+    - .planning/phases/1-prescription-engine/1-RESEARCH.md (Anti-Patterns lines 516-523 — parameterized `?` queries only; API Endpoint Design POST /workouts lines 850-880 — request/response shape, overwrite behavior)
   </read_first>
   <action>
-    Write `api/workouts.py` with these data-access functions (each opens a `db.get_connection()`):
+    Write `api/workouts.py` with these data-access functions (each opens a `db.get_connection()`).
+    Use `?` parameterized queries for every statement — never string interpolation
+    (RESEARCH.md Anti-Patterns, threat T-1-01).
 
     `save_workout(payload: dict) -> dict`: persists a full workout in a SINGLE transaction.
     The payload contains `block_id`, `week`, `day`, `lift`, optional `notes`, optional
@@ -120,13 +125,14 @@ row_to_dict(row) -> dict
     for a block/lift/reps. Used to supply Block 2 "target to beat" data.
   </action>
   <verify>
-    <automated>cd api && DATABASE_PATH=/tmp/jt20_wk_test.db python3 -c "import db; db.init_db(); import blocks,workouts; b=blocks.create_block({'tm_squat':315,'tm_bench':225,'tm_deadlift':405,'tm_ohp':155,'t2a_tm_rdl':295,'t2a_tm_bss':75,'t2a_tm_db_bench':60,'t2a_tm_db_ohp':45}); res=workouts.save_workout({'block_id':b['id'],'week':1,'day':1,'lift':'squat','t1_sets':[{'set_type':'rm_attempt','set_number':1,'weight':300,'reps_target':None,'reps_actual':10,'is_amrap':0,'drop_set_basis':None}],'t2a_sets':[],'t3_sets':[]}); assert 'workout_id' in res and isinstance(res['new_prs'],list), res; assert any(p['reps']==10 and p['weight']==300 for p in res['new_prs']), res; import os; os.remove('/tmp/jt20_wk_test.db'); print('OK')"</automated>
+    <automated>cd api && DATABASE_PATH=/tmp/jt20_wk_test.db python3 -c "import db; db.init_db(); import blocks,workouts; b=blocks.create_block({'tm_squat':315,'tm_bench':225,'tm_deadlift':405,'tm_ohp':155,'t2a_tm_rdl':295,'t2a_tm_bss':75,'t2a_tm_db_bench':60,'t2a_tm_db_ohp':45}); res=workouts.save_workout({'block_id':b['id'],'week':1,'day':1,'lift':'squat','t1_sets':[{'set_type':'rm_attempt','set_number':1,'weight':300,'reps_target':None,'reps_actual':10,'is_amrap':0,'drop_set_basis':None}],'t2a_sets':[],'t3_sets':[]}); assert 'workout_id' in res and isinstance(res['new_prs'],list), res; assert any(p['reps']==10 and p['weight']==300 for p in res['new_prs']), res; import os; [os.remove(f) for f in ['/tmp/jt20_wk_test.db','/tmp/jt20_wk_test.db-wal','/tmp/jt20_wk_test.db-shm'] if os.path.exists(f)]; print('OK')"</automated>
   </verify>
   <acceptance_criteria>
     - `api/workouts.py` exposes `save_workout`, `update_rep_maxes`, `get_alltime_rm`, `get_block_rm`
     - `save_workout` inserts workouts + child set rows in one transaction; reuses id when `workout_id` given
     - `update_rep_maxes` inserts rep_maxes rows and flips `is_alltime` correctly on new all-time PRs
     - `save_workout` returns `{workout_id, new_prs}`
+    - All SQL uses `?` placeholders, no string interpolation
     - Verify command passes
   </acceptance_criteria>
   <done>Workout persistence writes all set tables atomically and maintains rep_maxes with correct is_alltime flagging.</done>
@@ -138,16 +144,22 @@ row_to_dict(row) -> dict
   <read_first>
     - api/main.py (current state after plan 03: app, API_PREFIX, health + six block endpoints, Pydantic models)
     - api/prescription.py (build_prescription, get_t2a_prescription, DAY_EXERCISES — plan 02)
-    - api/blocks.py (get_block, update_t2a_tms, get_completed_days — plan 03)
+    - api/blocks.py (get_block, get_current_block, update_t2a_tms, get_completed_days — plan 03)
     - api/workouts.py (save_workout, get_alltime_rm, get_block_rm — Task 1)
     - requirements.md (lines 368-395: prescription + workout endpoint behaviors; lines 226-241: Block 1->2 transition rules)
     - .planning/phases/1-prescription-engine/1-CONTEXT.md (lines 78-104: Block 2 Transition locked workflow — exact request body and atomic backend steps)
+    - .planning/phases/1-prescription-engine/1-RESEARCH.md (Pattern 4 — lines 459-514: atomic transition-to-block-2 endpoint; API Endpoint Design — lines 765-846: prescription/t2a-weights response shapes; Open Questions #2 lines 919-922 + Assumption A3 lines 904-905: prescription endpoint block-context decision)
   </read_first>
   <action>
     Add four endpoints to `api/main.py`, all under `API_PREFIX`.
 
-    `GET /api/v1/prescription/{week}/{day}` (API-15): resolve the current/active block via
-    `blocks.get_current_block()` (404 if none). Call
+    `GET /api/v1/prescription/{week}/{day}` (API-15): RESEARCH.md (Open Question #2,
+    Assumption A3) flags the block-context question — should this endpoint implicitly use
+    the current active block, or accept an explicit `block_id`? Apply RESEARCH.md's
+    recommendation: DEFAULT to the current active block AND accept an OPTIONAL
+    `?block_id=N` query parameter for future historical-prescription lookups. Resolve the
+    block: if `block_id` is given, `blocks.get_block(block_id)`; otherwise
+    `blocks.get_current_block()`. Return HTTP 404 if no block is resolved. Call
     `prescription.build_prescription(week, day, block)`. Then enrich the T1 section with
     PR data from a DB connection: `all_time_rm` = `get_alltime_rm(conn, lift, find_rm)`.
     If `week >= 7` (Block 2), also add `block1_target` = the Block 1 RM for the equivalent
@@ -159,8 +171,8 @@ row_to_dict(row) -> dict
     `GET /api/v1/blocks/{id}/t2a-weights` (API-08): load the block via `get_block` (404 if
     none). For its `current_week`, call `prescription.get_t2a_prescription` for each of the
     four exercises (rdl/bss/db_bench/db_ohp) using the block's matching `t2a_tm_*` field.
-    Return `{week, weights: {rdl:{...}, bss:{...}, db_bench:{...}, db_ohp:{...}}}`. Rest
-    weeks (6/12) return rest markers per exercise.
+    Return `{week, weights: {rdl:{...}, bss:{...}, db_bench:{...}, db_ohp:{...}}}` per the
+    RESEARCH.md shape (lines 827-840). Rest weeks (6/12) return rest markers per exercise.
 
     `POST /api/v1/workouts` (API-10): accept a Pydantic `WorkoutCreate` model with
     `block_id:int, week:int, day:int, lift:str, notes:str|None, workout_id:int|None`, and
@@ -170,10 +182,12 @@ row_to_dict(row) -> dict
 
     `PUT /api/v1/blocks/{id}/transition-to-block-2` (PROG-08/09): accept the exact
     CONTEXT.md request body — Pydantic `Block2Transition` with `t2a_tm_rdl:float,
-    t2a_tm_bss:float, t2a_tm_db_bench:float, t2a_tm_db_ohp:float`. In a SINGLE atomic DB
-    transaction: set `block_number`=2, `current_week`=7, and update the four `t2a_tm_*`
-    fields. Then build and include the week 7 / day 1 prescription in the response so the
-    frontend can render the next workout immediately. Response shape:
+    t2a_tm_bss:float, t2a_tm_db_bench:float, t2a_tm_db_ohp:float`. Follow RESEARCH.md
+    Pattern 4 (lines 459-514): guard that the block exists (404) and `block_number == 1`
+    (return HTTP 409 if already Block 2). In a SINGLE atomic DB transaction: set
+    `block_number`=2, `current_week`=7, and update the four `t2a_tm_*` fields. Then build
+    and include the week 7 / day 1 prescription in the response so the frontend can render
+    the next workout immediately. Response shape:
     `{block: {...updated block...}, week7_prescription: {...}}`. This matches the CONTEXT.md
     locked workflow (frontend-triggered, single atomic call, response carries next-week
     prescription). The drop-set basis switch to "rm" is automatic — it falls out of
@@ -182,13 +196,14 @@ row_to_dict(row) -> dict
     multi-field atomic update is cleaner there; otherwise inline it in main.py.
   </action>
   <verify>
-    <automated>cd api && pip install -q fastapi 'httpx<1' 2>/dev/null; cd api && DATABASE_PATH=/tmp/jt20_p4_test.db python3 -c "from fastapi.testclient import TestClient; import main; c=TestClient(main.app); b=c.post('/api/v1/blocks',json={'tm_squat':315,'tm_bench':225,'tm_deadlift':405,'tm_ohp':155,'t2a_tm_rdl':295,'t2a_tm_bss':75,'t2a_tm_db_bench':60,'t2a_tm_db_ohp':45}).json(); bid=b['id']; pr=c.get('/api/v1/prescription/3/1'); assert pr.status_code==200, (pr.status_code,pr.text); assert 't1' in pr.json() and 't2a' in pr.json(); tw=c.get(f'/api/v1/blocks/{bid}/t2a-weights'); assert tw.status_code==200, tw.text; wk=c.post('/api/v1/workouts',json={'block_id':bid,'week':1,'day':1,'lift':'squat','t1_sets':[{'set_type':'rm_attempt','set_number':1,'weight':300,'reps_actual':10,'is_amrap':0}],'t2a_sets':[],'t3_sets':[]}); assert wk.status_code==201, wk.text; tr=c.put(f'/api/v1/blocks/{bid}/transition-to-block-2',json={'t2a_tm_rdl':310,'t2a_tm_bss':80,'t2a_tm_db_bench':65,'t2a_tm_db_ohp':50}); assert tr.status_code==200, tr.text; assert tr.json()['block']['block_number']==2 and tr.json()['block']['current_week']==7; assert 'week7_prescription' in tr.json(); import os; os.remove('/tmp/jt20_p4_test.db'); print('OK')"</automated>
+    <automated>cd api && pip install -q fastapi 'httpx<1' 2>/dev/null; cd api && DATABASE_PATH=/tmp/jt20_p4_test.db python3 -c "from fastapi.testclient import TestClient; import main; c=TestClient(main.app); b=c.post('/api/v1/blocks',json={'tm_squat':315,'tm_bench':225,'tm_deadlift':405,'tm_ohp':155,'t2a_tm_rdl':295,'t2a_tm_bss':75,'t2a_tm_db_bench':60,'t2a_tm_db_ohp':45}).json(); bid=b['id']; pr=c.get('/api/v1/prescription/3/1'); assert pr.status_code==200, (pr.status_code,pr.text); assert 't1' in pr.json() and 't2a' in pr.json(); assert c.get('/api/v1/prescription/13/1').status_code==422; tw=c.get(f'/api/v1/blocks/{bid}/t2a-weights'); assert tw.status_code==200, tw.text; wk=c.post('/api/v1/workouts',json={'block_id':bid,'week':1,'day':1,'lift':'squat','t1_sets':[{'set_type':'rm_attempt','set_number':1,'weight':300,'reps_actual':10,'is_amrap':0}],'t2a_sets':[],'t3_sets':[]}); assert wk.status_code==201, wk.text; tr=c.put(f'/api/v1/blocks/{bid}/transition-to-block-2',json={'t2a_tm_rdl':310,'t2a_tm_bss':80,'t2a_tm_db_bench':65,'t2a_tm_db_ohp':50}); assert tr.status_code==200, tr.text; assert tr.json()['block']['block_number']==2 and tr.json()['block']['current_week']==7; assert 'week7_prescription' in tr.json(); import os; [os.remove(f) for f in ['/tmp/jt20_p4_test.db','/tmp/jt20_p4_test.db-wal','/tmp/jt20_p4_test.db-shm'] if os.path.exists(f)]; print('OK')"</automated>
   </verify>
   <acceptance_criteria>
     - `GET /api/v1/prescription/{week}/{day}` returns 200 with t1/t2a/t3 sections; 422 for out-of-range week/day
+    - Prescription endpoint defaults to the current active block and accepts an optional `?block_id=N` query param
     - `GET /api/v1/blocks/{id}/t2a-weights` returns calculated weights for all four exercises
     - `POST /api/v1/workouts` returns 201 with `{workout_id, new_prs}`
-    - `PUT /api/v1/blocks/{id}/transition-to-block-2` sets block_number=2, current_week=7, updates T2a TMs, returns `week7_prescription`
+    - `PUT /api/v1/blocks/{id}/transition-to-block-2` sets block_number=2, current_week=7, updates T2a TMs, returns `week7_prescription`; returns 409 if already Block 2
     - Block 2 prescription shows `drop_set_basis == "rm"`
     - Verify command passes
   </acceptance_criteria>
@@ -197,11 +212,30 @@ row_to_dict(row) -> dict
 
 </tasks>
 
+<threat_model>
+## Trust Boundaries
+
+| Boundary | Description |
+|----------|-------------|
+| client → API | Workout payloads and path/query params cross from the browser into FastAPI handlers; untrusted input |
+| API → SQLite | Workout/rep-max writes and prescription reads cross into the database |
+
+## STRIDE Threat Register
+
+| Threat ID | Category | Component | Disposition | Mitigation Plan |
+|-----------|----------|-----------|-------------|-----------------|
+| T-1-06 | Tampering | save_workout / update_rep_maxes SQL | mitigate | All statements use `?` parameterized queries — no string interpolation (RESEARCH.md Anti-Patterns) |
+| T-1-07 | Tampering | prescription endpoint week/day path params | mitigate | Validate week in [1,12] and day in [1,4]; return 422 on out-of-range (RESEARCH.md Known Threat Patterns) |
+| T-1-08 | Elevation of Privilege | transition-to-block-2 endpoint | mitigate | Guard `block_number == 1`; return 409 if already Block 2 — prevents re-running the transition and double-mutating TMs |
+| T-1-09 | Tampering | POST /workouts overwrite path | accept | Locked CONTEXT.md decision — `workout_id` present overwrites; no RM-value validation; frontend owns the confirmation dialog |
+</threat_model>
+
 <verification>
 - TestClient: create block -> GET prescription -> GET t2a-weights -> POST workout -> PUT transition-to-block-2
 - Block 2 transition response carries the week 7 prescription with `drop_set_basis == "rm"`
 - POST /workouts returns `new_prs` and updates rep_maxes
 - Out-of-range week/day to prescription endpoint returns 422
+- Prescription endpoint resolves the current block by default, optional `?block_id` honored
 </verification>
 
 <success_criteria>
