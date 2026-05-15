@@ -30,6 +30,7 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 | Auth | HTTP Basic Auth | Via Traefik middleware |
 | Frontend | Vanilla HTML/CSS/JS | No build step, single `index.html` |
 | API | Python FastAPI | SQLite via stdlib, no ORM |
+| Repository | Private GitHub (future) | Source code and configuration tracked post-v1 |
 
 ### Builder Context
 
@@ -101,6 +102,7 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 | SQLite + no ORM | Personal use (no concurrency), simple data model, single-file persistence | Direct Python stdlib sqlite3, no migrations needed |
 | Offline-first architecture | Garage gym = poor connectivity sometimes | Write queue + draft recovery layer built into v1, not deferred |
 | FastAPI over Flask | Async support, built-in OpenAPI docs, better structure for JSON APIs | Cleaner code, easier testing, faster iteration |
+| Private GitHub repo | Source code + configuration versioning for backup and future multi-device setup | Post-v1: create private repo and sync |
 
 ## Evolution
 
