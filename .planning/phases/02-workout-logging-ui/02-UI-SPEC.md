@@ -1,10 +1,11 @@
 ---
 phase: 2
 slug: workout-logging-ui
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: 2026-05-16
+reviewed_at: 2026-05-16T00:00:00Z
 ---
 
 # Phase 2 — UI Design Contract
@@ -76,7 +77,7 @@ Notes:
 | Border | `#333333` | Input borders, section dividers, card borders, quality selector borders |
 | Text primary | `#f0f0f0` | All body and heading text |
 | Text secondary | `#888888` | Secondary labels, placeholder text, collapsed section summary text, T2a pre-filled weight hint |
-| Destructive | `#ef4444` | Delete set row button only — no other use |
+| Destructive | `#ef4444` | Delete set row button ("Remove Set") only — no other use |
 
 Accent `#3b82f6` reserved for:
 - Primary action buttons ("Start Block 1", "Log RM", "Complete Workout", "Save TM")
@@ -87,6 +88,7 @@ Accent `#3b82f6` reserved for:
 - Quality selector active/selected button background (D-25)
 - Section "Mark Complete" button
 - Settings "Save" button
+- "Start Again" confirm button in day confirm modal (accent blue `#3b82f6`, NOT destructive red — the action re-starts a workout, it does not delete data)
 
 Accent is NOT used for: inactive day buttons, input outlines on focus, secondary navigation, general text links.
 
@@ -101,7 +103,7 @@ Components used in this phase (vanilla HTML elements, no library):
 | Component | Implementation | Tap Target | Notes |
 |-----------|---------------|------------|-------|
 | Day button | `<button>` with checkmark badge | 48px min-height | Shows ✓ or filled accent dot when logged (D-30) |
-| Set row | `<div>` with inline inputs | 44px per input | `[Set N] [Weight] [Reps] [RPE] [Delete]` (D-14) |
+| Set row | `<div>` with inline inputs | 44px per input | `[Set N] [Weight] [Reps] [RPE] [Remove Set]` (D-14) |
 | Weight input | `<input type="text" inputmode="decimal">` | 44px | Editable default pattern for drop sets (D-19) |
 | Reps input | `<input type="text" inputmode="numeric">` | 44px | Integer only |
 | RPE input | `<input type="text" inputmode="numeric">` | 44px | Integer 6–10 |
@@ -157,7 +159,7 @@ Source: CONTEXT.md D-26 through D-29, RESEARCH.md Pattern 4 and Pattern 5.
 
 ### Day Button Logged State
 - Logged day: filled accent dot (or ✓ checkmark) visible in button.
-- Tapping logged day: opens `<dialog id="modal-confirm-day">` — "You already logged [Day] this week. Start again?" — Cancel / Confirm (D-31).
+- Tapping logged day: opens `<dialog id="modal-confirm-day">` — "You already logged [Day] this week. Start again?" — "Keep Current Workout" (secondary) / "Start Again" (accent `#3b82f6`) (D-31).
 - Tapping unlogged day: navigates directly to workout screen.
 
 ---
@@ -180,7 +182,8 @@ Source: CONTEXT.md D-26 through D-29, RESEARCH.md Pattern 4 and Pattern 5.
 | Error — submit failure | "Workout could not be saved. Your progress is kept — try again." |
 | Day confirm modal heading | "Already logged this day" |
 | Day confirm modal body | "You already logged [Day Name] this week. Start again?" |
-| Day confirm modal actions | "Cancel" (secondary) / "Start Again" (destructive/accent) |
+| Day confirm modal actions | "Keep Current Workout" (secondary) / "Start Again" (accent `#3b82f6`) |
+| Set row delete button | "Remove Set" (destructive `#ef4444`) |
 | AMRAP set label | "AMRAP" (asterisk variant acceptable: "Set 3*") |
 | Section collapsed summary | "[N] sets complete" |
 | RM section reference display | "Your all-time [N]RM: [weight] lbs" |
@@ -191,7 +194,7 @@ Source: CONTEXT.md D-26 through D-29, RESEARCH.md Pattern 4 and Pattern 5.
 | Settings TM warning | "Changing TMs mid-block will affect future prescriptions." |
 | T3 superset divider | "⁓ superset pair ⁓" (D-23) |
 
-Source: CONTEXT.md D-06 through D-09, D-23, REQUIREMENTS.md UI-09, ROADMAP.md success criteria.
+Source: CONTEXT.md D-06 through D-09, D-17, D-23, REQUIREMENTS.md UI-09, ROADMAP.md success criteria.
 
 ---
 
@@ -244,11 +247,14 @@ body
 CSS: `.view { display: none; } .view.active { display: block; }`
 
 ### Home View Layout
+
+Primary visual anchor: the day button grid — largest tap targets on screen (48px min-height), accent-colored when logged. All other home screen elements are secondary to this grid.
+
 ```
-[App Header: "JT2.0 Tracker" + settings gear icon]
+[App Header: "JT2.0 Tracker" + settings gear icon (aria-label="Settings")]
 [Block/Week display: "Block 1 — Week 3"]
 [TM Grid: 2×2 CSS grid — Squat | Bench / Deadlift | OHP]
-[Day Buttons: 2×2 grid — Squat | Bench / Deadlift | OHP — each 48px min-height]
+[Day Buttons: 2×2 grid — Squat | Bench / Deadlift | OHP — each 48px min-height]  ← PRIMARY VISUAL ANCHOR
 [View PRs button] [Block History button]  (Phase 3 screens, shown as disabled in Phase 2)
 ```
 
@@ -342,6 +348,7 @@ Source: RESEARCH.md Package Legitimacy Audit.
 - `<dialog>` elements provide native focus trap and Escape key dismiss.
 - Quality selector uses `<fieldset>` + `<legend class="sr-only">` for screen reader labeling.
 - FAB has `role="button"` and `aria-label="Rest timer"`.
+- Settings gear icon in app header must have `aria-label="Settings"` (no visible text label on this icon button).
 - Section headers (`<summary>`) are naturally keyboard accessible via native `<details>`.
 - Color contrast: `#f0f0f0` on `#111111` = 16.1:1 (exceeds WCAG AA 4.5:1); `#3b82f6` accent on `#111111` = 5.9:1 (passes WCAG AA for large text; passes AA for 18px+).
 
@@ -360,7 +367,7 @@ Source: RESEARCH.md Package Legitimacy Audit.
 | Min tap target 44px | 44px | CONTEXT.md D-05, REQUIREMENTS.md UI-03 |
 | Empty state copy | `---` + "Start Block 1" | CONTEXT.md D-06, D-07 |
 | Section order | T1 Warm-Up→T1 RM→T1 Drops→T2a→T3→Notes→Complete | CONTEXT.md D-13 |
-| Set row structure | `[Weight][Reps][RPE][Delete]` | CONTEXT.md D-14 |
+| Set row structure | `[Weight][Reps][RPE][Remove Set]` | CONTEXT.md D-14 |
 | Input types | `type="text" inputmode="decimal/numeric"` | RESEARCH.md Pattern 2 |
 | Editable default pattern | focus-clear / blur-restore | CONTEXT.md D-19, RESEARCH.md Pattern 3 |
 | AMRAP marking | asterisk or "AMRAP" label | CONTEXT.md D-20 |
@@ -370,6 +377,11 @@ Source: RESEARCH.md Package Legitimacy Audit.
 | FAB safe-area offset | `env(safe-area-inset-bottom)` | RESEARCH.md Pattern 4 |
 | Day logged state | checkmark + accent dot | CONTEXT.md D-30 |
 | Logged day confirmation | `<dialog>` modal | CONTEXT.md D-31 |
+| Day confirm modal dismiss label | "Keep Current Workout" | Checker revision 2026-05-16 — "Cancel" disallowed |
+| Day confirm modal confirm label | "Start Again" (accent `#3b82f6`) | CONTEXT.md D-31; NOT destructive — re-starts workout, no data deletion |
+| Set row delete label | "Remove Set" (destructive `#ef4444`) | Checker revision 2026-05-16 — single-word "Delete" disallowed |
+| Home screen focal point | Day button grid | Checker revision 2026-05-16 — explicit declaration required |
+| Settings gear aria-label | `aria-label="Settings"` | Checker revision 2026-05-16 — icon-only button requires label |
 | Max content width | 800px centered | REQUIREMENTS.md UI-07 |
 | Breakpoint | 600px | REQUIREMENTS.md UI-08 |
 | PR modal | `<dialog>` + "Nice work" dismiss | REQUIREMENTS.md UI-09, CONTEXT.md D-09 |
@@ -384,11 +396,11 @@ Source: RESEARCH.md Package Legitimacy Audit.
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
 
-**Approval:** pending
+**Approval:** approved 2026-05-16
