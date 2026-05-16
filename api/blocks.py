@@ -213,6 +213,71 @@ def complete_block(block_id: int) -> dict:
         conn.close()
 
 
+def transition_to_block_2(block_id: int, t2a_tms: dict) -> dict:
+    """Atomically transition a Block 1 run to Block 2.
+
+    In a SINGLE database transaction:
+    - Sets block_number = 2
+    - Sets current_week = 7
+    - Updates all four T2a TM fields
+
+    Guards:
+    - Returns None if the block does not exist (caller raises HTTP 404).
+    - Raises ValueError("already block 2") if block_number != 1 (caller raises HTTP 409).
+
+    This is the CONTEXT.md locked workflow for the Block 1→2 transition — single atomic
+    call, response carries the updated block so the frontend can immediately build week 7
+    prescription without a second round-trip (PROG-08/09).
+
+    Args:
+        block_id: The block's primary key.
+        t2a_tms: dict with keys: t2a_tm_rdl, t2a_tm_bss, t2a_tm_db_bench, t2a_tm_db_ohp
+
+    Returns:
+        The updated block as a dict, or None if not found.
+
+    Raises:
+        ValueError: if block_number is already 2.
+    """
+    conn = db.get_connection()
+    try:
+        row = conn.execute(
+            "SELECT * FROM blocks WHERE id = ?", (block_id,)
+        ).fetchone()
+        if row is None:
+            return None
+
+        if row["block_number"] != 1:
+            raise ValueError("already block 2")
+
+        conn.execute(
+            """
+            UPDATE blocks
+            SET block_number = 2,
+                current_week = 7,
+                t2a_tm_rdl = ?,
+                t2a_tm_bss = ?,
+                t2a_tm_db_bench = ?,
+                t2a_tm_db_ohp = ?
+            WHERE id = ?
+            """,
+            (
+                t2a_tms["t2a_tm_rdl"],
+                t2a_tms["t2a_tm_bss"],
+                t2a_tms["t2a_tm_db_bench"],
+                t2a_tms["t2a_tm_db_ohp"],
+                block_id,
+            ),
+        )
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM blocks WHERE id = ?", (block_id,)
+        ).fetchone()
+        return row_to_dict(updated)
+    finally:
+        conn.close()
+
+
 def update_t2a_tms(block_id: int, t2a_tms: dict) -> dict:
     """Update the four T2a TM fields on a block.
 
