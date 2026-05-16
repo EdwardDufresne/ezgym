@@ -18,15 +18,15 @@
 ### Workout Logging
 
 - [ ] **LOG-01** — User selects a training day (Day 1-4: squat/bench/deadlift/OHP) from home screen to start workout
-- [ ] **LOG-02** — Workout screen displays prescription: T1 lift name, RM target, all T2a exercises/weights, all T3 exercises/targets
-- [ ] **LOG-03** — User logs T1 warmup sets (suggested: 40%×5, 55%×3, 70%×1, then RM attempt)
-- [ ] **LOG-04** — User logs T1 RM attempt weight and reps achieved
+- [x] **LOG-02** — Workout screen displays prescription: T1 lift name, RM target, all T2a exercises/weights, all T3 exercises/targets
+- [x] **LOG-03** — User logs T1 warmup sets (suggested: 40%×5, 55%×3, 70%×1, then RM attempt)
+- [x] **LOG-04** — User logs T1 RM attempt weight and reps achieved
 - [ ] **LOG-05** — App calculates and displays T1 drop sets immediately after RM logged, prompting reps per set
 - [ ] **LOG-06** — User logs all T1 drop set reps, with AMRAP reps required on final drop set
-- [ ] **LOG-07** — User logs T2a exercise sets with actual reps per set
-- [ ] **LOG-08** — T3A and T3B presented as supersetted pair with shared rest timer
-- [ ] **LOG-09** — User logs T3 exercises: for normal movements (weight + reps per set), for Nordic (reps + quality)
-- [ ] **LOG-10** — User can add optional freeform notes to workout
+- [x] **LOG-07** — User logs T2a exercise sets with actual reps per set
+- [x] **LOG-08** — T3A and T3B presented as supersetted pair with shared rest timer
+- [x] **LOG-09** — User logs T3 exercises: for normal movements (weight + reps per set), for Nordic (reps + quality)
+- [x] **LOG-10** — User can add optional freeform notes to workout
 - [ ] **LOG-11** — Complete Workout button saves all set data via API and clears draft
 
 ### PR Tracking
@@ -43,13 +43,13 @@
 ### UI/UX — Mobile-First
 
 - [ ] **UI-01** — Home screen shows current block/week, TM grid (2×2), 4 day buttons with completion checkmarks, View PRs button, Block history button
-- [ ] **UI-02** — Workout screen sections render in order and are collapsible: T1 warmup → T1 RM → T1 drops → T2a → T3A/3B → notes → complete
-- [ ] **UI-03** — All tap targets minimum 44px height
-- [ ] **UI-04** — Large text for RM attempt display (font sizes min 14px throughout)
+- [x] **UI-02** — Workout screen sections render in order and are collapsible: T1 warmup → T1 RM → T1 drops → T2a → T3A/3B → notes → complete
+- [x] **UI-03** — All tap targets minimum 44px height
+- [x] **UI-04** — Large text for RM attempt display (font sizes min 14px throughout)
 - [ ] **UI-05** — Rest timer floating at bottom: displays MM:SS, has start/pause/reset, quick presets (30s, 60s, 3min, 4min)
 - [ ] **UI-06** — No horizontal scrolling at any viewport
 - [ ] **UI-07** — Max content width 800px, centered on desktop (≥600px)
-- [ ] **UI-08** — Responsive layout: single column mobile (<600px), 2+ column desktop features (PR board, block summary)
+- [x] **UI-08** — Responsive layout: single column mobile (<600px), 2+ column desktop features (PR board, block summary)
 - [ ] **UI-09** — PR celebration modal displays new PRs with all-time badges, "Nice work" dismiss button
 - [ ] **UI-10** — Settings screen allows TM editing, shows T2a TMs as read-only during active block
 
@@ -86,7 +86,7 @@
 - [ ] **API-12** — `GET /api/v1/workouts/{id}` full workout detail
 - [ ] **API-13** — `GET /api/v1/rep-maxes/{lift}` all-time rep maxes for a lift across all rep targets
 - [ ] **API-14** — `GET /api/v1/rep-maxes/{lift}/block/{block_id}` rep maxes within specific block
-- [ ] **API-15** — `GET /api/v1/prescription/{week}/{day}` full workout prescription (T1/T2a/T3, RM targets, drop set prescription, all-time/block PRs)
+- [x] **API-15** — `GET /api/v1/prescription/{week}/{day}` full workout prescription (T1/T2a/T3, RM targets, drop set prescription, all-time/block PRs)
 
 ### Infrastructure & Deployment
 
