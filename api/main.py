@@ -20,6 +20,7 @@ Implements:
 """
 
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query
@@ -54,6 +55,9 @@ class BlockCreate(BaseModel):
     (T-1-12, RESEARCH.md Known Threat Patterns). This is a structural
     bounds check distinct from RM weight validation, which is permissive
     per CONTEXT.md Decision 2.
+
+    Exercise selection fields are optional — omitting any falls back to the
+    canonical garage-adapted exercise for that slot.
     """
 
     tm_squat: int = Field(gt=0)
@@ -64,6 +68,23 @@ class BlockCreate(BaseModel):
     t2a_tm_bss: float = Field(gt=0)
     t2a_tm_db_bench: float = Field(gt=0)
     t2a_tm_db_ohp: float = Field(gt=0)
+    # Exercise selections
+    exercise_t1_squat:      str = "Back squat"
+    exercise_t1_bench:      str = "Barbell bench press"
+    exercise_t1_deadlift:   str = "Conventional deadlift"
+    exercise_t1_ohp:        str = "Standing OHP"
+    exercise_t2a_rdl:       str = "Romanian deadlift"
+    exercise_t2a_bss:       str = "Bulgarian split squat"
+    exercise_t2a_db_bench:  str = "DB bench press"
+    exercise_t2a_db_ohp:    str = "DB OHP seated"
+    exercise_t3a_squat:     str = "Nordic curl negatives"
+    exercise_t3b_squat:     str = "Sissy squat"
+    exercise_t3a_bench:     str = "Cable tricep pushdown"
+    exercise_t3b_bench:     str = "DB curl"
+    exercise_t3a_deadlift:  str = "Cable lat raise"
+    exercise_t3b_deadlift:  str = "DB curl"
+    exercise_t3a_ohp:       str = "Face pull"
+    exercise_t3b_ohp:       str = "Sissy squat"
 
 
 class T2aTmUpdate(BaseModel):
@@ -150,6 +171,66 @@ def health() -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Exercise options endpoint
+# ---------------------------------------------------------------------------
+
+
+def _save_custom_exercises(body: BlockCreate) -> None:
+    """Persist exercise names not in the predefined options list to custom_exercises."""
+    exercise_fields = {
+        "t1_squat":     body.exercise_t1_squat,
+        "t1_bench":     body.exercise_t1_bench,
+        "t1_deadlift":  body.exercise_t1_deadlift,
+        "t1_ohp":       body.exercise_t1_ohp,
+        "t2a_rdl":      body.exercise_t2a_rdl,
+        "t2a_bss":      body.exercise_t2a_bss,
+        "t2a_db_bench": body.exercise_t2a_db_bench,
+        "t2a_db_ohp":   body.exercise_t2a_db_ohp,
+        "t3a_squat":    body.exercise_t3a_squat,
+        "t3b_squat":    body.exercise_t3b_squat,
+        "t3a_bench":    body.exercise_t3a_bench,
+        "t3b_bench":    body.exercise_t3b_bench,
+        "t3a_deadlift": body.exercise_t3a_deadlift,
+        "t3b_deadlift": body.exercise_t3b_deadlift,
+        "t3a_ohp":      body.exercise_t3a_ohp,
+        "t3b_ohp":      body.exercise_t3b_ohp,
+    }
+    now = datetime.now(timezone.utc).isoformat()
+    conn = get_connection()
+    try:
+        for slot, name in exercise_fields.items():
+            if name and name not in prescription.EXERCISE_OPTIONS.get(slot, []):
+                conn.execute(
+                    "INSERT OR IGNORE INTO custom_exercises (slot, name, created_at) VALUES (?, ?, ?)",
+                    (slot, name, now),
+                )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+@app.get(f"{API_PREFIX}/exercise-options")
+def get_exercise_options() -> dict:
+    """Return exercise options for each slot: predefined options + user-saved custom exercises."""
+    options: dict[str, list[str]] = {
+        slot: list(exercises)
+        for slot, exercises in prescription.EXERCISE_OPTIONS.items()
+    }
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT slot, name FROM custom_exercises ORDER BY created_at"
+        ).fetchall()
+        for row in rows:
+            slot, name = row["slot"], row["name"]
+            if slot in options and name not in options[slot]:
+                options[slot].append(name)
+    finally:
+        conn.close()
+    return options
+
+
+# ---------------------------------------------------------------------------
 # Block endpoints (API-02 / 03 / 04 / 06 / 07 / 09)
 # IMPORTANT: /blocks/current must be registered BEFORE /blocks/{id} so the
 # literal path segment "current" is not captured as an integer id param.
@@ -160,10 +241,14 @@ def health() -> dict:
 def post_blocks(body: BlockCreate) -> dict:
     """API-02: Start a new 12-week training block.
 
-    Creates the block at week 1, block_number 1, status active, with T1 and
-    T2a TMs stored. Returns the created block with HTTP 201.
+    Creates the block at week 1, block_number 1, status active, with T1/T2a TMs
+    and exercise selections stored. Any exercise names not in the predefined list
+    are persisted to custom_exercises for future suggestions. Returns the created
+    block with HTTP 201.
     """
-    return create_block(body.model_dump())
+    block = create_block(body.model_dump())
+    _save_custom_exercises(body)
+    return block
 
 
 @app.get(f"{API_PREFIX}/blocks/current")

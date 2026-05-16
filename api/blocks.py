@@ -33,6 +33,7 @@ def create_block(tms: dict) -> dict:
         tms: dict with keys:
             tm_squat, tm_bench, tm_deadlift, tm_ohp  (int — T1 training maxes)
             t2a_tm_rdl, t2a_tm_bss, t2a_tm_db_bench, t2a_tm_db_ohp  (float — T2a TMs)
+            exercise_t1_squat ... exercise_t3b_ohp  (str — selected exercise names, optional)
 
     Returns:
         The created block as a dict (all columns).
@@ -48,8 +49,15 @@ def create_block(tms: dict) -> dict:
                 started_at, completed_at, current_week, block_number,
                 parent_run_id, status,
                 tm_squat, tm_bench, tm_deadlift, tm_ohp,
-                t2a_tm_rdl, t2a_tm_bss, t2a_tm_db_bench, t2a_tm_db_ohp
-            ) VALUES (?, NULL, 1, 1, NULL, 'active', ?, ?, ?, ?, ?, ?, ?, ?)
+                t2a_tm_rdl, t2a_tm_bss, t2a_tm_db_bench, t2a_tm_db_ohp,
+                exercise_t1_squat, exercise_t1_bench, exercise_t1_deadlift, exercise_t1_ohp,
+                exercise_t2a_rdl, exercise_t2a_bss, exercise_t2a_db_bench, exercise_t2a_db_ohp,
+                exercise_t3a_squat, exercise_t3b_squat,
+                exercise_t3a_bench, exercise_t3b_bench,
+                exercise_t3a_deadlift, exercise_t3b_deadlift,
+                exercise_t3a_ohp, exercise_t3b_ohp
+            ) VALUES (?, NULL, 1, 1, NULL, 'active', ?, ?, ?, ?, ?, ?, ?, ?,
+                      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 started_at,
@@ -61,6 +69,22 @@ def create_block(tms: dict) -> dict:
                 tms["t2a_tm_bss"],
                 tms["t2a_tm_db_bench"],
                 tms["t2a_tm_db_ohp"],
+                tms.get("exercise_t1_squat",     "Back squat"),
+                tms.get("exercise_t1_bench",     "Barbell bench press"),
+                tms.get("exercise_t1_deadlift",  "Conventional deadlift"),
+                tms.get("exercise_t1_ohp",       "Standing OHP"),
+                tms.get("exercise_t2a_rdl",      "Romanian deadlift"),
+                tms.get("exercise_t2a_bss",      "Bulgarian split squat"),
+                tms.get("exercise_t2a_db_bench", "DB bench press"),
+                tms.get("exercise_t2a_db_ohp",   "DB OHP seated"),
+                tms.get("exercise_t3a_squat",    "Nordic curl negatives"),
+                tms.get("exercise_t3b_squat",    "Sissy squat"),
+                tms.get("exercise_t3a_bench",    "Cable tricep pushdown"),
+                tms.get("exercise_t3b_bench",    "DB curl"),
+                tms.get("exercise_t3a_deadlift", "Cable lat raise"),
+                tms.get("exercise_t3b_deadlift", "DB curl"),
+                tms.get("exercise_t3a_ohp",      "Face pull"),
+                tms.get("exercise_t3b_ohp",      "Sissy squat"),
             ),
         )
         conn.commit()

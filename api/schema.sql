@@ -16,7 +16,24 @@ CREATE TABLE IF NOT EXISTS blocks (
     t2a_tm_rdl          REAL NOT NULL,
     t2a_tm_bss          REAL NOT NULL,
     t2a_tm_db_bench     REAL NOT NULL,
-    t2a_tm_db_ohp       REAL NOT NULL
+    t2a_tm_db_ohp       REAL NOT NULL,
+    -- Exercise selections (stored as display names; defaults = garage-adapted roster)
+    exercise_t1_squat      TEXT NOT NULL DEFAULT 'Back squat',
+    exercise_t1_bench      TEXT NOT NULL DEFAULT 'Barbell bench press',
+    exercise_t1_deadlift   TEXT NOT NULL DEFAULT 'Conventional deadlift',
+    exercise_t1_ohp        TEXT NOT NULL DEFAULT 'Standing OHP',
+    exercise_t2a_rdl       TEXT NOT NULL DEFAULT 'Romanian deadlift',
+    exercise_t2a_bss       TEXT NOT NULL DEFAULT 'Bulgarian split squat',
+    exercise_t2a_db_bench  TEXT NOT NULL DEFAULT 'DB bench press',
+    exercise_t2a_db_ohp    TEXT NOT NULL DEFAULT 'DB OHP seated',
+    exercise_t3a_squat     TEXT NOT NULL DEFAULT 'Nordic curl negatives',
+    exercise_t3b_squat     TEXT NOT NULL DEFAULT 'Sissy squat',
+    exercise_t3a_bench     TEXT NOT NULL DEFAULT 'Cable tricep pushdown',
+    exercise_t3b_bench     TEXT NOT NULL DEFAULT 'DB curl',
+    exercise_t3a_deadlift  TEXT NOT NULL DEFAULT 'Cable lat raise',
+    exercise_t3b_deadlift  TEXT NOT NULL DEFAULT 'DB curl',
+    exercise_t3a_ohp       TEXT NOT NULL DEFAULT 'Face pull',
+    exercise_t3b_ohp       TEXT NOT NULL DEFAULT 'Sissy squat'
 );
 
 CREATE TABLE IF NOT EXISTS workouts (
@@ -86,3 +103,14 @@ CREATE INDEX IF NOT EXISTS idx_rep_maxes_lift_reps
 
 CREATE INDEX IF NOT EXISTS idx_rep_maxes_block
     ON rep_maxes(block_id, lift, reps);
+
+CREATE TABLE IF NOT EXISTS custom_exercises (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    slot       TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(slot, name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_custom_exercises_slot
+    ON custom_exercises(slot);

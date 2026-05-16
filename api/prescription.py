@@ -146,6 +146,36 @@ DAY_EXERCISES: dict[int, dict] = {
 
 
 # ---------------------------------------------------------------------------
+# Exercise Options Registry
+# Source: requirements.md exercise roster + garage-adapted alternatives.
+#
+# Keys match the block column suffix: exercise_{key}
+# First entry in each list is the default (garage-adapted exercise).
+# Exposed via GET /api/v1/exercise-options for the block creation UI.
+# ---------------------------------------------------------------------------
+EXERCISE_OPTIONS: dict[str, list[str]] = {
+    "t1_squat":      ["Back squat", "Front squat", "Safety bar squat", "Pause squat"],
+    "t1_bench":      ["Barbell bench press", "Close-grip bench press", "Incline barbell bench", "Pause bench"],
+    "t1_deadlift":   ["Conventional deadlift", "Sumo deadlift", "Stiff-leg deadlift"],
+    "t1_ohp":        ["Standing OHP", "Seated barbell OHP", "Push press"],
+    "t2a_rdl":       ["Romanian deadlift", "Good mornings", "Single-leg RDL", "Stiff-leg deadlift"],
+    "t2a_bss":       ["Bulgarian split squat", "DB lunges", "DB step-ups", "Goblet squat"],
+    "t2a_db_bench":  ["DB bench press", "Incline DB press", "DB floor press"],
+    "t2a_db_ohp":    ["DB OHP seated", "Arnold press", "DB push press", "Z-press"],
+    "t3a_squat":     ["Nordic curl negatives", "GHD back extension", "Lying leg curl"],
+    "t3b_squat":     ["Sissy squat", "Slow eccentric squat", "Spanish squat"],
+    "t3a_bench":     ["Cable tricep pushdown", "Overhead cable extension", "DB skull crusher"],
+    "t3b_bench":     ["DB curl", "Hammer curl", "Cable curl", "Barbell curl"],
+    "t3a_deadlift":  ["Cable lat raise", "DB lateral raise", "Band lateral raise"],
+    "t3b_deadlift":  ["DB curl", "Hammer curl", "Cable curl", "Barbell curl"],
+    "t3a_ohp":       ["Face pull", "DB rear delt fly", "Band pull-apart"],
+    "t3b_ohp":       ["Sissy squat", "Slow eccentric squat", "Spanish squat"],
+}
+
+EXERCISE_DEFAULTS: dict[str, str] = {k: v[0] for k, v in EXERCISE_OPTIONS.items()}
+
+
+# ---------------------------------------------------------------------------
 # T2a Rounding Precision
 # Source: requirements.md lines 122, 140-143
 #
@@ -316,6 +346,7 @@ def build_prescription(week: int, day: int, block: dict) -> dict:
     t1["lift"] = lift
     t1["t1_name"] = day_row["t1_name"]
     t1["tm"] = t1_tm
+    t1["display_name"] = block.get(f"exercise_t1_{lift}", EXERCISE_DEFAULTS[f"t1_{lift}"])
 
     # Warm-up sets: 40%, 55%, 70% of T1 TM, rounded to nearest 5 lbs
     warmup_pcts = [0.40, 0.55, 0.70]
@@ -335,9 +366,12 @@ def build_prescription(week: int, day: int, block: dict) -> dict:
     t2a = get_t2a_prescription(week, t2a_tm, t2a_exercise)
     t2a["exercise"] = t2a_exercise
     t2a["unit"] = day_row["t2a_unit"]
+    t2a["display_name"] = block.get(f"exercise_t2a_{t2a_exercise}", EXERCISE_DEFAULTS[f"t2a_{t2a_exercise}"])
 
     # --- T3 prescription ---
     t3 = get_t3_prescription(week, day)
+    t3["t3a"]["display_name"] = block.get(f"exercise_t3a_{lift}", EXERCISE_DEFAULTS[f"t3a_{lift}"])
+    t3["t3b"]["display_name"] = block.get(f"exercise_t3b_{lift}", EXERCISE_DEFAULTS[f"t3b_{lift}"])
 
     return {
         "t1": t1,

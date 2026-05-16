@@ -19,8 +19,41 @@ DATABASE_PATH: str = os.environ.get("DATABASE_PATH", "./jt20.db")
 _SCHEMA_PATH = Path(__file__).parent / "schema.sql"
 
 
+# Additive migration: exercise selection columns added to blocks.
+# NOT NULL omitted from ALTER TABLE — SQLite constraint on ADD COLUMN; schema.sql
+# retains NOT NULL for fresh DB creation via CREATE TABLE IF NOT EXISTS.
+_EXERCISE_COLUMNS: list[tuple[str, str]] = [
+    ("exercise_t1_squat",      "TEXT DEFAULT 'Back squat'"),
+    ("exercise_t1_bench",      "TEXT DEFAULT 'Barbell bench press'"),
+    ("exercise_t1_deadlift",   "TEXT DEFAULT 'Conventional deadlift'"),
+    ("exercise_t1_ohp",        "TEXT DEFAULT 'Standing OHP'"),
+    ("exercise_t2a_rdl",       "TEXT DEFAULT 'Romanian deadlift'"),
+    ("exercise_t2a_bss",       "TEXT DEFAULT 'Bulgarian split squat'"),
+    ("exercise_t2a_db_bench",  "TEXT DEFAULT 'DB bench press'"),
+    ("exercise_t2a_db_ohp",    "TEXT DEFAULT 'DB OHP seated'"),
+    ("exercise_t3a_squat",     "TEXT DEFAULT 'Nordic curl negatives'"),
+    ("exercise_t3b_squat",     "TEXT DEFAULT 'Sissy squat'"),
+    ("exercise_t3a_bench",     "TEXT DEFAULT 'Cable tricep pushdown'"),
+    ("exercise_t3b_bench",     "TEXT DEFAULT 'DB curl'"),
+    ("exercise_t3a_deadlift",  "TEXT DEFAULT 'Cable lat raise'"),
+    ("exercise_t3b_deadlift",  "TEXT DEFAULT 'DB curl'"),
+    ("exercise_t3a_ohp",       "TEXT DEFAULT 'Face pull'"),
+    ("exercise_t3b_ohp",       "TEXT DEFAULT 'Sissy squat'"),
+]
+
+
+def _migrate_exercise_columns(conn: sqlite3.Connection) -> None:
+    """Add exercise selection columns to blocks table if they don't exist yet."""
+    for col_name, col_def in _EXERCISE_COLUMNS:
+        try:
+            conn.execute(f"ALTER TABLE blocks ADD COLUMN {col_name} {col_def}")
+            conn.commit()
+        except sqlite3.OperationalError:
+            pass  # Column already exists
+
+
 def init_db() -> None:
-    """Create schema and enable WAL mode.
+    """Create schema, enable WAL mode, and run additive migrations.
 
     Called ONCE at application startup via the lifespan handler.
     WAL mode is a DB-file property that persists after first set — do NOT call
@@ -32,6 +65,7 @@ def init_db() -> None:
         schema_sql = _SCHEMA_PATH.read_text()
         conn.executescript(schema_sql)
         conn.commit()
+        _migrate_exercise_columns(conn)
     finally:
         conn.close()
 
