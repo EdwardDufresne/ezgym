@@ -714,22 +714,25 @@ function formatTimeAgo(ms) {
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **nginx.conf exact current state**
    - What we know: requirements.md repo layout shows `frontend/nginx.conf` exists. Phase 1 CONTEXT.md confirms nginx serves `index.html` as SPA fallback and proxies `/api/*` to FastAPI.
    - What's unclear: Whether the existing `nginx.conf` already has `location = /sw.js {}` block (unlikely since Phase 1 did not implement SW) or whether the general `location /` block would inadvertently cache `sw.js`.
    - Recommendation: Planner should include a task to add the `location = /sw.js { Cache-Control: no-store }` block to `nginx.conf` explicitly.
+   - RESOLVED: Plan 04-01 Task 2 explicitly adds a `location = /sw.js { add_header Cache-Control no-store; }` exact-match block to `nginx.conf`, with `<read_first>` pointing to the current file. The executor will read the existing config before editing, handling whatever state it's in.
 
 2. **`clients.claim()` and page reload behavior**
    - What we know: `clients.claim()` does NOT force a hard reload of existing tabs — it takes control of them (future fetches go through new SW) without refreshing the page.
    - What's unclear: Whether the app's JS (loaded under old SW) and the new SW's cache (written under new SW) will be in sync immediately. For this app, since the only cached file is `index.html` itself and all logic is inline, this is not an issue — the next navigation will load from the new cache.
    - Recommendation: Document this behavior in the plan so implementer understands "take control" != "force reload."
+   - RESOLVED: Plan 04-01 Task 1 (`sw.js`) uses `skipWaiting` + `clients.claim()` and the plan's task note confirms "take control ≠ force reload." The draft-recovery modal (Plan 04-03) handles state restoration for any workout in progress when a SW update fires. No hard reload is expected or required.
 
 3. **`pendingWrites` and `workoutDraft` schema alignment**
    - What we know: CONTEXT.md specifies `pendingWrites` entry schema as `{ url, method, body, headers, timestamp }` and `workoutDraft` includes all workout state plus `savedAt`.
    - What's unclear: The exact structure of `workoutDraft.timerState` — what fields does the timer need (running, remaining seconds, preset)?
    - Recommendation: Planner should define `workoutDraft` schema precisely (or defer to the implementer based on Phase 2 timer state structure).
+   - RESOLVED: Plan 04-03 `<interfaces>` block defines `workoutDraft.timerState` as `{ remaining: number, running: false, endTime: null }` — `running` is always `false` on save (timer persists state but resumes paused, per D-12), `endTime` is cleared. The executor reads Phase 2 timer code to confirm field names before writing.
 
 ---
 
