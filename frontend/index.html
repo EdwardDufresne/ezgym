@@ -596,6 +596,45 @@
       gap: 0.75rem;
     }
 
+    .fab-expanded-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .fab-timer-display {
+      font-size: 1.5rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fab-controls,
+    .fab-presets {
+      display: flex;
+      gap: var(--space-sm);
+    }
+
+    .fab-controls button,
+    .fab-preset {
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      background-color: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: var(--font-size-label);
+    }
+
+    #fab-custom-input {
+      width: 80px;
+      text-align: center;
+      color: var(--color-text);
+      background-color: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
     /* ============================
        9. MODALS
        ============================ */
@@ -840,8 +879,25 @@
     </div>
   </div>
 
-  <!-- FAB Timer (stub — Plan 3 fills in full controls) -->
-  <div id="fab-timer" class="fab" role="button" aria-label="Rest timer">0:00</div>
+  <!-- FAB Timer -->
+  <div id="fab-timer" class="fab" role="button" aria-label="Rest timer">
+    <span id="fab-display">0:00</span>
+    <div class="fab-expanded-panel" style="display:none">
+      <span class="fab-timer-display">0:00</span>
+      <div class="fab-controls">
+        <button id="btn-timer-start">Start</button>
+        <button id="btn-timer-pause">Pause</button>
+        <button id="btn-timer-reset">Reset</button>
+      </div>
+      <div class="fab-presets">
+        <button class="fab-preset" data-seconds="30">30s</button>
+        <button class="fab-preset" data-seconds="60">1m</button>
+        <button class="fab-preset" data-seconds="180">3m</button>
+        <button class="fab-preset" data-seconds="240">4m</button>
+      </div>
+      <input id="fab-custom-input" type="text" inputmode="numeric" placeholder="sec">
+    </div>
+  </div>
 
   <!-- PR Celebration Modal (stub — Plan 3 wires this up) -->
   <dialog id="modal-pr">
@@ -1144,6 +1200,7 @@
     document.getElementById('btn-dismiss-pr').addEventListener('click', () => {
       document.getElementById('modal-pr').close();
       showView('home');
+      renderHome();
     });
 
     /* ============================
@@ -1829,10 +1886,21 @@
       }
     }
 
-    function showPRModal(prs) {
-      // Stub in Plan 2 — Plan 3 implements the real modal
-      showView('home');
-      renderHome();
+    function showPRModal(newPrs) {
+      const list = document.getElementById('pr-list');
+      list.innerHTML = '';
+      newPrs.forEach(pr => {
+        const li = document.createElement('li');
+        li.textContent = capitalize(pr.lift) + ' ' + pr.reps + 'RM: ' + pr.weight + ' lbs';
+        if (pr.is_alltime) {
+          const badge = document.createElement('span');
+          badge.className = 'badge-alltime';
+          badge.textContent = 'All-Time';
+          li.appendChild(badge);
+        }
+        list.appendChild(li);
+      });
+      document.getElementById('modal-pr').showModal();
     }
 
     // Workout View event wiring
@@ -1893,8 +1961,154 @@
     /* ============================
        MODULE: Timer
        ============================ */
-    /* stub — populated by Plan 3 */
-    const globalTimer = null;
+
+    function formatTime(seconds) {
+      const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+      const s = (seconds % 60).toString().padStart(2, '0');
+      return m + ':' + s;
+    }
+
+    function createTimer(updateDisplay, onComplete) {
+      let intervalId = null;
+      let endTime = null;
+      let remaining = 0;
+      let running = false;
+
+      function tick() {
+        if (!running) return;
+        const newRemaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+        if (newRemaining !== remaining) {
+          remaining = newRemaining;
+          updateDisplay(remaining);
+        }
+        if (remaining === 0) {
+          clearInterval(intervalId);
+          running = false;
+          onComplete();
+        }
+      }
+
+      function start(seconds) {
+        remaining = seconds;
+        endTime = Date.now() + seconds * 1000;
+        running = true;
+        clearInterval(intervalId);
+        intervalId = setInterval(tick, 1000);
+        tick();
+      }
+
+      function pause() {
+        clearInterval(intervalId);
+        running = false;
+        remaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+      }
+
+      function resume() {
+        endTime = Date.now() + remaining * 1000;
+        running = true;
+        intervalId = setInterval(tick, 1000);
+      }
+
+      function reset() {
+        clearInterval(intervalId);
+        running = false;
+        remaining = 0;
+        endTime = null;
+        updateDisplay(0);
+      }
+
+      // Survive tab switch / app backgrounding
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          clearInterval(intervalId);
+        } else if (running) {
+          intervalId = setInterval(tick, 1000);
+          tick();
+        }
+      });
+
+      return {
+        start,
+        pause,
+        resume,
+        reset,
+        get remaining() { return remaining; },
+        get running() { return running; },
+        get endTime() { return endTime; }
+      };
+    }
+
+    function updateTimerDisplay(seconds) {
+      document.getElementById('fab-display').textContent = formatTime(seconds);
+      const fabExpanded = document.querySelector('.fab-timer-display');
+      if (fabExpanded) fabExpanded.textContent = formatTime(seconds);
+    }
+
+    function onTimerComplete() {
+      document.getElementById('fab-display').textContent = '✓';
+      const fabExpanded = document.querySelector('.fab-timer-display');
+      if (fabExpanded) fabExpanded.textContent = '✓';
+      navigator.vibrate && navigator.vibrate(200);
+    }
+
+    const globalTimer = createTimer(updateTimerDisplay, onTimerComplete);
+
+    // FAB expand/collapse
+    const fabEl = document.getElementById('fab-timer');
+    const fabPanel = fabEl.querySelector('.fab-expanded-panel');
+    fabEl.addEventListener('click', function(e) {
+      if (!this.classList.contains('expanded')) {
+        this.classList.add('expanded');
+        fabPanel.style.display = 'flex';
+      }
+    });
+    document.addEventListener('click', function(e) {
+      if (!fabEl.contains(e.target)) {
+        fabEl.classList.remove('expanded');
+        fabPanel.style.display = 'none';
+      }
+    });
+
+    // FAB controls
+    document.getElementById('btn-timer-start').addEventListener('click', () => {
+      if (globalTimer.remaining > 0) {
+        globalTimer.resume();
+      } else {
+        globalTimer.start(60);
+      }
+    });
+    document.getElementById('btn-timer-pause').addEventListener('click', () => {
+      globalTimer.pause();
+    });
+    document.getElementById('btn-timer-reset').addEventListener('click', () => {
+      globalTimer.reset();
+      document.getElementById('fab-display').textContent = '0:00';
+      const fabExpanded = document.querySelector('.fab-timer-display');
+      if (fabExpanded) fabExpanded.textContent = '0:00';
+    });
+    document.querySelectorAll('.fab-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        globalTimer.start(parseInt(btn.dataset.seconds, 10));
+      });
+    });
+    document.getElementById('fab-custom-input').addEventListener('change', function() {
+      const val = parseInt(this.value, 10);
+      if (!isNaN(val) && val > 0) {
+        globalTimer.start(val);
+      }
+    });
+
+    // Timer state to draft every 5 seconds
+    setInterval(() => {
+      if (appState.draft) {
+        appState.draft.timerState = {
+          remaining: globalTimer.remaining,
+          running: globalTimer.running,
+          endTime: globalTimer.endTime
+        };
+        saveDraft();
+      }
+    }, 5000);
 
     /* ============================
        MODULE: Settings View
