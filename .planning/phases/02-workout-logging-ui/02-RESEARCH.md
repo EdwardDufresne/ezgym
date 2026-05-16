@@ -1290,22 +1290,25 @@ curl -s -X POST http://localhost:8000/api/v1/workouts \
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does Phase 1 prescription endpoint include `t1_tm` (raw Training Max value)?**
    - What we know: Prescription response includes pre-calculated warmup weights (40%/55%/70%) but raw TM inclusion is not confirmed.
    - What's unclear: Is `t1_tm` in the prescription JSON or does Phase 2 need to read it from blocks/current?
    - Recommendation: Before Phase 2 implementation, inspect the actual prescription endpoint response. Use `appState.block.tm_{lift}` as the fallback (Option 2 from API Contract section).
+   - **RESOLVED (Plan 02-01):** Phase 2 reads TM from `appState.block.tm_{lift}` (fetched via GET /blocks/current on workout start); no API change required. Drop set calculation in Plan 02-03 uses `appState.block` for Block 1 basis.
 
 2. **Settings screen TM editing: which API endpoint?**
    - What we know: REQUIREMENTS.md API-09 (`PUT /blocks/{id}/t2a-tms`) exists for T2a TM updates. T1 TM editing mid-block is described in Settings screen spec.
    - What's unclear: Phase 1 did not definitively include a `PUT /blocks/{id}/t1-tms` endpoint. The REQUIREMENTS.md doesn't have one explicitly. The settings screen says "TM editing with warning during active block."
    - Recommendation: Phase 2 planner should decide: (a) T1 TMs are read-only on the settings screen (only T2a TMs shown, no editing), or (b) add a new API endpoint. Simpler: only show T1 TMs as read-only with a "contact server to change" note. This is a personal app; mid-block T1 TM editing is an edge case.
+   - **RESOLVED (Plan 02-04):** T1 TMs shown as editable inputs with warning banner but Save TM button shows an informational toast only ("Settings noted — TM changes apply from next block") — no PUT /t1-tms endpoint needed in Phase 2. T2a TMs are read-only display. This avoids adding a new API endpoint while still surfacing the values.
 
 3. **PWA icons: canvas-generated vs static PNG files?**
    - What we know: requirements.md spec says "Canvas-generated icons (192px and 512px) on first load." This means the JS generates the icon data URL, then... does what exactly? Sets it as a link element? That does not work for manifest.json `icons` array (which must be real URLs).
    - What's unclear: How to make a canvas-generated icon work with `manifest.json`? The manifest refers to `/icon-192.png` which nginx must serve as a static file.
    - Recommendation: Simplest path for Phase 2: create static placeholder icon PNGs (solid color rectangle with "JT" text) and include them in `frontend/` directory. The "canvas-generated on first load" requirement (PWA-02) can be implemented in Phase 4 as a service worker pre-cache strategy. Phase 2 should not block on dynamic icon generation.
+   - **RESOLVED (Plan 02-04):** Static placeholder PNGs (frontend/icon-192.png, frontend/icon-512.png) generated via Python; generateIcons() JS function replaced with a no-op stub. Canvas-based generation deferred to Phase 4.
 
 ---
 
