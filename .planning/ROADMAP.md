@@ -73,6 +73,12 @@ Each phase is shippable and immediately valuable. Phase 1 allows manual testing 
 - Workout draft saved to localStorage on every input change (no debouncing)
 - Sections collapsible but not required to be submitted atomically (entire workout posts on complete)
 
+**Plans:** 4 plans
+- [ ] 02-01-PLAN.md — Scaffold + home view: CSS foundation, HTML skeleton, State/API/Navigation modules, home view, docker-compose, nginx, manifest
+- [ ] 02-02-PLAN.md — Workout screen: all section HTML templates, render functions, section accordion, workout submission
+- [ ] 02-03-PLAN.md — Drop sets + FAB timer + PR modal: editable defaults, createTimer with drift correction, showPRModal
+- [ ] 02-04-PLAN.md — Settings screen + PWA icons + human verification checkpoint
+
 ---
 
 ## Phase 3: PR Tracking & History
@@ -182,4 +188,4 @@ These are deferred to post-v1:
 
 ---
 
-*Last updated: 2026-05-15 — Phase 1 planned (5 plans, 4 waves)*
+*Last updated: 2026-05-16 — Phase 2 planned (4 plans, 4 waves)*
