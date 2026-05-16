@@ -12,14 +12,20 @@ Implements:
 - PUT /api/v1/blocks/{id}/advance-week: API-06 — advance week (4-day guard).
 - PUT /api/v1/blocks/{id}/complete: API-07 — mark block completed.
 - PUT /api/v1/blocks/{id}/t2a-tms: API-09 — update T2a training maxes.
+- GET /api/v1/prescription/{week}/{day}: API-15 — full T1/T2a/T3 prescription.
+- GET /api/v1/blocks/{id}/t2a-weights: API-08 — T2a calculated weights for current week.
+- POST /api/v1/workouts: API-10 — persist a workout with set data and return new PRs.
+- PUT /api/v1/blocks/{id}/transition-to-block-2: PROG-08/09 — atomic Block 1→2 transition.
 - API_PREFIX constant: "/api/v1" — all Phase 1 routes use this prefix.
 """
 
 from contextlib import asynccontextmanager
+from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
+import prescription
 from blocks import (
     advance_week,
     complete_block,
@@ -27,9 +33,11 @@ from blocks import (
     get_block,
     get_completed_days,
     get_current_block,
+    transition_to_block_2,
     update_t2a_tms,
 )
 from db import get_connection, init_db
+from workouts import get_alltime_rm, save_workout
 
 API_PREFIX = "/api/v1"
 
@@ -62,6 +70,38 @@ class T2aTmUpdate(BaseModel):
     """Request body for PUT /api/v1/blocks/{id}/t2a-tms (API-09).
 
     All four T2a TM fields must be positive (T-1-12).
+    """
+
+    t2a_tm_rdl: float = Field(gt=0)
+    t2a_tm_bss: float = Field(gt=0)
+    t2a_tm_db_bench: float = Field(gt=0)
+    t2a_tm_db_ohp: float = Field(gt=0)
+
+
+class WorkoutCreate(BaseModel):
+    """Request body for POST /api/v1/workouts (API-10).
+
+    Loose dicts for t1_sets/t2a_sets/t3_sets — set shapes vary by tier. No
+    RM-value validation per CONTEXT.md Decision 2 (T-1-09).
+    """
+
+    block_id: int
+    week: int
+    day: int
+    lift: str
+    notes: Optional[str] = None
+    workout_id: Optional[int] = None   # Present -> overwrite existing workout
+    t1_sets: list[dict] = []
+    t2a_sets: list[dict] = []
+    t3_sets: list[dict] = []
+
+
+class Block2Transition(BaseModel):
+    """Request body for PUT /api/v1/blocks/{id}/transition-to-block-2 (PROG-08/09).
+
+    Exact CONTEXT.md locked workflow: four T2a TMs provided by the frontend
+    after the user enters the Block 2 starting weights on the transition screen.
+    All four must be positive (structural guard — same rationale as T-1-12).
     """
 
     t2a_tm_rdl: float = Field(gt=0)
@@ -198,3 +238,176 @@ def put_t2a_tms(id: int, body: T2aTmUpdate) -> dict:
     if block is None:
         raise HTTPException(status_code=404, detail="block not found")
     return update_t2a_tms(id, body.model_dump())
+
+
+# ---------------------------------------------------------------------------
+# Prescription endpoint (API-15)
+# ---------------------------------------------------------------------------
+
+
+@app.get(f"{API_PREFIX}/prescription/{{week}}/{{day}}")
+def get_prescription(
+    week: int,
+    day: int,
+    block_id: Optional[int] = Query(default=None),
+) -> dict:
+    """API-15: Return the full T1/T2a/T3 prescription for a given week and day.
+
+    Block context resolution (RESEARCH.md Open Question #2, Assumption A3):
+    - Defaults to the current active block.
+    - Accepts an optional ?block_id=N query parameter for historical lookups.
+
+    Input validation (T-1-07):
+    - week must be in [1, 12]; day must be in [1, 4].
+    - Returns HTTP 422 for out-of-range values.
+
+    T1 enrichment:
+    - all_time_rm: the user's all-time best for the RM target reps (or null).
+    - block1_target (week >= 7 only): Block 1 rep-max for the equivalent target
+      reps, sourced from the parent run's block_id (if any). Null if no parent
+      run or no Block 1 record exists for that reps count.
+    """
+    # Validate path params (T-1-07)
+    if not (1 <= week <= 12):
+        raise HTTPException(status_code=422, detail="week must be between 1 and 12")
+    if not (1 <= day <= 4):
+        raise HTTPException(status_code=422, detail="day must be between 1 and 4")
+
+    # Resolve block
+    if block_id is not None:
+        block = get_block(block_id)
+    else:
+        block = get_current_block()
+
+    if block is None:
+        raise HTTPException(status_code=404, detail="no block found")
+
+    # Build pure prescription (no DB access in prescription.py)
+    rx = prescription.build_prescription(week, day, block)
+
+    # Enrich T1 with PR data
+    lift = rx["t1"]["lift"]
+    find_rm = rx["t1"]["find_rm"]
+
+    conn = get_connection()
+    try:
+        rx["t1"]["all_time_rm"] = get_alltime_rm(conn, lift, find_rm)
+
+        # Block 2: add block1_target from parent run (if any)
+        if week >= 7:
+            parent_block_id = block.get("parent_run_id")
+            if parent_block_id is not None:
+                from workouts import get_block_rm
+                rx["t1"]["block1_target"] = get_block_rm(conn, parent_block_id, lift, find_rm)
+            else:
+                rx["t1"]["block1_target"] = None
+    finally:
+        conn.close()
+
+    return rx
+
+
+# ---------------------------------------------------------------------------
+# T2a weights endpoint (API-08)
+# ---------------------------------------------------------------------------
+
+
+@app.get(f"{API_PREFIX}/blocks/{{id}}/t2a-weights")
+def get_t2a_weights(id: int) -> dict:
+    """API-08: Return calculated T2a weights for all four exercises for the block's current week.
+
+    Loads the block, then calls prescription.get_t2a_prescription() for each
+    of the four T2a exercises using the block's matching t2a_tm_* field.
+
+    Returns:
+        {"week": int, "weights": {"rdl": {...}, "bss": {...}, "db_bench": {...}, "db_ohp": {...}}}
+
+    Rest weeks (6/12) return {"rest": True} per exercise, matching the shape
+    from get_t2a_prescription().
+    """
+    block = get_block(id)
+    if block is None:
+        raise HTTPException(status_code=404, detail="block not found")
+
+    current_week = block["current_week"]
+    exercises = ["rdl", "bss", "db_bench", "db_ohp"]
+
+    weights = {}
+    for exercise in exercises:
+        tm_key = f"t2a_tm_{exercise}"
+        t2a_tm = block[tm_key]
+        weights[exercise] = prescription.get_t2a_prescription(current_week, t2a_tm, exercise)
+
+    return {"week": current_week, "weights": weights}
+
+
+# ---------------------------------------------------------------------------
+# Workout logging endpoint (API-10)
+# ---------------------------------------------------------------------------
+
+
+@app.post(f"{API_PREFIX}/workouts", status_code=201)
+def post_workouts(body: WorkoutCreate) -> dict:
+    """API-10: Persist a workout with all T1/T2a/T3 set data and return any new PRs.
+
+    Implements CONTEXT.md duplicate-day overwrite: if workout_id is present in
+    the request, the existing workout is overwritten. No RM validation per
+    CONTEXT.md Decision 2 (T-1-09).
+
+    Returns:
+        {"workout_id": int, "new_prs": list[dict]} with HTTP 201.
+    """
+    return save_workout(body.model_dump())
+
+
+# ---------------------------------------------------------------------------
+# Block 1→2 atomic transition endpoint (PROG-08/09)
+# ---------------------------------------------------------------------------
+
+
+@app.put(f"{API_PREFIX}/blocks/{{id}}/transition-to-block-2")
+def put_transition_to_block_2(id: int, body: Block2Transition) -> dict:
+    """PROG-08/09: Atomically transition a Block 1 run to Block 2.
+
+    CONTEXT.md locked workflow — single atomic call:
+    1. Guard: block must exist (404) and block_number must be 1 (409 if already 2).
+    2. Atomic DB update: block_number=2, current_week=7, T2a TMs updated.
+    3. Response includes the updated block AND the week 7 / day 1 prescription
+       so the frontend can render the next workout immediately (no second round-trip).
+
+    The drop_set_basis switch from "tm" to "rm" is automatic — it falls out of
+    T1_TABLE[7] reading drop_set_basis="rm" inside build_prescription() (PROG-09).
+
+    T-1-08 mitigated: The block_number == 1 guard prevents re-running the transition
+    and double-mutating TMs.
+    """
+    try:
+        updated_block = transition_to_block_2(id, body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    if updated_block is None:
+        raise HTTPException(status_code=404, detail="block not found")
+
+    # Build the week 7 / day 1 prescription so the frontend has it immediately
+    week7_prescription = prescription.build_prescription(7, 1, updated_block)
+
+    # Enrich with all-time RM for the T1 find_rm
+    lift = week7_prescription["t1"]["lift"]
+    find_rm = week7_prescription["t1"]["find_rm"]
+    conn = get_connection()
+    try:
+        week7_prescription["t1"]["all_time_rm"] = get_alltime_rm(conn, lift, find_rm)
+        # Block 2 — also include block1_target (the parent run is the block_id we just transitioned)
+        # After transition, the block_number is 2 but parent_run_id wasn't set automatically.
+        # For the transition response, block1 target = best RM from this same block's Block 1 data.
+        # We search rep_maxes for block_id=id (same block, which was block1 up to this point).
+        from workouts import get_block_rm
+        week7_prescription["t1"]["block1_target"] = get_block_rm(conn, id, lift, find_rm)
+    finally:
+        conn.close()
+
+    return {
+        "block": updated_block,
+        "week7_prescription": week7_prescription,
+    }
