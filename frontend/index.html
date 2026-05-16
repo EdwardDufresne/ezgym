@@ -1475,29 +1475,33 @@
       content.appendChild(markBtn);
     }
 
+    function roundToNearest5(weight) {
+      return Math.round(weight / 5) * 5;
+    }
+
     function makeEditableDefault(inputEl) {
+      function setDefault(value) {
+        inputEl.dataset.default = String(value);
+        inputEl.value = String(value);
+        inputEl.placeholder = String(value);
+      }
+
       inputEl.addEventListener('focus', function() {
         this.value = '';
       });
 
       inputEl.addEventListener('blur', function() {
         if (this.value === '' || this.value === null) {
-          this.value = this.dataset.default || '';
+          this.value = this.dataset.default;
         }
         const parsed = parseFloat(this.value);
         if (isNaN(parsed) || parsed <= 0) {
-          this.value = this.dataset.default || '';
+          this.value = this.dataset.default;
         }
         saveDraft();
       });
 
-      return {
-        setDefault(value) {
-          inputEl.dataset.default = value;
-          inputEl.value = value;
-          inputEl.placeholder = value;
-        }
-      };
+      return { setDefault };
     }
 
     function markSectionComplete(sectionId, summaryText) {
@@ -1565,8 +1569,122 @@
     }
 
     function renderDropSection(rmWeight, t1Presc) {
-      // Stub in Plan 2 — full implementation in Plan 3
-      document.querySelector('#section-drops .section-content').innerHTML = '<p>Drop sets loading...</p>';
+      const dropSets = t1Presc.sets;
+      const repsPerSet = t1Presc.reps_per_set;
+      const isAmrap = t1Presc.last_set_amrap;
+      const basis = t1Presc.drop_set_basis;
+      const dropWeight = basis === 'rm'
+        ? roundToNearest5(rmWeight * t1Presc.drop_set_pct)
+        : roundToNearest5(t1Presc.tm * t1Presc.drop_set_pct);
+
+      const content = document.querySelector('#section-drops .section-content');
+      content.innerHTML = '';
+
+      // Initialize draft drop sets
+      if (appState.draft && appState.draft.t1) {
+        appState.draft.t1.dropSets = [];
+      }
+
+      let amrapRepsInput = null;
+
+      for (let i = 1; i <= dropSets; i++) {
+        const isLastSet = i === dropSets;
+
+        const row = document.createElement('div');
+        row.className = 'set-row';
+
+        const label = document.createElement('span');
+        label.className = 'set-label';
+        label.textContent = (isLastSet && isAmrap) ? 'AMRAP' : 'Set ' + i;
+        row.appendChild(label);
+
+        const weightInput = document.createElement('input');
+        weightInput.type = 'text';
+        weightInput.inputMode = 'decimal';
+        weightInput.className = 'input-weight';
+        const editable = makeEditableDefault(weightInput);
+        editable.setDefault(dropWeight);
+        row.appendChild(weightInput);
+
+        const repsInput = document.createElement('input');
+        repsInput.type = 'text';
+        repsInput.inputMode = 'numeric';
+        repsInput.className = 'input-reps';
+        repsInput.placeholder = isLastSet && isAmrap ? 'AMRAP reps' : 'reps';
+        row.appendChild(repsInput);
+
+        if (isLastSet && isAmrap) {
+          amrapRepsInput = repsInput;
+        }
+
+        const rpeInput = document.createElement('input');
+        rpeInput.type = 'text';
+        rpeInput.inputMode = 'numeric';
+        rpeInput.className = 'input-rpe';
+        rpeInput.placeholder = 'RPE';
+        row.appendChild(rpeInput);
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'btn-delete-set';
+        deleteBtn.textContent = 'Remove';
+        deleteBtn.setAttribute('aria-label', 'Remove set');
+        deleteBtn.addEventListener('mousedown', e => e.preventDefault());
+        deleteBtn.addEventListener('click', () => {
+          row.remove();
+          // Update remaining set labels
+          const rows = content.querySelectorAll('.set-row');
+          rows.forEach((r, idx) => {
+            const lbl = r.querySelector('.set-label');
+            if (lbl) lbl.textContent = 'Set ' + (idx + 1);
+          });
+          saveDraft();
+        });
+        row.appendChild(deleteBtn);
+
+        // Wire inputs to saveDraft
+        [weightInput, repsInput, rpeInput].forEach(inp => {
+          inp.addEventListener('change', saveDraft);
+          inp.addEventListener('blur', saveDraft);
+        });
+
+        content.appendChild(row);
+      }
+
+      // Mark Complete button
+      const markBtn = document.createElement('button');
+      markBtn.className = 'btn-mark-complete';
+      markBtn.dataset.section = 'drops';
+      markBtn.textContent = 'Mark Complete';
+      markBtn.addEventListener('mousedown', e => e.preventDefault());
+
+      // AMRAP gate: disable until AMRAP reps entered
+      if (isAmrap && amrapRepsInput) {
+        markBtn.disabled = true;
+
+        amrapRepsInput.addEventListener('input', () => {
+          const val = parseInt(amrapRepsInput.value, 10);
+          markBtn.disabled = !(Number.isInteger(val) && val > 0);
+        });
+
+        amrapRepsInput.addEventListener('blur', () => {
+          const val = parseInt(amrapRepsInput.value, 10);
+          markBtn.disabled = !(Number.isInteger(val) && val > 0);
+        });
+      }
+
+      markBtn.addEventListener('click', () => {
+        if (isAmrap && amrapRepsInput) {
+          const val = parseInt(amrapRepsInput.value, 10);
+          if (!Number.isInteger(val) || val <= 0) {
+            showToast('Enter AMRAP reps for the final drop set before marking complete.');
+            return;
+          }
+        }
+        const rows = content.querySelectorAll('.set-row');
+        markSectionComplete('section-drops', rows.length + ' sets complete');
+      });
+
+      content.appendChild(markBtn);
     }
 
     async function handleCompleteWorkout() {
