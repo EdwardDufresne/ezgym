@@ -1071,17 +1071,6 @@
       }
     }
 
-    function startWorkout(day) {
-      appState.draft = {
-        startedAt: new Date().toISOString(),
-        week: appState.block ? appState.block.current_week : null,
-        day: day,
-        lift: null
-      };
-      saveDraft();
-      showView('workout');
-    }
-
     async function handleCreateBlock(event) {
       event.preventDefault();
 
@@ -1160,10 +1149,628 @@
     /* ============================
        MODULE: Workout View
        ============================ */
-    /* stub — populated by Plan 2 */
-    function renderWorkout(prescription) {
-      /* populated by Plan 2 */
+
+    function capitalize(str) {
+      if (!str) return '';
+      return str.charAt(0).toUpperCase() + str.slice(1).replace(/_/g, ' ');
     }
+
+    async function startWorkout(day) {
+      // Show loading state in workout view
+      document.getElementById('workout-title').textContent = 'Loading...';
+      document.getElementById('workout-sections').style.opacity = '0.5';
+
+      try {
+        const prescription = await getPrescription(appState.block.current_week, day);
+        appState.prescription = prescription;
+
+        // Initialize draft
+        appState.draft = {
+          startedAt: new Date().toISOString(),
+          week: appState.block.current_week,
+          day: day,
+          lift: prescription.t1.lift,
+          t1: { warmup: [], rmWeight: null, rmReps: null, dropSets: [] },
+          t2a: { exercise: prescription.t2a.exercise, weight: prescription.t2a.weight, sets: [] },
+          t3a: { exercise: prescription.t3a.exercise, sets: [] },
+          t3b: { exercise: prescription.t3b.exercise, sets: [] },
+          notes: '',
+          timerState: { remaining: 0, running: false, endTime: null }
+        };
+        saveDraft();
+
+        showView('workout');
+        document.getElementById('workout-sections').style.opacity = '1';
+        renderWorkout(prescription);
+      } catch (err) {
+        showToast('Failed to load workout: ' + err.message);
+        showView('home');
+        await renderHome();
+      }
+    }
+
+    function renderWorkout(prescription) {
+      // Update title
+      document.getElementById('workout-title').textContent =
+        'Week ' + appState.block.current_week + ' — ' + capitalize(prescription.t1.lift) + ' Day';
+
+      // Render each section
+      renderWarmupSection(prescription.t1.warmup);
+      renderRMSection(prescription.t1);
+
+      // Hide drops until RM is logged
+      document.getElementById('section-drops').style.display = 'none';
+
+      renderT2aSection(prescription.t2a);
+
+      // Render T3 only if not a rest week
+      const isT3Rest = (prescription.t3a && prescription.t3a.rest === true) ||
+                       (prescription.t3b && prescription.t3b.rest === true);
+      if (prescription.t3a && prescription.t3a.exercise && !isT3Rest) {
+        renderT3Section({ t3a: prescription.t3a, t3b: prescription.t3b });
+      } else {
+        document.getElementById('section-t3').style.display = 'none';
+      }
+
+      // Open only warmup section, close all others
+      const sectionIds = ['section-warmup', 'section-rm', 'section-drops', 'section-t2a', 'section-t3', 'section-notes'];
+      sectionIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (id === 'section-warmup') {
+          el.setAttribute('open', '');
+        } else {
+          el.removeAttribute('open');
+        }
+      });
+
+      // Reset complete workout button
+      const btn = document.getElementById('btn-complete-workout');
+      btn.disabled = true;
+      btn.textContent = 'Complete Workout';
+    }
+
+    function makeSetRow(setNumber, weightVal, repsVal, options) {
+      // options: { weightReadonly, noWeight, noRpe, isNordic, setIndex }
+      const row = document.createElement('div');
+      row.className = 'set-row';
+
+      const label = document.createElement('span');
+      label.className = 'set-label';
+      label.textContent = 'Set ' + setNumber;
+      row.appendChild(label);
+
+      if (!options.noWeight && !options.isNordic) {
+        const weightInput = document.createElement('input');
+        weightInput.type = 'text';
+        weightInput.inputMode = 'decimal';
+        weightInput.className = 'input-weight';
+        weightInput.placeholder = 'lbs';
+        if (weightVal !== null && weightVal !== undefined) {
+          weightInput.value = weightVal;
+        }
+        row.appendChild(weightInput);
+      }
+
+      if (options.isNordic) {
+        // Reps input only, then quality selector
+        const repsInput = document.createElement('input');
+        repsInput.type = 'text';
+        repsInput.inputMode = 'numeric';
+        repsInput.className = 'input-reps';
+        repsInput.placeholder = 'reps';
+        row.appendChild(repsInput);
+
+        const setIndex = options.setIndex !== undefined ? options.setIndex : setNumber;
+        const fieldset = document.createElement('fieldset');
+        fieldset.className = 'quality-selector';
+
+        const legend = document.createElement('legend');
+        legend.className = 'sr-only';
+        legend.textContent = 'Set quality';
+        fieldset.appendChild(legend);
+
+        ['slow', 'moderate', 'fast'].forEach(quality => {
+          const lbl = document.createElement('label');
+          lbl.className = 'quality-btn';
+
+          const radio = document.createElement('input');
+          radio.type = 'radio';
+          radio.name = 'nordic-quality-set-' + setIndex;
+          radio.value = quality;
+          lbl.appendChild(radio);
+          lbl.appendChild(document.createTextNode(capitalize(quality)));
+          fieldset.appendChild(lbl);
+        });
+
+        row.appendChild(fieldset);
+      } else {
+        const repsInput = document.createElement('input');
+        repsInput.type = 'text';
+        repsInput.inputMode = 'numeric';
+        repsInput.className = 'input-reps';
+        repsInput.placeholder = 'reps';
+        if (repsVal !== null && repsVal !== undefined) {
+          repsInput.value = repsVal;
+        }
+        row.appendChild(repsInput);
+
+        if (!options.noRpe) {
+          const rpeInput = document.createElement('input');
+          rpeInput.type = 'text';
+          rpeInput.inputMode = 'numeric';
+          rpeInput.className = 'input-rpe';
+          rpeInput.placeholder = 'RPE';
+          row.appendChild(rpeInput);
+        }
+      }
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'btn-delete-set';
+      deleteBtn.setAttribute('aria-label', 'Remove set');
+      deleteBtn.textContent = '✕';
+      deleteBtn.addEventListener('click', () => {
+        row.remove();
+        saveDraft();
+      });
+      row.appendChild(deleteBtn);
+
+      return row;
+    }
+
+    function renderWarmupSection(warmupSets) {
+      const content = document.querySelector('#section-warmup .section-content');
+      content.innerHTML = '';
+
+      warmupSets.forEach((set, i) => {
+        const row = makeSetRow(i + 1, set.weight, set.reps, { noRpe: true });
+        content.appendChild(row);
+      });
+
+      // Empty row for RM lead-in
+      const emptyRow = makeSetRow(warmupSets.length + 1, null, null, { noRpe: true });
+      content.appendChild(emptyRow);
+
+      const markBtn = document.createElement('button');
+      markBtn.className = 'btn-mark-complete';
+      markBtn.dataset.section = 'warmup';
+      markBtn.textContent = 'Mark Complete';
+      markBtn.addEventListener('mousedown', e => e.preventDefault());
+      content.appendChild(markBtn);
+    }
+
+    function renderRMSection(t1) {
+      const content = document.querySelector('#section-rm .section-content');
+      content.innerHTML = '';
+
+      if (t1.all_time_rm) {
+        const ref = document.createElement('p');
+        ref.className = 'rm-reference';
+        ref.textContent = 'Your all-time ' + t1.find_rm + 'RM: ' + t1.all_time_rm + ' lbs';
+        content.appendChild(ref);
+      }
+
+      if (t1.block1_target) {
+        const ref = document.createElement('p');
+        ref.className = 'rm-reference';
+        ref.textContent = 'Block 1 target: ' + t1.block1_target + ' lbs — beat it';
+        content.appendChild(ref);
+      }
+
+      const heading = document.createElement('h3');
+      heading.className = 'rm-display';
+      heading.textContent = 'Find your ' + t1.find_rm + 'RM today';
+      content.appendChild(heading);
+
+      const inputsDiv = document.createElement('div');
+      inputsDiv.className = 'rm-inputs';
+
+      const rmWeightInput = document.createElement('input');
+      rmWeightInput.type = 'text';
+      rmWeightInput.inputMode = 'decimal';
+      rmWeightInput.id = 'rm-weight';
+      rmWeightInput.placeholder = 'RM weight';
+      inputsDiv.appendChild(rmWeightInput);
+
+      const rmRepsInput = document.createElement('input');
+      rmRepsInput.type = 'text';
+      rmRepsInput.inputMode = 'numeric';
+      rmRepsInput.id = 'rm-reps';
+      rmRepsInput.placeholder = 'Reps';
+      inputsDiv.appendChild(rmRepsInput);
+
+      content.appendChild(inputsDiv);
+
+      const logBtn = document.createElement('button');
+      logBtn.id = 'btn-log-rm';
+      logBtn.className = 'btn-log-rm';
+      logBtn.textContent = 'Log RM';
+      logBtn.addEventListener('click', () => {
+        const rmWeight = parseFloat(document.getElementById('rm-weight').value);
+        const rmReps = parseInt(document.getElementById('rm-reps').value, 10);
+        onRMLogged(rmWeight, rmReps);
+      });
+      content.appendChild(logBtn);
+    }
+
+    function renderT2aSection(t2a) {
+      const content = document.querySelector('#section-t2a .section-content');
+      content.innerHTML = '';
+
+      const header = document.createElement('h4');
+      header.style.marginBottom = 'var(--space-sm)';
+      header.textContent = capitalize(t2a.exercise) + ' — ' + t2a.reps + ' reps × ' + t2a.sets + ' sets @ ' + t2a.weight + ' lbs';
+      content.appendChild(header);
+
+      // Initialize draft.t2a.sets
+      if (appState.draft && appState.draft.t2a) {
+        appState.draft.t2a.sets = [];
+      }
+
+      for (let i = 0; i < t2a.sets; i++) {
+        const row = makeSetRow(i + 1, t2a.weight, null, {});
+        content.appendChild(row);
+
+        if (appState.draft && appState.draft.t2a) {
+          appState.draft.t2a.sets.push({
+            setNumber: i + 1,
+            repsTarget: t2a.reps,
+            repsActual: null,
+            completed: false
+          });
+        }
+      }
+
+      const markBtn = document.createElement('button');
+      markBtn.className = 'btn-mark-complete';
+      markBtn.dataset.section = 't2a';
+      markBtn.textContent = 'Mark Complete';
+      markBtn.addEventListener('mousedown', e => e.preventDefault());
+      content.appendChild(markBtn);
+    }
+
+    function renderT3Section(t3) {
+      const content = document.querySelector('#section-t3 .section-content');
+      content.innerHTML = '';
+
+      // T3A block
+      const t3aHeader = document.createElement('h4');
+      t3aHeader.style.marginBottom = 'var(--space-sm)';
+      t3aHeader.textContent = capitalize(t3.t3a.exercise);
+      content.appendChild(t3aHeader);
+
+      // Detect Nordic: structure === 'negatives+quality' OR prescribed === false
+      const isNordic = t3.t3a.structure === 'negatives+quality' || t3.t3a.prescribed === false;
+
+      // T3A set count: use rep_target / mrs_count from t3b as reference; default 3 sets for T3
+      const t3aSetCount = t3.t3a.mrs_count || t3.t3b && t3.t3b.mrs_count || 3;
+      for (let i = 0; i < t3aSetCount; i++) {
+        const row = makeSetRow(i + 1, null, null, { isNordic: isNordic, setIndex: i + 1, noRpe: isNordic });
+        content.appendChild(row);
+      }
+
+      // Superset divider
+      const divider = document.createElement('div');
+      divider.className = 't3-divider';
+      divider.textContent = '∼ superset pair ∼';
+      content.appendChild(divider);
+
+      // T3B block
+      const t3bHeader = document.createElement('h4');
+      t3bHeader.style.marginBottom = 'var(--space-sm)';
+      t3bHeader.textContent = capitalize(t3.t3b.exercise);
+      content.appendChild(t3bHeader);
+
+      const t3bSetCount = t3.t3b.mrs_count || 3;
+      for (let i = 0; i < t3bSetCount; i++) {
+        const row = makeSetRow(i + 1, null, null, { noRpe: true });
+        content.appendChild(row);
+      }
+
+      const markBtn = document.createElement('button');
+      markBtn.className = 'btn-mark-complete';
+      markBtn.dataset.section = 't3';
+      markBtn.textContent = 'Mark Complete';
+      markBtn.addEventListener('mousedown', e => e.preventDefault());
+      content.appendChild(markBtn);
+    }
+
+    function makeEditableDefault(inputEl) {
+      inputEl.addEventListener('focus', function() {
+        this.value = '';
+      });
+
+      inputEl.addEventListener('blur', function() {
+        if (this.value === '' || this.value === null) {
+          this.value = this.dataset.default || '';
+        }
+        const parsed = parseFloat(this.value);
+        if (isNaN(parsed) || parsed <= 0) {
+          this.value = this.dataset.default || '';
+        }
+        saveDraft();
+      });
+
+      return {
+        setDefault(value) {
+          inputEl.dataset.default = value;
+          inputEl.value = value;
+          inputEl.placeholder = value;
+        }
+      };
+    }
+
+    function markSectionComplete(sectionId, summaryText) {
+      const section = document.getElementById(sectionId);
+      if (!section) return;
+
+      section.querySelector('.section-summary').textContent = summaryText;
+      section.removeAttribute('open');
+      section.dataset.complete = 'true';
+
+      // Auto-expand next section in order
+      const sectionOrder = [
+        'section-warmup',
+        'section-rm',
+        'section-drops',
+        'section-t2a',
+        'section-t3',
+        'section-notes'
+      ];
+
+      const currentIndex = sectionOrder.indexOf(sectionId);
+      for (let i = currentIndex + 1; i < sectionOrder.length; i++) {
+        const nextId = sectionOrder[i];
+        const nextSection = document.getElementById(nextId);
+        if (!nextSection) continue;
+        // Skip hidden sections (section-drops before RM logged, section-t3 on rest weeks)
+        if (nextSection.style.display === 'none') continue;
+        nextSection.setAttribute('open', '');
+        break;
+      }
+
+      // Enable complete workout button when notes is reached or all sections done
+      checkCompleteWorkoutEligibility();
+    }
+
+    function checkCompleteWorkoutEligibility() {
+      // Enable the Complete Workout button once at least the RM section is complete
+      const rmSection = document.getElementById('section-rm');
+      if (rmSection && rmSection.dataset.complete === 'true') {
+        document.getElementById('btn-complete-workout').disabled = false;
+      }
+    }
+
+    function onRMLogged(rmWeight, rmReps) {
+      if (isNaN(rmWeight) || rmWeight <= 0 || isNaN(rmReps) || rmReps <= 0) {
+        showToast('Please enter valid weight and reps for your RM.');
+        return;
+      }
+
+      appState.draft.t1.rmWeight = rmWeight;
+      appState.draft.t1.rmReps = rmReps;
+
+      markSectionComplete('section-rm', 'RM: ' + rmWeight + ' lbs × ' + rmReps);
+
+      const presc = appState.prescription.t1;
+      if (presc.drop_set_basis !== null && presc.drop_set_basis !== undefined) {
+        // Show drop sets section
+        const dropsSection = document.getElementById('section-drops');
+        dropsSection.style.display = '';
+        renderDropSection(rmWeight, presc);
+      }
+      // If drop_set_basis is null (rest weeks 6, 12): skip drops, next section auto-expands via markSectionComplete
+
+      saveDraft();
+    }
+
+    function renderDropSection(rmWeight, t1Presc) {
+      // Stub in Plan 2 — full implementation in Plan 3
+      document.querySelector('#section-drops .section-content').innerHTML = '<p>Drop sets loading...</p>';
+    }
+
+    async function handleCompleteWorkout() {
+      const btn = document.getElementById('btn-complete-workout');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      try {
+        const draft = appState.draft;
+        const notesEl = document.getElementById('workout-notes');
+
+        // Assemble t1_sets from warmup rows
+        const t1Sets = [];
+        const warmupContent = document.querySelector('#section-warmup .section-content');
+        const warmupRows = warmupContent.querySelectorAll('.set-row');
+        warmupRows.forEach((row, i) => {
+          const weightEl = row.querySelector('.input-weight');
+          const repsEl = row.querySelector('.input-reps');
+          const weight = weightEl ? parseFloat(weightEl.value) : null;
+          const reps = repsEl ? parseInt(repsEl.value, 10) : null;
+          if (weight && reps) {
+            t1Sets.push({
+              set_type: 'warmup',
+              set_number: i + 1,
+              weight: weight,
+              reps_actual: reps,
+              is_amrap: 0,
+              drop_set_basis: null,
+              reps_target: null
+            });
+          }
+        });
+
+        // RM attempt set
+        if (draft.t1.rmWeight && draft.t1.rmReps) {
+          t1Sets.push({
+            set_type: 'rm_attempt',
+            set_number: t1Sets.length + 1,
+            weight: draft.t1.rmWeight,
+            reps_actual: draft.t1.rmReps,
+            is_amrap: 0,
+            drop_set_basis: null,
+            reps_target: appState.prescription.t1.find_rm
+          });
+        }
+
+        // Assemble t2a_sets from T2a rows
+        const t2aSets = [];
+        const t2aContent = document.querySelector('#section-t2a .section-content');
+        const t2aRows = t2aContent.querySelectorAll('.set-row');
+        t2aRows.forEach((row, i) => {
+          const weightEl = row.querySelector('.input-weight');
+          const repsEl = row.querySelector('.input-reps');
+          const weight = weightEl ? parseFloat(weightEl.value) : null;
+          const reps = repsEl ? parseInt(repsEl.value, 10) : null;
+          t2aSets.push({
+            exercise: draft.t2a.exercise,
+            tm_used: appState.prescription.t2a.tm_used,
+            pct_used: appState.prescription.t2a.pct,
+            weight: weight || draft.t2a.weight,
+            reps_target: appState.prescription.t2a.reps,
+            reps_actual: reps || 0,
+            completed: (reps && reps > 0) ? 1 : 0
+          });
+        });
+
+        // Assemble t3_sets from T3 rows
+        const t3Sets = [];
+        const t3Content = document.querySelector('#section-t3 .section-content');
+        if (t3Content && document.getElementById('section-t3').style.display !== 'none') {
+          const t3aRows = [];
+          const t3bRows = [];
+          let pastDivider = false;
+
+          t3Content.querySelectorAll('.set-row, .t3-divider').forEach(el => {
+            if (el.classList.contains('t3-divider')) {
+              pastDivider = true;
+            } else if (el.classList.contains('set-row')) {
+              if (!pastDivider) {
+                t3aRows.push(el);
+              } else {
+                t3bRows.push(el);
+              }
+            }
+          });
+
+          t3aRows.forEach((row, i) => {
+            const repsEl = row.querySelector('.input-reps');
+            const reps = repsEl ? parseInt(repsEl.value, 10) : 0;
+            const qualityEl = row.querySelector('input[type="radio"]:checked');
+            const quality = qualityEl ? qualityEl.value : null;
+            t3Sets.push({
+              exercise: draft.t3a.exercise,
+              set_type: 'rm',
+              set_number: i + 1,
+              weight: null,
+              reps_actual: reps || 0,
+              quality: quality
+            });
+          });
+
+          t3bRows.forEach((row, i) => {
+            const weightEl = row.querySelector('.input-weight');
+            const repsEl = row.querySelector('.input-reps');
+            const weight = weightEl ? parseFloat(weightEl.value) : null;
+            const reps = repsEl ? parseInt(repsEl.value, 10) : 0;
+            t3Sets.push({
+              exercise: draft.t3b.exercise,
+              set_type: 'rm',
+              set_number: i + 1,
+              weight: weight || null,
+              reps_actual: reps || 0,
+              quality: null
+            });
+          });
+        }
+
+        const payload = {
+          block_id: appState.block.id,
+          week: draft.week,
+          day: draft.day,
+          lift: draft.lift,
+          notes: notesEl ? notesEl.value : '',
+          t1_sets: t1Sets,
+          t2a_sets: t2aSets,
+          t3_sets: t3Sets
+        };
+
+        const result = await postWorkout(payload);
+        clearDraft();
+
+        if (result.new_prs && result.new_prs.length > 0) {
+          showPRModal(result.new_prs);
+        } else {
+          showView('home');
+          await renderHome();
+        }
+      } catch (err) {
+        showToast('Workout could not be saved. Your progress is kept — try again.');
+        btn.disabled = false;
+        btn.textContent = 'Complete Workout';
+      }
+    }
+
+    function showPRModal(prs) {
+      // Stub in Plan 2 — Plan 3 implements the real modal
+      showView('home');
+      renderHome();
+    }
+
+    // Workout View event wiring
+    document.getElementById('btn-workout-back').addEventListener('click', async () => {
+      showView('home');
+      await renderHome();
+    });
+
+    document.getElementById('btn-complete-workout').addEventListener('click', handleCompleteWorkout);
+
+    document.getElementById('workout-notes').addEventListener('input', () => {
+      if (appState.draft) {
+        appState.draft.notes = document.getElementById('workout-notes').value;
+        saveDraft();
+      }
+    });
+
+    // Delegate: .btn-mark-complete clicks in #workout-sections
+    document.getElementById('workout-sections').addEventListener('click', (e) => {
+      if (e.target.matches('.btn-mark-complete')) {
+        const section = e.target.dataset.section;
+        const sectionEl = document.getElementById('section-' + section);
+
+        // Count set rows for summary
+        const rows = sectionEl.querySelectorAll('.set-row');
+        let summaryText = rows.length + ' set' + (rows.length !== 1 ? 's' : '') + ' complete';
+
+        if (section === 'warmup') {
+          summaryText = rows.length + ' set' + (rows.length !== 1 ? 's' : '') + ' complete';
+        } else if (section === 't2a') {
+          summaryText = rows.length + ' set' + (rows.length !== 1 ? 's' : '') + ' complete';
+        } else if (section === 't3') {
+          summaryText = 'Superset complete';
+        } else if (section === 'notes') {
+          summaryText = 'Done';
+        }
+
+        markSectionComplete('section-' + section, summaryText);
+      }
+    });
+
+    // Delegate: input changes in #workout-sections → saveDraft
+    document.getElementById('workout-sections').addEventListener('input', () => {
+      saveDraft();
+    });
+
+    // FAB opacity during input focus in workout view
+    document.getElementById('view-workout').addEventListener('focusin', (e) => {
+      if (e.target.matches('input, textarea')) {
+        document.getElementById('fab-timer').style.opacity = '0.3';
+      }
+    });
+
+    document.getElementById('view-workout').addEventListener('focusout', () => {
+      document.getElementById('fab-timer').style.opacity = '1';
+    });
 
     /* ============================
        MODULE: Timer
