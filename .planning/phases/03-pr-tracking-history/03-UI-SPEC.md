@@ -54,7 +54,7 @@ All sizes use the system font stack. No external CDN. Source: Phase 2 CONTEXT.md
 | Role | Size | Weight | Line Height | Usage |
 |------|------|--------|-------------|-------|
 | Body | 16px | 400 | 1.5 | PR table cell text, block history list items, block summary body text |
-| Label | 14px | 400 | 1.4 | Secondary info lines (date, block number in PR table), in-progress week indicator |
+| Label | 14px | 400 | 1.4 | Secondary info lines (date, block number in PR table), in-progress week indicator, ALL-TIME badge text |
 | Heading | 20px | 600 | 1.2 | Screen titles ("PR Board", "Block Summary", "Block History"), section headings within block summary |
 | Display | 32px | 600 | 1.1 | All-time PR reference weight in workout RM section ("All-time 5RM: 275 lbs") |
 
@@ -95,6 +95,8 @@ Phase 3 adds four new view sections and modifies two existing sections in `front
 
 ### 1. PR Board Screen (`#view-pr-board`)
 
+**Focal point:** The Weight column — largest numeric values rendered in primary text `#f0f0f0` at body 16px against the dark table background (`#111111` / `#1a1a1a` zebra). The weight figures carry the most decision-making value for the user scanning their history.
+
 **Layout:**
 - Tab row at top: 4 tabs — Squat | Bench | Deadlift | OHP
 - Each tab button: 44px height minimum, full-width row divided into 4 equal segments
@@ -122,6 +124,8 @@ Phase 3 adds four new view sections and modifies two existing sections in `front
 **Block column format:** "Block [N]" (e.g. "Block 2"). Missing: "—"
 
 ### 2. Block Summary Screen (`#view-block-summary`)
+
+**Focal point:** T1 Progression table — the primary data the user came to see. Squat/Bench/Deadlift/OHP starting vs. final weights are the headline result of a completed block.
 
 **Triggered by:**
 - "View progress" button on home screen (current in-progress block)
@@ -161,6 +165,8 @@ Phase 3 adds four new view sections and modifies two existing sections in `front
 
 ### 3. Block History Screen (`#view-block-history`)
 
+**Focal point:** Block date range and Final 1RM figures on each card — these are the two data points users scan to identify a specific past block.
+
 **Layout:**
 - List of completed blocks, newest first
 - Each card: date range ("Apr 1 – Jun 30, 2026"), Starting 1RM per lift, Final 1RM per lift
@@ -182,6 +188,8 @@ Phase 3 adds four new view sections and modifies two existing sections in `front
 
 ### 4. PR Celebration Modal
 
+**Focal point:** PR list — the achievement lines draw the eye first, with the "Nice work" dismiss CTA anchoring the bottom.
+
 **Trigger:** `POST /api/v1/workouts` response includes non-empty `new_alltime_prs` or `new_block_prs` arrays.
 
 **Overlay:** Semi-transparent backdrop `rgba(0,0,0,0.8)`, full viewport. Tap outside does NOT dismiss (user must tap "Nice work" to prevent accidental dismissal mid-celebration).
@@ -197,7 +205,7 @@ Phase 3 adds four new view sections and modifies two existing sections in `front
 - Heading: "New PRs!" — heading role 20px weight 600, primary text `#f0f0f0`
 - PR list: one line per PR — "[Lift] [N]RM: [Weight] lbs" — body 16px primary text
 - All-time badge: if `is_alltime = 1`, append "ALL-TIME" pill badge inline after weight
-  - Badge: `#3b82f6` background, `#ffffff` text, 12px font, 4px padding horizontal, 2px padding vertical, 4px border-radius, uppercase
+  - Badge: `#3b82f6` background, `#ffffff` text, 14px font (label role), 4px padding horizontal, 4px padding vertical, 4px border-radius, uppercase
 - Block-level PR (not all-time): no badge, just the line
 - Dismiss button: "Nice work" — full-width, 48px height, `#3b82f6` background, `#ffffff` text, weight 600, 16px font, 8px border-radius
 - Button margin-top: 24px (lg)
