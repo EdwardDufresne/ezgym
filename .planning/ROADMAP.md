@@ -98,6 +98,11 @@ Each phase is shippable and immediately valuable. Phase 1 allows manual testing 
 - rep_maxes table updated automatically after POST /api/v1/workouts (no manual PR entry)
 - PR board is view-only; no editing of historical data
 
+**Plans:** 3 plans
+- [ ] 03-01-PLAN.md — Backend: split PR response + rep-maxes, blocks-list, block-summary endpoints
+- [ ] 03-02-PLAN.md — Frontend: View progress button, T1 RM PR reference lines, PR celebration modal wiring
+- [ ] 03-03-PLAN.md — Frontend: PR Board, Block Summary, Block History screens + navigation
+
 ---
 
 ## Phase 4: Data Resilience & Offline
