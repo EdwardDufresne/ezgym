@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
+  <title>JT2.0 Tracker</title>
+  <style>
+    /* ============================
+       1. DESIGN TOKENS
+       ============================ */
+    :root {
+      /* Colors */
+      --color-bg: #111111;
+      --color-surface: #1a1a1a;
+      --color-border: #333333;
+      --color-text: #f0f0f0;
+      --color-text-secondary: #888888;
+      --color-accent: #3b82f6;
+      --color-destructive: #ef4444;
+
+      /* Typography */
+      --font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-size-label: 14px;
+      --font-size-body: 16px;
+      --font-size-heading: 20px;
+      --font-size-display: 32px;
+      --font-weight-regular: 400;
+      --font-weight-semibold: 600;
+      --line-height-body: 1.5;
+      --line-height-label: 1.4;
+      --line-height-heading: 1.2;
+      --line-height-display: 1.1;
+
+      /* Spacing */
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 32px;
+      --space-2xl: 48px;
+
+      /* Components */
+      --tap-target-min: 44px;
+      --fab-size: 56px;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --max-width: 800px;
+    }
+
+    /* ============================
+       2. RESET + BASE
+       ============================ */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-stack);
+      font-size: var(--font-size-body);
+      line-height: var(--line-height-body);
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+
+    /* Global tap target minimum */
+    button, input, .day-btn, details summary, .quality-btn {
+      min-height: 44px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: var(--radius-md);
+    }
+
+    input, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: var(--color-text);
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      padding: var(--space-sm) var(--space-md);
+    }
+
+    input:focus, textarea:focus {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 1px;
+    }
+
+    /* ============================
+       3. LAYOUT UTILITIES
+       ============================ */
+    .container {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 0 var(--space-md);
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    /* ============================
+       4. COMPONENT STYLES
+       ============================ */
+    .btn-primary {
+      background-color: var(--color-accent);
+      color: #fff;
+      padding: var(--space-sm) var(--space-md);
+      font-weight: var(--font-weight-semibold);
+      width: 100%;
+      min-height: var(--tap-target-min);
+    }
+
+    .btn-secondary {
+      background-color: transparent;
+      color: var(--color-text);
+      border: 1px solid var(--color-border);
+      padding: var(--space-sm) var(--space-md);
+      min-height: var(--tap-target-min);
+    }
+
+    .btn-destructive {
+      background-color: transparent;
+      color: var(--color-destructive);
+      border: 1px solid var(--color-destructive);
+      padding: var(--space-sm) var(--space-md);
+      min-height: var(--tap-target-min);
+    }
+
+    .set-row {
+      display: flex;
+      gap: var(--space-sm);
+      align-items: center;
+      margin-bottom: var(--space-sm);
+    }
+
+    .set-label {
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+      min-width: 48px;
+      flex-shrink: 0;
+    }
+
+    .input-weight {
+      width: 80px;
+      flex-shrink: 0;
+    }
+
+    .input-reps {
+      width: 60px;
+      flex-shrink: 0;
+    }
+
+    .input-rpe {
+      width: 52px;
+      flex-shrink: 0;
+    }
+
+    .badge-alltime {
+      display: inline-block;
+      background-color: var(--color-accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: var(--font-weight-semibold);
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      margin-left: var(--space-xs);
+    }
+
+    .toast {
+      position: fixed;
+      top: var(--space-md);
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      color: var(--color-text);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--radius-md);
+      z-index: 200;
+      font-size: var(--font-size-label);
+      max-width: 90vw;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast.toast-error {
+      border-color: var(--color-destructive);
+      color: var(--color-destructive);
+    }
+
+    /* ============================
+       5. HOME VIEW
+       ============================ */
+    .home-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-lg) 0 var(--space-md);
+    }
+
+    .home-header h1 {
+      font-size: var(--font-size-heading);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .btn-icon {
+      background: transparent;
+      border: none;
+      color: var(--color-text);
+      font-size: 20px;
+      padding: var(--space-sm);
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      min-height: 44px;
+      min-width: 44px;
+    }
+
+    #block-week-display {
+      font-size: var(--font-size-display);
+      font-weight: var(--font-weight-semibold);
+      line-height: var(--line-height-display);
+      margin-bottom: var(--space-lg);
+      color: var(--color-text);
+    }
+
+    .tm-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-md);
+      margin-bottom: var(--space-lg);
+    }
+
+    .tm-cell {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-md);
+      text-align: center;
+    }
+
+    .tm-cell .tm-label {
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+      margin-bottom: var(--space-xs);
+    }
+
+    .tm-cell .tm-value {
+      font-size: var(--font-size-heading);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .day-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-md);
+      margin-bottom: var(--space-lg);
+    }
+
+    .day-btn {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      color: var(--color-text);
+      min-height: 48px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-sm) var(--space-md);
+      font-size: var(--font-size-body);
+      font-weight: var(--font-weight-semibold);
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+
+    .day-btn:active {
+      background-color: var(--color-border);
+    }
+
+    .day-btn.logged {
+      border-color: var(--color-accent);
+    }
+
+    .day-btn .checkmark {
+      color: var(--color-accent);
+      font-size: 18px;
+      display: none;
+    }
+
+    .day-btn.logged .checkmark {
+      display: inline;
+    }
+
+    .action-row {
+      display: flex;
+      gap: var(--space-md);
+      margin-bottom: var(--space-lg);
+    }
+
+    .action-row button {
+      flex: 1;
+      padding: var(--space-sm);
+      font-size: var(--font-size-label);
+    }
+
+    #empty-state {
+      display: none;
+      text-align: center;
+      padding: var(--space-2xl) 0;
+    }
+
+    #empty-state h2 {
+      font-size: var(--font-size-heading);
+      margin-bottom: var(--space-md);
+    }
+
+    #empty-state p {
+      color: var(--color-text-secondary);
+      margin-bottom: var(--space-lg);
+    }
+
+    #form-create-block {
+      display: none;
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-lg);
+      margin-top: var(--space-md);
+    }
+
+    #form-create-block h3 {
+      font-size: var(--font-size-heading);
+      margin-bottom: var(--space-md);
+    }
+
+    .form-group {
+      margin-bottom: var(--space-md);
+    }
+
+    .form-group label {
+      display: block;
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+      margin-bottom: var(--space-xs);
+    }
+
+    .form-group input {
+      width: 100%;
+    }
+
+    .form-section-title {
+      font-size: var(--font-size-label);
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin: var(--space-lg) 0 var(--space-md);
+    }
+
+    /* ============================
+       6. WORKOUT VIEW
+       ============================ */
+    .workout-header {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      margin-bottom: var(--space-lg);
+      padding-top: var(--space-lg);
+    }
+
+    button.btn-back {
+      background: none;
+      border: none;
+      color: var(--color-accent);
+      min-height: 44px;
+      font-size: var(--font-size-body);
+      cursor: pointer;
+      padding: var(--space-sm) 0;
+      flex-shrink: 0;
+    }
+
+    .workout-section {
+      background: var(--color-surface);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-border);
+      margin-bottom: var(--space-md);
+      overflow: hidden;
+    }
+
+    .workout-section summary.section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-md);
+      min-height: 48px;
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+    }
+
+    .workout-section summary.section-header::-webkit-details-marker {
+      display: none;
+    }
+
+    .section-title {
+      font-size: var(--font-size-heading);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .section-summary {
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+      flex: 1;
+      margin-left: var(--space-md);
+    }
+
+    .section-chevron {
+      font-size: 18px;
+      color: var(--color-text-secondary);
+      flex-shrink: 0;
+    }
+
+    .section-content {
+      padding: var(--space-md);
+      padding-top: 0;
+    }
+
+    .btn-delete-set {
+      color: var(--color-destructive);
+      background: none;
+      border: none;
+      font-size: 14px;
+      min-height: 44px;
+      cursor: pointer;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--radius-sm);
+      flex-shrink: 0;
+    }
+
+    .t3-divider {
+      text-align: center;
+      color: var(--color-text-secondary);
+      padding: var(--space-sm) 0;
+      font-size: var(--font-size-label);
+    }
+
+    .rm-reference {
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+      margin-bottom: var(--space-sm);
+    }
+
+    .rm-display {
+      font-size: var(--font-size-display);
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-accent);
+      margin-bottom: var(--space-md);
+    }
+
+    .btn-log-rm {
+      width: 100%;
+      min-height: 44px;
+      background-color: var(--color-accent);
+      color: #fff;
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .btn-mark-complete {
+      width: 100%;
+      min-height: 44px;
+      background-color: var(--color-surface);
+      color: var(--color-accent);
+      border: 1px solid var(--color-accent);
+      font-weight: var(--font-weight-semibold);
+      margin-top: var(--space-md);
+    }
+
+    .rm-inputs {
+      display: flex;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .rm-inputs input {
+      flex: 1;
+    }
+
+    /* Nordic quality selector */
+    .quality-selector {
+      display: flex;
+      border: none;
+      gap: 0;
+      padding: 0;
+      margin-top: var(--space-xs);
+    }
+
+    .quality-btn {
+      flex: 1;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      cursor: pointer;
+    }
+
+    .quality-btn:first-child {
+      border-radius: 8px 0 0 8px;
+    }
+
+    .quality-btn:last-child {
+      border-radius: 0 8px 8px 0;
+    }
+
+    .quality-btn input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .quality-btn:has(input[type="radio"]:checked) {
+      background: var(--color-accent);
+      color: #fff;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ============================
+       7. SETTINGS VIEW
+       ============================ */
+    /* stub — populated by Plan 4 */
+
+    /* ============================
+       8. FAB TIMER
+       ============================ */
+    #fab-timer {
+      position: fixed;
+      bottom: calc(1.5rem + env(safe-area-inset-bottom));
+      right: 1.5rem;
+      width: var(--fab-size);
+      height: var(--fab-size);
+      border-radius: 50%;
+      background-color: var(--color-accent);
+      color: #fff;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: var(--font-weight-semibold);
+      cursor: pointer;
+      border: none;
+      z-index: 100;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    #fab-timer.expanded {
+      border-radius: var(--radius-lg);
+      width: auto;
+      height: auto;
+      padding: var(--space-md);
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    /* ============================
+       9. MODALS
+       ============================ */
+    dialog::backdrop {
+      background: rgba(0, 0, 0, 0.7);
+    }
+
+    dialog {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      color: var(--color-text);
+      max-width: min(400px, 90vw);
+      padding: var(--space-xl);
+      width: 100%;
+    }
+
+    .modal-content {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    .modal-content h2 {
+      font-size: var(--font-size-heading);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .modal-content p {
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-body);
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      margin-top: var(--space-sm);
+    }
+
+    #pr-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    #pr-list li {
+      font-size: var(--font-size-body);
+    }
+
+    /* ============================
+       10. RESPONSIVE
+       ============================ */
+    @media (min-width: 600px) {
+      .container {
+        padding: 0 var(--space-xl);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Home View -->
+  <div id="view-home" class="view active">
+    <div class="container">
+      <header class="home-header">
+        <h1>JT2.0 Tracker</h1>
+        <button id="btn-settings" class="btn-icon" aria-label="Settings">&#9881;</button>
+      </header>
+
+      <p id="block-week-display">---</p>
+
+      <div class="tm-grid">
+        <div class="tm-cell" id="tm-squat">
+          <div class="tm-label">Squat TM</div>
+          <div class="tm-value">---</div>
+        </div>
+        <div class="tm-cell" id="tm-bench">
+          <div class="tm-label">Bench TM</div>
+          <div class="tm-value">---</div>
+        </div>
+        <div class="tm-cell" id="tm-deadlift">
+          <div class="tm-label">Deadlift TM</div>
+          <div class="tm-value">---</div>
+        </div>
+        <div class="tm-cell" id="tm-ohp">
+          <div class="tm-label">OHP TM</div>
+          <div class="tm-value">---</div>
+        </div>
+      </div>
+
+      <div class="day-buttons">
+        <button class="day-btn" data-day="1">
+          <span class="day-label">Squat</span>
+          <span class="checkmark">&#10003;</span>
+        </button>
+        <button class="day-btn" data-day="2">
+          <span class="day-label">Bench</span>
+          <span class="checkmark">&#10003;</span>
+        </button>
+        <button class="day-btn" data-day="3">
+          <span class="day-label">Deadlift</span>
+          <span class="checkmark">&#10003;</span>
+        </button>
+        <button class="day-btn" data-day="4">
+          <span class="day-label">OHP</span>
+          <span class="checkmark">&#10003;</span>
+        </button>
+      </div>
+
+      <div class="action-row">
+        <button id="btn-view-prs" class="btn-secondary" disabled>View PRs</button>
+        <button id="btn-block-history" class="btn-secondary" disabled>Block History</button>
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state">
+        <h2>No active block</h2>
+        <p>Set your training maxes to begin. This only takes a minute.</p>
+        <button id="btn-start-block-1" class="btn-primary">Start Block 1</button>
+      </div>
+
+      <!-- Block Creation Form -->
+      <div id="form-create-block">
+        <h3>Start Block 1</h3>
+        <p class="form-section-title">T1 Training Maxes</p>
+        <div class="form-group">
+          <label for="input-tm-squat">Squat TM (lbs)</label>
+          <input type="text" inputmode="numeric" id="input-tm-squat" placeholder="e.g. 315" required>
+        </div>
+        <div class="form-group">
+          <label for="input-tm-bench">Bench TM (lbs)</label>
+          <input type="text" inputmode="numeric" id="input-tm-bench" placeholder="e.g. 225" required>
+        </div>
+        <div class="form-group">
+          <label for="input-tm-deadlift">Deadlift TM (lbs)</label>
+          <input type="text" inputmode="numeric" id="input-tm-deadlift" placeholder="e.g. 405" required>
+        </div>
+        <div class="form-group">
+          <label for="input-tm-ohp">OHP TM (lbs)</label>
+          <input type="text" inputmode="numeric" id="input-tm-ohp" placeholder="e.g. 155" required>
+        </div>
+        <p class="form-section-title">T2a Starting Weights</p>
+        <div class="form-group">
+          <label for="input-t2a-rdl">Romanian Deadlift TM — total bar weight (lbs)</label>
+          <input type="text" inputmode="numeric" id="input-t2a-rdl" placeholder="e.g. 295" required>
+        </div>
+        <div class="form-group">
+          <label for="input-t2a-bss">Bulgarian Split Squat TM — per hand (lbs)</label>
+          <input type="text" inputmode="numeric" id="input-t2a-bss" placeholder="e.g. 75" required>
+        </div>
+        <div class="form-group">
+          <label for="input-t2a-db-bench">DB Bench TM — per hand (lbs)</label>
+          <input type="text" inputmode="numeric" id="input-t2a-db-bench" placeholder="e.g. 60" required>
+        </div>
+        <div class="form-group">
+          <label for="input-t2a-db-ohp">DB OHP TM — per hand (lbs)</label>
+          <input type="text" inputmode="numeric" id="input-t2a-db-ohp" placeholder="e.g. 45" required>
+        </div>
+        <button type="submit" id="btn-create-block" class="btn-primary" style="margin-top: var(--space-md);">Create Block</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workout View -->
+  <div id="view-workout" class="view">
+    <div class="container">
+      <div class="workout-header">
+        <button id="btn-workout-back" class="btn-back">&#8592; Back</button>
+        <h2 id="workout-title">Week X &#8212; Lift Day</h2>
+      </div>
+
+      <div id="workout-sections">
+
+        <details id="section-warmup" class="workout-section" open>
+          <summary class="section-header">
+            <span class="section-title">T1 Warm-Up</span>
+            <span class="section-summary"></span>
+            <span class="section-chevron">&#9662;</span>
+          </summary>
+          <div class="section-content"></div>
+        </details>
+
+        <details id="section-rm" class="workout-section">
+          <summary class="section-header">
+            <span class="section-title">T1 RM Attempt</span>
+            <span class="section-summary"></span>
+            <span class="section-chevron">&#9662;</span>
+          </summary>
+          <div class="section-content"></div>
+        </details>
+
+        <details id="section-drops" class="workout-section">
+          <summary class="section-header">
+            <span class="section-title">T1 Drop Sets</span>
+            <span class="section-summary"></span>
+            <span class="section-chevron">&#9662;</span>
+          </summary>
+          <div class="section-content"></div>
+        </details>
+
+        <details id="section-t2a" class="workout-section">
+          <summary class="section-header">
+            <span class="section-title">T2a Accessory</span>
+            <span class="section-summary"></span>
+            <span class="section-chevron">&#9662;</span>
+          </summary>
+          <div class="section-content"></div>
+        </details>
+
+        <details id="section-t3" class="workout-section">
+          <summary class="section-header">
+            <span class="section-title">T3 Superset</span>
+            <span class="section-summary"></span>
+            <span class="section-chevron">&#9662;</span>
+          </summary>
+          <div class="section-content"></div>
+        </details>
+
+        <details id="section-notes" class="workout-section">
+          <summary class="section-header">
+            <span class="section-title">Notes</span>
+            <span class="section-summary"></span>
+            <span class="section-chevron">&#9662;</span>
+          </summary>
+          <div class="section-content">
+            <textarea id="workout-notes" rows="3" placeholder="Optional notes about this workout..." style="width:100%; min-height:80px"></textarea>
+          </div>
+        </details>
+
+      </div>
+
+      <button id="btn-complete-workout" class="btn-primary" style="width:100%; min-height:48px; margin-top: var(--space-md);" disabled>Complete Workout</button>
+    </div>
+  </div>
+
+  <!-- Settings View (stub — Plan 4 fills this in) -->
+  <div id="view-settings" class="view">
+    <div class="container">
+      <p style="padding: var(--space-xl) 0; color: var(--color-text-secondary);">Settings — coming in Plan 4.</p>
+    </div>
+  </div>
+
+  <!-- FAB Timer (stub — Plan 3 fills in full controls) -->
+  <div id="fab-timer" class="fab" role="button" aria-label="Rest timer">0:00</div>
+
+  <!-- PR Celebration Modal (stub — Plan 3 wires this up) -->
+  <dialog id="modal-pr">
+    <div class="modal-content">
+      <h2>New PRs!</h2>
+      <ul id="pr-list"></ul>
+      <div class="modal-actions">
+        <button id="btn-dismiss-pr" class="btn-primary">Nice work</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Day Confirmation Modal -->
+  <dialog id="modal-confirm-day">
+    <div class="modal-content">
+      <h2>Already logged this day</h2>
+      <p id="modal-confirm-body">You already logged this day this week. Start again?</p>
+      <div class="modal-actions">
+        <button id="btn-modal-confirm" class="btn-primary">Start Again</button>
+        <button id="btn-modal-keep" class="btn-secondary">Keep Current Workout</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    /* ============================
+       MODULE: State
+       ============================ */
+    const appState = {
+      block: null,
+      prescription: null,
+      draft: null
+    };
+
+    const DRAFT_KEY = 'workoutDraft';
+
+    function saveDraft() {
+      if (!appState.draft) return;
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(appState.draft));
+      } catch (e) {
+        console.warn('Draft save failed:', e);
+      }
+    }
+
+    function loadDraft() {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        if (!raw) return null;
+        const draft = JSON.parse(raw);
+        const age = Date.now() - new Date(draft.startedAt).getTime();
+        if (age > 24 * 60 * 60 * 1000) {
+          clearDraft();
+          return null;
+        }
+        return draft;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function clearDraft() {
+      localStorage.removeItem(DRAFT_KEY);
+      appState.draft = null;
+    }
+
+    /* ============================
+       MODULE: API
+       ============================ */
+    async function apiFetch(path, options = {}) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.detail || `HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    async function getBlockCurrent() {
+      return apiFetch('/api/v1/blocks/current');
+    }
+
+    async function getPrescription(week, day) {
+      return apiFetch(`/api/v1/prescription/${week}/${day}`);
+    }
+
+    async function postWorkout(payload) {
+      return apiFetch('/api/v1/workouts', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    }
+
+    async function postBlocks(payload) {
+      return apiFetch('/api/v1/blocks', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    }
+
+    async function putT2aTMs(blockId, payload) {
+      return apiFetch(`/api/v1/blocks/${blockId}/t2a-tms`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+    }
+
+    function showToast(msg, type = 'error') {
+      const toast = document.createElement('div');
+      toast.className = 'toast' + (type === 'error' ? ' toast-error' : '');
+      toast.textContent = msg;
+      document.body.appendChild(toast);
+      setTimeout(() => {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, 4000);
+    }
+
+    /* ============================
+       MODULE: Navigation
+       ============================ */
+    const VIEWS = ['home', 'workout', 'settings'];
+
+    let pendingDay = null;
+
+    function showView(name, pushToHistory = true) {
+      VIEWS.forEach(v => {
+        document.getElementById(`view-${v}`).classList.remove('active');
+      });
+      document.getElementById(`view-${name}`).classList.add('active');
+
+      if (pushToHistory) {
+        history.pushState({ view: name }, '', `/${name === 'home' ? '' : name}`);
+      }
+
+      // FAB timer: workout view only
+      const fab = document.getElementById('fab-timer');
+      fab.style.display = name === 'workout' ? 'flex' : 'none';
+    }
+
+    /* ============================
+       MODULE: Home View
+       ============================ */
+    async function renderHome() {
+      try {
+        const block = await getBlockCurrent();
+        renderHomeWithBlock(block);
+      } catch (err) {
+        if (err.message.includes('404') || err.message.includes('no active block')) {
+          renderEmptyState();
+        } else {
+          showToast(err.message);
+        }
+      }
+    }
+
+    function renderHomeWithBlock(block) {
+      appState.block = block;
+
+      // Hide empty state
+      document.getElementById('empty-state').style.display = 'none';
+      document.getElementById('form-create-block').style.display = 'none';
+
+      // Show TM grid and day buttons
+      document.querySelector('.tm-grid').style.display = 'grid';
+      document.querySelector('.day-buttons').style.display = 'grid';
+
+      // Update block/week display
+      document.getElementById('block-week-display').textContent =
+        `Block ${block.block_number} — Week ${block.current_week}`;
+
+      // Update TM grid values
+      document.querySelector('#tm-squat .tm-value').textContent =
+        block.tm_squat ? `${block.tm_squat} lbs` : '---';
+      document.querySelector('#tm-bench .tm-value').textContent =
+        block.tm_bench ? `${block.tm_bench} lbs` : '---';
+      document.querySelector('#tm-deadlift .tm-value').textContent =
+        block.tm_deadlift ? `${block.tm_deadlift} lbs` : '---';
+      document.querySelector('#tm-ohp .tm-value').textContent =
+        block.tm_ohp ? `${block.tm_ohp} lbs` : '---';
+
+      // Update day buttons: mark completed days
+      const completedDays = Array.isArray(block.completed_days) ? block.completed_days : [];
+      document.querySelectorAll('.day-btn').forEach(btn => {
+        const day = parseInt(btn.dataset.day, 10);
+        if (completedDays.includes(day)) {
+          btn.classList.add('logged');
+        } else {
+          btn.classList.remove('logged');
+        }
+      });
+    }
+
+    function renderEmptyState() {
+      // Show empty state
+      document.getElementById('empty-state').style.display = 'block';
+
+      // Reset TM grid to placeholders
+      document.querySelector('#tm-squat .tm-value').textContent = '---';
+      document.querySelector('#tm-bench .tm-value').textContent = '---';
+      document.querySelector('#tm-deadlift .tm-value').textContent = '---';
+      document.querySelector('#tm-ohp .tm-value').textContent = '---';
+
+      // Reset block/week display
+      document.getElementById('block-week-display').textContent = '---';
+
+      // Remove logged state from day buttons
+      document.querySelectorAll('.day-btn').forEach(btn => btn.classList.remove('logged'));
+    }
+
+    function handleDayTap(day) {
+      if (!appState.block) return;
+      const completedDays = Array.isArray(appState.block.completed_days)
+        ? appState.block.completed_days : [];
+      if (completedDays.includes(day)) {
+        // Show confirmation modal
+        const dayNames = { 1: 'Squat', 2: 'Bench', 3: 'Deadlift', 4: 'OHP' };
+        const dayName = dayNames[day] || `Day ${day}`;
+        document.getElementById('modal-confirm-body').textContent =
+          `You already logged ${dayName} this week. Start again?`;
+        pendingDay = day;
+        document.getElementById('modal-confirm-day').showModal();
+      } else {
+        startWorkout(day);
+      }
+    }
+
+    function startWorkout(day) {
+      appState.draft = {
+        startedAt: new Date().toISOString(),
+        week: appState.block ? appState.block.current_week : null,
+        day: day,
+        lift: null
+      };
+      saveDraft();
+      showView('workout');
+    }
+
+    async function handleCreateBlock(event) {
+      event.preventDefault();
+
+      const tmSquat = parseInt(document.getElementById('input-tm-squat').value, 10);
+      const tmBench = parseInt(document.getElementById('input-tm-bench').value, 10);
+      const tmDeadlift = parseInt(document.getElementById('input-tm-deadlift').value, 10);
+      const tmOhp = parseInt(document.getElementById('input-tm-ohp').value, 10);
+      const t2aRdl = parseFloat(document.getElementById('input-t2a-rdl').value);
+      const t2aBss = parseFloat(document.getElementById('input-t2a-bss').value);
+      const t2aDbBench = parseFloat(document.getElementById('input-t2a-db-bench').value);
+      const t2aDbOhp = parseFloat(document.getElementById('input-t2a-db-ohp').value);
+
+      if ([tmSquat, tmBench, tmDeadlift, tmOhp, t2aRdl, t2aBss, t2aDbBench, t2aDbOhp]
+          .some(v => isNaN(v) || v <= 0)) {
+        showToast('Please enter valid positive numbers for all fields.');
+        return;
+      }
+
+      const btn = document.getElementById('btn-create-block');
+      btn.disabled = true;
+      btn.textContent = 'Creating...';
+
+      try {
+        await postBlocks({
+          tm_squat: tmSquat,
+          tm_bench: tmBench,
+          tm_deadlift: tmDeadlift,
+          tm_ohp: tmOhp,
+          t2a_tm_rdl: t2aRdl,
+          t2a_tm_bss: t2aBss,
+          t2a_tm_db_bench: t2aDbBench,
+          t2a_tm_db_ohp: t2aDbOhp
+        });
+        document.getElementById('form-create-block').style.display = 'none';
+        await renderHome();
+      } catch (err) {
+        showToast(`Failed to create block: ${err.message}`);
+        btn.disabled = false;
+        btn.textContent = 'Create Block';
+      }
+    }
+
+    // Home View event wiring
+    document.querySelectorAll('.day-btn').forEach(btn => {
+      btn.addEventListener('click', () => handleDayTap(parseInt(btn.dataset.day, 10)));
+    });
+
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      showView('settings');
+    });
+
+    document.getElementById('btn-start-block-1').addEventListener('click', () => {
+      document.getElementById('form-create-block').style.display = 'block';
+      document.getElementById('btn-start-block-1').style.display = 'none';
+    });
+
+    document.getElementById('btn-create-block').addEventListener('click', handleCreateBlock);
+
+    document.getElementById('btn-modal-keep').addEventListener('click', () => {
+      document.getElementById('modal-confirm-day').close();
+    });
+
+    document.getElementById('btn-modal-confirm').addEventListener('click', () => {
+      document.getElementById('modal-confirm-day').close();
+      if (pendingDay !== null) {
+        startWorkout(pendingDay);
+        pendingDay = null;
+      }
+    });
+
+    document.getElementById('btn-dismiss-pr').addEventListener('click', () => {
+      document.getElementById('modal-pr').close();
+      showView('home');
+    });
+
+    /* ============================
+       MODULE: Workout View
+       ============================ */
+    /* stub — populated by Plan 2 */
+    function renderWorkout(prescription) {
+      /* populated by Plan 2 */
+    }
+
+    /* ============================
+       MODULE: Timer
+       ============================ */
+    /* stub — populated by Plan 3 */
+    const globalTimer = null;
+
+    /* ============================
+       MODULE: Settings View
+       ============================ */
+    /* stub — populated by Plan 4 */
+    function renderSettings() {
+      /* populated by Plan 4 */
+    }
+
+    /* ============================
+       MODULE: PWA / Icons
+       ============================ */
+    function generateIcons() {
+      console.log('Icons: use static files in Plan 4');
+    }
+
+    /* ============================
+       BOOT
+       ============================ */
+    window.addEventListener('DOMContentLoaded', async () => {
+      generateIcons();
+      history.replaceState({ view: 'home' }, '', '/');
+      window.addEventListener('popstate', (e) => showView(e.state?.view ?? 'home', false));
+      await renderHome();
+    });
+  </script>
+</body>
+</html>
