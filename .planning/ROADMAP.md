@@ -38,7 +38,7 @@ Each phase is shippable and immediately valuable. Phase 1 allows manual testing 
 - Block 2 drop-set calculation must happen client-side (real-time after RM logged)
 - T2a percentage table and rounding rules (5 lbs for barbell, 2.5 lbs for per-hand DB) centralized on server
 
-**Plans:** 5 plans across 4 waves
+**Plans:** 5/5 plans complete
 - [ ] 1-01-PLAN.md — API scaffold, SQLite schema (six tables), DB connection layer, health endpoint
 - [ ] 1-02-PLAN.md — Pure prescription layer: program tables, calculate_t2a_weight, prescription assembly
 - [ ] 1-03-PLAN.md — Block lifecycle endpoints (create, current, by-id, advance-week, complete, t2a-tms)
@@ -131,6 +131,11 @@ Each phase is shippable and immediately valuable. Phase 1 allows manual testing 
 **Infrastructure Prep (Phase 1):**
 - Healthcheck endpoint (`/api/v1/health`) included in Phase 1 API to support Phase 4 polling
 - Database schema finalized in Phase 1 to prevent migration churn in Phase 4
+
+**Plans:** 3 plans
+- [ ] 04-01-PLAN.md — Service worker (sw.js), nginx no-store header, SW registration
+- [ ] 04-02-PLAN.md — Write queue, connectivity polling, offline/error banners
+- [ ] 04-03-PLAN.md — Workout draft persistence, 24h recovery modal, timer persistence
 
 ---
 
