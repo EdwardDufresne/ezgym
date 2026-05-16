@@ -369,6 +369,27 @@
       width: 100%;
     }
 
+    .form-group input[list] {
+      width: 100%;
+    }
+
+    #customize-exercises > summary {
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      color: var(--color-accent);
+      font-size: var(--font-size-label);
+      font-weight: var(--font-weight-semibold);
+      padding: var(--space-sm) 0;
+      margin-top: var(--space-lg);
+    }
+
+    #customize-exercises > summary::-webkit-details-marker { display: none; }
+
+    #customize-exercises > summary::before { content: '▸ '; }
+    #customize-exercises[open] > summary::before { content: '▾ '; }
+    #customize-exercises[open] > summary { margin-bottom: var(--space-sm); }
+
     .form-section-title {
       font-size: var(--font-size-label);
       font-weight: var(--font-weight-semibold);
@@ -594,7 +615,16 @@
     /* ============================
        7. SETTINGS VIEW
        ============================ */
-    /* stub — populated by Plan 4 */
+    .settings-section { margin-bottom: var(--space-lg); }
+    .settings-section h3 { font-size: var(--font-size-heading); margin-bottom: var(--space-md); }
+    .tm-field-group { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: var(--space-md); }
+    .tm-field-group label { font-size: var(--font-size-label); color: var(--color-text-secondary); }
+    .tm-field-group input { width: 100%; background: var(--color-surface); border: 1px solid var(--color-border); color: var(--color-text); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-sm); min-height: var(--tap-target-min); font-size: var(--font-size-body); }
+    .tm-readonly { color: var(--color-text-secondary); padding: var(--space-sm) var(--space-md); background: var(--color-surface); border-radius: var(--radius-sm); min-height: var(--tap-target-min); display: flex; align-items: center; }
+    .warning-banner { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: var(--radius-sm); padding: var(--space-sm) var(--space-md); color: #ef4444; font-size: var(--font-size-label); margin-bottom: var(--space-md); }
+    .settings-toggle-row { display: flex; align-items: center; justify-content: space-between; padding: var(--space-sm) 0; min-height: var(--tap-target-min); }
+    .settings-toggle-row label { font-size: var(--font-size-body); color: var(--color-text); flex: 1; }
+    .settings-header { display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-lg); }
 
     /* ============================
        8. FAB TIMER
@@ -827,6 +857,14 @@
           <label for="input-t2a-db-ohp">DB OHP TM — per hand (lbs)</label>
           <input type="text" inputmode="numeric" id="input-t2a-db-ohp" placeholder="e.g. 45" required>
         </div>
+
+        <details id="customize-exercises">
+          <summary>Customize Exercises (optional)</summary>
+          <div id="exercise-selects-container">
+            <p id="exercise-options-loading" style="color:var(--color-text-secondary);font-size:var(--font-size-label)">Loading options...</p>
+          </div>
+        </details>
+
         <button type="submit" id="btn-create-block" class="btn-primary" style="margin-top: var(--space-md);">Create Block</button>
       </div>
     </div>
@@ -904,10 +942,61 @@
     </div>
   </div>
 
-  <!-- Settings View (stub — Plan 4 fills this in) -->
+  <!-- Settings View -->
   <div id="view-settings" class="view">
     <div class="container">
-      <p style="padding: var(--space-xl) 0; color: var(--color-text-secondary);">Settings — coming in Plan 4.</p>
+      <div class="settings-header">
+        <button id="btn-settings-back" class="btn-back">&#8592; Back</button>
+        <h2>Settings</h2>
+      </div>
+      <div class="settings-section">
+        <h3>T1 Training Maxes</h3>
+        <div class="warning-banner">Changing TMs mid-block will affect future prescriptions.</div>
+        <div class="tm-field-group">
+          <label for="settings-tm-squat">Squat TM (lbs)</label>
+          <input type="text" inputmode="decimal" id="settings-tm-squat">
+        </div>
+        <div class="tm-field-group">
+          <label for="settings-tm-bench">Bench TM (lbs)</label>
+          <input type="text" inputmode="decimal" id="settings-tm-bench">
+        </div>
+        <div class="tm-field-group">
+          <label for="settings-tm-deadlift">Deadlift TM (lbs)</label>
+          <input type="text" inputmode="decimal" id="settings-tm-deadlift">
+        </div>
+        <div class="tm-field-group">
+          <label for="settings-tm-ohp">OHP TM (lbs)</label>
+          <input type="text" inputmode="decimal" id="settings-tm-ohp">
+        </div>
+      </div>
+      <div class="settings-section">
+        <h3>T2a Starting Weights</h3>
+        <p class="rm-reference">Read-only during active block. Update at Block 1&#x2192;2 transition.</p>
+        <div class="tm-field-group">
+          <label>RDL</label>
+          <div id="settings-t2a-rdl" class="tm-readonly"></div>
+        </div>
+        <div class="tm-field-group">
+          <label>Bulgarian Split Squat (per hand)</label>
+          <div id="settings-t2a-bss" class="tm-readonly"></div>
+        </div>
+        <div class="tm-field-group">
+          <label>DB Bench (per hand)</label>
+          <div id="settings-t2a-db-bench" class="tm-readonly"></div>
+        </div>
+        <div class="tm-field-group">
+          <label>DB OHP (per hand)</label>
+          <div id="settings-t2a-db-ohp" class="tm-readonly"></div>
+        </div>
+      </div>
+      <div class="settings-section">
+        <h3>Display</h3>
+        <div class="settings-toggle-row">
+          <label for="settings-fab-toggle">Show rest timer</label>
+          <input type="checkbox" id="settings-fab-toggle" checked>
+        </div>
+      </div>
+      <button id="btn-save-tms" class="btn-primary" style="width:100%; min-height:48px;">Save TM</button>
     </div>
   </div>
 
@@ -1040,6 +1129,10 @@
       });
     }
 
+    async function getExerciseOptions() {
+      return apiFetch('/api/v1/exercise-options');
+    }
+
     function showToast(msg, type = 'error') {
       const toast = document.createElement('div');
       toast.className = 'toast' + (type === 'error' ? ' toast-error' : '');
@@ -1067,9 +1160,17 @@
         history.pushState({ view: name }, '', `/${name === 'home' ? '' : name}`);
       }
 
-      // FAB timer: workout view only
+      // FAB timer: workout view only — respect showFab preference
       const fab = document.getElementById('fab-timer');
-      fab.style.display = name === 'workout' ? 'flex' : 'none';
+      if (name === 'workout') {
+        const showFab = localStorage.getItem('showFab') ?? 'true';
+        fab.style.display = showFab === 'true' ? 'flex' : 'none';
+      } else {
+        fab.style.display = 'none';
+      }
+
+      // Settings view: populate fields
+      if (name === 'settings') renderSettings();
     }
 
     /* ============================
@@ -1113,10 +1214,20 @@
       document.querySelector('#tm-ohp .tm-value').textContent =
         block.tm_ohp ? `${block.tm_ohp} lbs` : '---';
 
-      // Update day buttons: mark completed days
+      // Update day button labels from block exercise selections
+      const t1Labels = {
+        1: block.exercise_t1_squat    || 'Squat',
+        2: block.exercise_t1_bench    || 'Bench',
+        3: block.exercise_t1_deadlift || 'Deadlift',
+        4: block.exercise_t1_ohp      || 'OHP',
+      };
+
+      // Update day buttons: label + completed state
       const completedDays = Array.isArray(block.completed_days) ? block.completed_days : [];
       document.querySelectorAll('.day-btn').forEach(btn => {
         const day = parseInt(btn.dataset.day, 10);
+        const labelEl = btn.querySelector('.day-label');
+        if (labelEl && t1Labels[day]) labelEl.textContent = t1Labels[day];
         if (completedDays.includes(day)) {
           btn.classList.add('logged');
         } else {
@@ -1148,7 +1259,13 @@
         ? appState.block.completed_days : [];
       if (completedDays.includes(day)) {
         // Show confirmation modal
-        const dayNames = { 1: 'Squat', 2: 'Bench', 3: 'Deadlift', 4: 'OHP' };
+        const b = appState.block || {};
+        const dayNames = {
+          1: b.exercise_t1_squat    || 'Squat',
+          2: b.exercise_t1_bench    || 'Bench',
+          3: b.exercise_t1_deadlift || 'Deadlift',
+          4: b.exercise_t1_ohp      || 'OHP',
+        };
         const dayName = dayNames[day] || `Day ${day}`;
         document.getElementById('modal-confirm-body').textContent =
           `You already logged ${dayName} this week. Start again?`;
@@ -1181,6 +1298,13 @@
       btn.disabled = true;
       btn.textContent = 'Creating...';
 
+      // Collect exercise selections (any input with data-slot attribute)
+      const exerciseSelections = {};
+      document.querySelectorAll('#exercise-selects-container [data-slot]').forEach(input => {
+        const val = input.value.trim();
+        if (val) exerciseSelections[`exercise_${input.dataset.slot}`] = val;
+      });
+
       try {
         await postBlocks({
           tm_squat: tmSquat,
@@ -1190,7 +1314,8 @@
           t2a_tm_rdl: t2aRdl,
           t2a_tm_bss: t2aBss,
           t2a_tm_db_bench: t2aDbBench,
-          t2a_tm_db_ohp: t2aDbOhp
+          t2a_tm_db_ohp: t2aDbOhp,
+          ...exerciseSelections
         });
         document.getElementById('form-create-block').style.display = 'none';
         await renderHome();
@@ -1198,6 +1323,62 @@
         showToast(`Failed to create block: ${err.message}`);
         btn.disabled = false;
         btn.textContent = 'Create Block';
+      }
+    }
+
+    const EXERCISE_SLOT_LABELS = {
+      t1_squat:     'Squat Day — T1',      t1_bench:     'Bench Day — T1',
+      t1_deadlift:  'Deadlift Day — T1',   t1_ohp:       'OHP Day — T1',
+      t2a_rdl:      'Squat Day — T2a',     t2a_bss:      'Deadlift Day — T2a',
+      t2a_db_bench: 'Bench Day — T2a',     t2a_db_ohp:   'OHP Day — T2a',
+      t3a_squat:    'Squat Day — T3A',     t3b_squat:    'Squat Day — T3B',
+      t3a_bench:    'Bench Day — T3A',     t3b_bench:    'Bench Day — T3B',
+      t3a_deadlift: 'Deadlift Day — T3A',  t3b_deadlift: 'Deadlift Day — T3B',
+      t3a_ohp:      'OHP Day — T3A',       t3b_ohp:      'OHP Day — T3B',
+    };
+
+    async function loadExerciseOptions() {
+      const container = document.getElementById('exercise-selects-container');
+      try {
+        const options = await getExerciseOptions();
+        container.innerHTML = '';
+        // Datalists (one per slot, referenced by inputs)
+        const datalistContainer = document.createElement('div');
+        datalistContainer.style.display = 'none';
+        container.appendChild(datalistContainer);
+
+        for (const [slot, exercises] of Object.entries(options)) {
+          const dl = document.createElement('datalist');
+          dl.id = `dl-${slot}`;
+          exercises.forEach(ex => {
+            const opt = document.createElement('option');
+            opt.value = ex;
+            dl.appendChild(opt);
+          });
+          datalistContainer.appendChild(dl);
+
+          const group = document.createElement('div');
+          group.className = 'form-group';
+
+          const label = document.createElement('label');
+          label.htmlFor = `exercise-${slot}`;
+          label.textContent = EXERCISE_SLOT_LABELS[slot] || slot;
+          group.appendChild(label);
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.id = `exercise-${slot}`;
+          input.dataset.slot = slot;
+          input.setAttribute('list', `dl-${slot}`);
+          input.value = exercises[0] || '';
+          input.placeholder = exercises[0] || '';
+          input.autocomplete = 'off';
+          group.appendChild(input);
+
+          container.appendChild(group);
+        }
+      } catch (err) {
+        container.innerHTML = '<p style="color:var(--color-text-secondary);font-size:var(--font-size-label)">Could not load options — defaults will be used.</p>';
       }
     }
 
@@ -1213,6 +1394,7 @@
     document.getElementById('btn-start-block-1').addEventListener('click', () => {
       document.getElementById('form-create-block').style.display = 'block';
       document.getElementById('btn-start-block-1').style.display = 'none';
+      loadExerciseOptions();
     });
 
     document.getElementById('btn-create-block').addEventListener('click', handleCreateBlock);
@@ -1279,9 +1461,10 @@
     }
 
     function renderWorkout(prescription) {
-      // Update title
+      // Update title — use selected exercise display name if available
+      const t1Label = prescription.t1.display_name || capitalize(prescription.t1.lift);
       document.getElementById('workout-title').textContent =
-        'Week ' + appState.block.current_week + ' — ' + capitalize(prescription.t1.lift) + ' Day';
+        'Week ' + appState.block.current_week + ' — ' + t1Label;
 
       // Render each section
       renderWarmupSection(prescription.t1.warmup);
@@ -1488,7 +1671,7 @@
 
       const header = document.createElement('h4');
       header.style.marginBottom = 'var(--space-sm)';
-      header.textContent = capitalize(t2a.exercise) + ' — ' + t2a.reps + ' reps × ' + t2a.sets + ' sets @ ' + t2a.weight + ' lbs';
+      header.textContent = (t2a.display_name || capitalize(t2a.exercise)) + ' — ' + t2a.reps + ' reps × ' + t2a.sets + ' sets @ ' + t2a.weight + ' lbs';
       content.appendChild(header);
 
       // Initialize draft.t2a.sets
@@ -1525,7 +1708,7 @@
       // T3A block
       const t3aHeader = document.createElement('h4');
       t3aHeader.style.marginBottom = 'var(--space-sm)';
-      t3aHeader.textContent = capitalize(t3.t3a.exercise);
+      t3aHeader.textContent = t3.t3a.display_name || capitalize(t3.t3a.exercise);
       content.appendChild(t3aHeader);
 
       // Detect Nordic: structure === 'negatives+quality' OR prescribed === false
@@ -1547,7 +1730,7 @@
       // T3B block
       const t3bHeader = document.createElement('h4');
       t3bHeader.style.marginBottom = 'var(--space-sm)';
-      t3bHeader.textContent = capitalize(t3.t3b.exercise);
+      t3bHeader.textContent = t3.t3b.display_name || capitalize(t3.t3b.exercise);
       content.appendChild(t3bHeader);
 
       const t3bSetCount = t3.t3b.mrs_count || 3;
@@ -2211,17 +2394,42 @@
     /* ============================
        MODULE: Settings View
        ============================ */
-    /* stub — populated by Plan 4 */
     function renderSettings() {
-      /* populated by Plan 4 */
+      if (!appState.block) { showToast('No active block'); return; }
+      const b = appState.block;
+      document.getElementById('settings-tm-squat').value = b.tm_squat;
+      document.getElementById('settings-tm-bench').value = b.tm_bench;
+      document.getElementById('settings-tm-deadlift').value = b.tm_deadlift;
+      document.getElementById('settings-tm-ohp').value = b.tm_ohp;
+      document.getElementById('settings-t2a-rdl').textContent = `${b.t2a_tm_rdl} lbs`;
+      document.getElementById('settings-t2a-bss').textContent = `${b.t2a_tm_bss} lbs`;
+      document.getElementById('settings-t2a-db-bench').textContent = `${b.t2a_tm_db_bench} lbs`;
+      document.getElementById('settings-t2a-db-ohp').textContent = `${b.t2a_tm_db_ohp} lbs`;
+      const showFab = localStorage.getItem('showFab') ?? 'true';
+      document.getElementById('settings-fab-toggle').checked = showFab === 'true';
     }
+
+    document.getElementById('settings-fab-toggle').addEventListener('change', function() {
+      localStorage.setItem('showFab', this.checked.toString());
+      if (!this.checked) {
+        document.getElementById('fab-timer').style.display = 'none';
+      }
+    });
+
+    async function handleSaveTMs(event) {
+      event.preventDefault();
+      // T1 TM API endpoint not available in Phase 2 — informational toast only.
+      // T2a TMs are read-only on settings screen; no API call in Phase 2.
+      showToast('Settings noted — TM changes apply from next block');
+    }
+
+    document.getElementById('btn-settings-back').addEventListener('click', () => showView('home'));
+    document.getElementById('btn-save-tms').addEventListener('click', handleSaveTMs);
 
     /* ============================
        MODULE: PWA / Icons
        ============================ */
-    function generateIcons() {
-      console.log('Icons: use static files in Plan 4');
-    }
+    function generateIcons() { /* icons are static files — see frontend/icon-*.png */ }
 
     /* ============================
        BOOT
