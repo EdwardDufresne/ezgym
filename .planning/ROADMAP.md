@@ -2,11 +2,14 @@
 
 ## Phase Structure
 
-4 phases, vertical MVP approach. Each phase delivers an end-to-end user capability:
+7 phases, vertical MVP approach. Each phase delivers an end-to-end user capability:
 1. **Prescription Engine** — Block setup, week/day prescription, T2a weight calculation (backend-heavy)
 2. **Workout Logging** — Guided workout UI, set entry, RM/drop-set calculation (UI + API integration)
 3. **PR Tracking & History** — Auto-calculate PRs, PR board, block summaries (data layer + display)
 4. **Data Resilience & Offline** — Service worker, write queue, draft recovery, graceful offline (infrastructure layer)
+5. **Workout UI Polish** — Timer consolidation, auto-start setting, set delete UX, set resequencing
+6. **Home Screen Dynamic Labels** — Dynamic day labels with lift names, TM grid from API data
+7. **Restart & History Management** — Block/week/cycle restart with history preserved, delete/edit entries
 
 Each phase is shippable and immediately valuable. Phase 1 allows manual testing of prescription logic. Phase 2 enables full workout logging. Phase 3 provides visibility into progress. Phase 4 adds reliability under poor connectivity.
 
@@ -176,6 +179,51 @@ Each phase is shippable and immediately valuable. Phase 1 allows manual testing 
 
 ---
 
+## Phase 5: Workout UI Polish
+
+**Goal:** Clean up workout screen UX — consolidate timer, standardize set management controls.
+
+**Depends on:** Phase 2 (Workout Logging UI)
+
+**Ideas captured:**
+- Remove T3 embedded timer; FAB global timer is the only rest timer
+- Add setting to auto-start FAB timer after completing a set
+- Standardize all set delete buttons to a red X symbol (consistent across T1/T2/T3 sections)
+- Resequence set numbers after deletion (deleting Set 1 of 3 renumbers remaining as Set 1, Set 2)
+
+**Plans:** 0 plans — run /gsd:discuss-phase 5 to plan
+
+---
+
+## Phase 6: Home Screen Dynamic Labels
+
+**Goal:** Replace hardcoded home screen text with dynamic data pulled from the block/API.
+
+**Depends on:** Phase 1 (Prescription Engine)
+
+**Ideas captured:**
+- Day buttons display "Day 1 - <T1 lift name>", "Day 2 - <T1 lift name>", etc. rather than just the lift name
+- TM grid uses dynamic lift names pulled from API/block data, not hardcoded strings (Squat/Bench/Deadlift/OHP)
+
+**Plans:** 0 plans — run /gsd:discuss-phase 6 to plan
+
+---
+
+## Phase 7: Restart & History Management
+
+**Goal:** Allow users to restart cycles/blocks/weeks with full history preserved; support editing and deleting history entries.
+
+**Depends on:** Phase 3 (PR Tracking & History)
+
+**Ideas captured:**
+- Restart a block, week, or full 12-week cycle — all accumulated history preserved (not deleted)
+- Delete individual history entries
+- Edit existing history entries
+
+**Plans:** 0 plans — run /gsd:discuss-phase 7 to plan
+
+---
+
 ## v2 Backlog
 
 These are deferred to post-v1:
@@ -188,50 +236,4 @@ These are deferred to post-v1:
 
 ---
 
-*Last updated: 2026-05-16 — Phase 2 planned (4 plans, 4 waves)*
-
----
-
-## Backlog
-
-### Phase 999.1: Workout UI Polish — Timer Consolidation & Set Management (BACKLOG)
-
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
-**Plans:** 0 plans
-
-Ideas captured:
-- Remove T3 embedded timer; FAB global timer is the only rest timer
-- Add setting to auto-start FAB timer after completing a set
-- Standardize all set delete buttons to a red X symbol (consistent across T1/T2/T3 sections)
-- Resequence set numbers after deletion (deleting Set 1 of 3 renumbers remaining as Set 1, Set 2)
-
-Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
-
-### Phase 999.3: Cycle/Block/Week Restart & History Management (BACKLOG)
-
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
-**Plans:** 0 plans
-
-Ideas captured:
-- Restart a block, week, or full 12-week cycle — all accumulated history preserved (not deleted)
-- Delete individual history entries
-- Edit existing history entries
-
-Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
-
-### Phase 999.2: Home Screen Dynamic Day Labels & TM Lift Names (BACKLOG)
-
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
-**Plans:** 0 plans
-
-Ideas captured:
-- Day buttons on home screen should display "Day 1 - <T1 lift name>", "Day 2 - <T1 lift name>", etc. rather than just the lift name
-- TM grid on home screen should use dynamic lift names pulled from API/block data, not hardcoded strings (Squat/Bench/Deadlift/OHP)
-
-Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+*Last updated: 2026-05-17 — Promoted 999.1/999.2/999.3 to Phases 5/6/7*
