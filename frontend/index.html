@@ -177,11 +177,12 @@
       display: inline-block;
       background-color: var(--color-accent);
       color: #fff;
-      font-size: 12px;
+      font-size: var(--font-size-label);
       font-weight: var(--font-weight-semibold);
-      padding: 2px 6px;
+      padding: var(--space-xs) var(--space-xs);
       border-radius: var(--radius-sm);
       margin-left: var(--space-xs);
+      text-transform: uppercase;
     }
 
     .toast {
@@ -1021,13 +1022,13 @@
     </div>
   </div>
 
-  <!-- PR Celebration Modal (stub — Plan 3 wires this up) -->
-  <dialog id="modal-pr">
+  <!-- PR Celebration Modal — wired in Plan 03-02 to new_alltime_prs / new_block_prs -->
+  <dialog id="modal-pr" style="max-width:min(360px,90vw);padding:var(--space-lg);">
     <div class="modal-content">
       <h2>New PRs!</h2>
       <ul id="pr-list"></ul>
       <div class="modal-actions">
-        <button id="btn-dismiss-pr" class="btn-primary">Nice work</button>
+        <button id="btn-dismiss-pr" class="btn-primary" style="min-height:48px;">Nice work</button>
       </div>
     </div>
   </dialog>
@@ -1426,6 +1427,14 @@
       document.getElementById('modal-pr').close();
       showView('home');
       renderHome();
+    });
+
+    // Prevent PR modal from closing via Escape key or backdrop tap
+    const prModal = document.getElementById('modal-pr');
+    prModal.addEventListener('cancel', (e) => e.preventDefault());
+    prModal.addEventListener('click', (e) => {
+      // A click directly on the dialog element (not its children) means the backdrop was tapped
+      if (e.target === prModal) e.preventDefault();
     });
 
     /* ============================
@@ -2167,8 +2176,10 @@
         const result = await postWorkout(payload);
         clearDraft();
 
-        if (result.new_prs && result.new_prs.length > 0) {
-          showPRModal(result.new_prs);
+        const alltimePrs = Array.isArray(result.new_alltime_prs) ? result.new_alltime_prs : [];
+        const blockPrs = Array.isArray(result.new_block_prs) ? result.new_block_prs : [];
+        if (alltimePrs.length > 0 || blockPrs.length > 0) {
+          showPRModal(alltimePrs, blockPrs);
         } else {
           showView('home');
           await renderHome();
@@ -2180,20 +2191,26 @@
       }
     }
 
-    function showPRModal(newPrs) {
+    function showPRModal(alltimePrs, blockPrs) {
       const list = document.getElementById('pr-list');
       list.innerHTML = '';
-      newPrs.forEach(pr => {
+
+      // Render all-time PRs first (with ALL-TIME badge), then block PRs (no badge)
+      function appendPrLine(pr, isAlltime) {
         const li = document.createElement('li');
         li.textContent = capitalize(pr.lift) + ' ' + pr.reps + 'RM: ' + pr.weight + ' lbs';
-        if (pr.is_alltime) {
+        if (isAlltime) {
           const badge = document.createElement('span');
           badge.className = 'badge-alltime';
-          badge.textContent = 'All-Time';
+          badge.textContent = 'ALL-TIME';
           li.appendChild(badge);
         }
         list.appendChild(li);
-      });
+      }
+
+      alltimePrs.forEach(pr => appendPrLine(pr, true));
+      blockPrs.forEach(pr => appendPrLine(pr, false));
+
       document.getElementById('modal-pr').showModal();
     }
 
