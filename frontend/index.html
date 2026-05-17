@@ -958,6 +958,35 @@
     .back-row {
       padding: var(--space-lg) 0 var(--space-md);
     }
+
+    /* ============================
+       14. OFFLINE / ERROR BANNERS
+       ============================ */
+    .banner {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 200;
+      padding: 0.75rem 1rem;
+      font-size: 14px;
+      text-align: center;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .banner-offline {
+      background-color: #7f1d1d;
+      color: #fca5a5;
+    }
+
+    .banner-error {
+      background-color: #7f1d1d;
+      color: #fca5a5;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -1334,6 +1363,16 @@
       </div>
     </div>
   </dialog>
+
+  <!-- Offline banner — shown while pendingWrites non-empty and no failedWrite -->
+  <div id="banner-offline" class="banner banner-offline" hidden>
+    <span id="banner-offline-text"></span>
+  </div>
+
+  <!-- Error banner — shown when a queued write returned 4xx/5xx (D-03) -->
+  <div id="banner-error" class="banner banner-error" hidden>
+    <span id="banner-error-text"></span>
+  </div>
 
   <script>
     /* ============================
