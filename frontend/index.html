@@ -1647,6 +1647,41 @@
     }
 
     /* ============================
+       MODULE: ConnectivityPoller
+       ============================ */
+
+    let pollHandle = null;
+
+    function startPolling() {
+      if (pollHandle) return; // Guard against double-start (D-05)
+      pollHandle = setInterval(async () => {
+        try {
+          const response = await fetch('/api/v1/health', { cache: 'no-store' });
+          if (response.ok) {
+            await flushPendingWrites(); // Reconnected — replay queued writes
+          }
+        } catch {
+          // Network error — keep polling, do not crash the interval (Pitfall 5)
+        }
+      }, 10_000); // D-05: fixed 10-second interval, no exponential backoff (D-06)
+    }
+
+    function pausePolling() {
+      clearInterval(pollHandle);
+      pollHandle = null;
+    }
+
+    // D-05: pause polling when tab hidden, resume when visible
+    // (separate from rest timer's visibilitychange listener — both are independent)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        pausePolling();
+      } else {
+        startPolling();
+      }
+    });
+
+    /* ============================
        MODULE: Navigation
        ============================ */
     const VIEWS = ['home', 'workout', 'settings', 'pr-board', 'block-summary', 'block-history'];
@@ -1682,13 +1717,51 @@
     async function renderHome() {
       try {
         const block = await getBlockCurrent();
+        appState.block = block; // Cache for offline reads
         renderHomeWithBlock(block);
       } catch (err) {
-        if (err.message.includes('404') || err.message.includes('no active block')) {
+        if (err instanceof TypeError) {
+          // Network failure (D-16 / DATA-08): offline-safe — do not crash
+          if (appState.block) {
+            // Use last-fetched in-memory data (DATA-08: reads use last-fetched data)
+            renderHomeWithBlock(appState.block);
+          } else {
+            // Fresh offline load — no in-memory data (Pitfall 5)
+            renderOfflineState();
+          }
+        } else if (err.message && (err.message.includes('404') || err.message.includes('no active block'))) {
           renderEmptyState();
         } else {
-          showToast(err.message);
+          showToast(err.message || 'Unable to reach server');
         }
+      }
+    }
+
+    function renderOfflineState() {
+      // DATA-08 / D-16: fresh offline load with no cached block data
+      document.getElementById('empty-state').style.display = 'none';
+      document.getElementById('form-create-block').style.display = 'none';
+      document.getElementById('btn-view-progress').style.display = 'none';
+
+      // Reset placeholders
+      document.getElementById('block-week-display').textContent = 'Unable to reach server';
+      document.querySelector('#tm-squat .tm-value').textContent = '---';
+      document.querySelector('#tm-bench .tm-value').textContent = '---';
+      document.querySelector('#tm-deadlift .tm-value').textContent = '---';
+      document.querySelector('#tm-ohp .tm-value').textContent = '---';
+
+      // Hide day buttons and TM grid (no data to show)
+      document.querySelector('.tm-grid').style.display = 'none';
+      document.querySelector('.day-buttons').style.display = 'none';
+
+      // Show informational message below block-week-display
+      const existing = document.getElementById('offline-state-msg');
+      if (!existing) {
+        const msg = document.createElement('p');
+        msg.id = 'offline-state-msg';
+        msg.style.cssText = 'color:var(--color-text-secondary);font-size:var(--font-size-body);margin-top:var(--space-md);';
+        msg.textContent = 'Check your connection. Data will load when the server is reachable.';
+        document.getElementById('block-week-display').insertAdjacentElement('afterend', msg);
       }
     }
 
@@ -3320,6 +3393,7 @@
       history.replaceState({ view: 'home' }, '', '/');
       window.addEventListener('popstate', (e) => showView(e.state?.view ?? 'home', false));
       await renderHome();
+      startPolling(); // D-05: begin health polling after initial render
     });
   </script>
 </body>
