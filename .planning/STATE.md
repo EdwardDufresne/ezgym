@@ -8,15 +8,15 @@ progress:
   total_phases: 5
   completed_phases: 2
   total_plans: 15
-  completed_plans: 10
-  percent: 67
+  completed_plans: 11
+  percent: 73
 ---
 
 # JT2.0 Tracker — Project State
 
 ## Current Status
 
-**Phase:** Phase 3 In Progress — PR Tracking & History (Wave 1 complete)
+**Phase:** Phase 3 In Progress — PR Tracking & History (Waves 1–2 complete)
 
 **Milestones:**
 
