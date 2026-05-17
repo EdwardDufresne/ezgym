@@ -14,7 +14,7 @@ Implements:
 - PUT /api/v1/blocks/{id}/t2a-tms: API-09 — update T2a training maxes.
 - GET /api/v1/prescription/{week}/{day}: API-15 — full T1/T2a/T3 prescription.
 - GET /api/v1/blocks/{id}/t2a-weights: API-08 — T2a calculated weights for current week.
-- POST /api/v1/workouts: API-10 — persist a workout with set data and return new PRs.
+- POST /api/v1/workouts: API-10 — persist a workout with set data and return split new_alltime_prs/new_block_prs arrays.
 - PUT /api/v1/blocks/{id}/transition-to-block-2: PROG-08/09 — atomic Block 1→2 transition.
 - API_PREFIX constant: "/api/v1" — all Phase 1 routes use this prefix.
 """
@@ -440,7 +440,7 @@ def post_workouts(body: WorkoutCreate) -> dict:
     CONTEXT.md Decision 2 (T-1-09).
 
     Returns:
-        {"workout_id": int, "new_prs": list[dict]} with HTTP 201.
+        {"workout_id": int, "new_alltime_prs": list[dict], "new_block_prs": list[dict]} with HTTP 201.
     """
     return save_workout(body.model_dump())
 

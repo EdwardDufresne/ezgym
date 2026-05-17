@@ -248,22 +248,24 @@ class TestWorkoutLoggingAndPRs:
         assert data["workout_id"] is not None
 
     def test_post_workout_returns_new_prs(self, client):
-        """POST /workouts returns new_prs containing the logged RM (10RM at 300 lbs)."""
+        """POST /workouts returns new_alltime_prs and new_block_prs (10RM at 300 lbs)."""
         block = self._create_block(client)
         payload = {**_WORKOUT_PAYLOAD, "block_id": block["id"]}
         r = client.post("/api/v1/workouts", json=payload)
         assert r.status_code == 201
         data = r.json()
-        assert "new_prs" in data
-        # The 10RM attempt (squat at 300) should show up as a new PR
-        assert len(data["new_prs"]) > 0
-        pr = data["new_prs"][0]
+        assert "new_alltime_prs" in data
+        assert "new_block_prs" in data
+        # The first-ever 10RM attempt (squat at 300) is an all-time PR
+        assert len(data["new_alltime_prs"]) > 0
+        pr = data["new_alltime_prs"][0]
         assert pr["lift"] == "squat"
         assert pr["reps"] == 10
         assert pr["weight"] == 300.0
+        assert "date" in pr
 
     def test_second_heavier_workout_marked_is_alltime(self, client):
-        """Logging a heavier RM for the same rep target sets is_alltime=True on the new PR."""
+        """Logging a heavier RM for the same rep target shows up in new_alltime_prs."""
         block = self._create_block(client)
         # First workout: squat 10RM at 300 lbs
         payload1 = {**_WORKOUT_PAYLOAD, "block_id": block["id"]}
@@ -292,11 +294,9 @@ class TestWorkoutLoggingAndPRs:
         }
         r2 = client.post("/api/v1/workouts", json=payload2)
         assert r2.status_code == 201
-        new_prs = r2.json()["new_prs"]
-        assert len(new_prs) > 0
-        alltime_prs = [pr for pr in new_prs if pr.get("is_alltime")]
-        assert len(alltime_prs) > 0, (
-            f"Expected at least one all-time PR after logging 320 lbs, got: {new_prs}"
+        # The 320 lb lift is an all-time PR — must appear in new_alltime_prs
+        assert len(r2.json()["new_alltime_prs"]) > 0, (
+            f"Expected 320 lbs in new_alltime_prs, got: {r2.json()}"
         )
 
 
