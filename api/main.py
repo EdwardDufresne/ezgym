@@ -16,7 +16,10 @@ Implements:
 - GET /api/v1/blocks/{id}/t2a-weights: API-08 — T2a calculated weights for current week.
 - POST /api/v1/workouts: API-10 — persist a workout with set data and return split new_alltime_prs/new_block_prs arrays.
 - PUT /api/v1/blocks/{id}/transition-to-block-2: PROG-08/09 — atomic Block 1→2 transition.
-- API_PREFIX constant: "/api/v1" — all Phase 1 routes use this prefix.
+- GET /api/v1/rep-maxes/{lift}: API-13 — all-time rep-max records for a lift.
+- GET /api/v1/rep-maxes/{lift}/block/{block_id}: API-14 — block-scoped rep-maxes per rep target.
+- ALLOWED_LIFTS constant: {"squat", "bench", "deadlift", "ohp"} — lift validation set.
+- API_PREFIX constant: "/api/v1" — all routes use this prefix.
 """
 
 from contextlib import asynccontextmanager
@@ -41,6 +44,9 @@ from db import get_connection, init_db
 from workouts import get_alltime_rm, save_workout
 
 API_PREFIX = "/api/v1"
+
+# Allowed lift names for rep-maxes validation (T-03-01)
+ALLOWED_LIFTS = {"squat", "bench", "deadlift", "ohp"}
 
 
 # ---------------------------------------------------------------------------
@@ -424,6 +430,99 @@ def get_t2a_weights(id: int) -> dict:
         weights[exercise] = prescription.get_t2a_prescription(current_week, t2a_tm, exercise)
 
     return {"week": current_week, "weights": weights}
+
+
+# ---------------------------------------------------------------------------
+# Rep-maxes endpoints (API-13 / API-14)
+# IMPORTANT: /rep-maxes/{lift}/block/{block_id} has a more-specific path than
+# /rep-maxes/{lift} — FastAPI matches both without conflict because the literal
+# segment "block" distinguishes the two routes.
+# ---------------------------------------------------------------------------
+
+
+@app.get(f"{API_PREFIX}/rep-maxes/{{lift}}")
+def get_rep_maxes_by_lift(lift: str) -> dict:
+    """API-13: Return all-time rep-max records for a given lift, sorted ascending by reps.
+
+    Only is_alltime=1 rows are returned. Rep targets with no record are absent.
+    Each record includes: reps, weight, date (logged_at), block_number.
+
+    Args:
+        lift: One of squat, bench, deadlift, ohp. Returns HTTP 422 otherwise.
+
+    Returns:
+        {"lift": str, "records": [{reps, weight, date, block_number}, ...]}
+    """
+    if lift not in ALLOWED_LIFTS:
+        raise HTTPException(status_code=422, detail="invalid lift")
+
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT rm.reps, rm.weight, rm.logged_at, b.block_number
+            FROM rep_maxes rm JOIN blocks b ON b.id = rm.block_id
+            WHERE rm.lift = ? AND rm.is_alltime = 1
+            ORDER BY rm.reps ASC
+            """,
+            (lift,),
+        ).fetchall()
+        records = [
+            {
+                "reps": int(row["reps"]),
+                "weight": float(row["weight"]),
+                "date": row["logged_at"],
+                "block_number": int(row["block_number"]),
+            }
+            for row in rows
+        ]
+    finally:
+        conn.close()
+
+    return {"lift": lift, "records": records}
+
+
+@app.get(f"{API_PREFIX}/rep-maxes/{{lift}}/block/{{block_id}}")
+def get_rep_maxes_by_lift_and_block(lift: str, block_id: int) -> dict:
+    """API-14: Return block-scoped rep-max records for a given lift and block.
+
+    Returns the best weight per rep target within the specified block.
+    Each record includes: reps, weight, date.
+
+    Args:
+        lift: One of squat, bench, deadlift, ohp. Returns HTTP 422 otherwise.
+        block_id: Block primary key.
+
+    Returns:
+        {"lift": str, "block_id": int, "records": [{reps, weight, date}, ...]}
+    """
+    if lift not in ALLOWED_LIFTS:
+        raise HTTPException(status_code=422, detail="invalid lift")
+
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT reps, MAX(weight) AS weight, MAX(logged_at) AS logged_at
+            FROM rep_maxes
+            WHERE lift = ? AND block_id = ?
+            GROUP BY reps
+            ORDER BY reps ASC
+            """,
+            (lift, block_id),
+        ).fetchall()
+        records = [
+            {
+                "reps": int(row["reps"]),
+                "weight": float(row["weight"]),
+                "date": row["logged_at"],
+            }
+            for row in rows
+        ]
+    finally:
+        conn.close()
+
+    return {"lift": lift, "block_id": block_id, "records": records}
 
 
 # ---------------------------------------------------------------------------

@@ -343,6 +343,57 @@ class TestWorkoutOverwrite:
 
 
 # ===========================================================================
+# Rep-maxes endpoints (API-13 / API-14)
+# ===========================================================================
+
+class TestRepMaxesEndpoints:
+    def _create_block(self, client):
+        return client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+
+    def test_get_rep_maxes_by_lift(self, client):
+        """GET /api/v1/rep-maxes/squat returns 200 with all-time records sorted by reps."""
+        block = self._create_block(client)
+        # POST a workout with a squat 10RM rm_attempt set
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block["id"]}
+        client.post("/api/v1/workouts", json=payload)
+
+        r = client.get("/api/v1/rep-maxes/squat")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["lift"] == "squat"
+        assert "records" in data
+        # Should have the 10RM record
+        records_with_10rm = [rec for rec in data["records"] if rec["reps"] == 10]
+        assert len(records_with_10rm) == 1
+        rec = records_with_10rm[0]
+        assert rec["weight"] == 300.0
+        assert "date" in rec
+        assert "block_number" in rec
+
+    def test_get_rep_maxes_invalid_lift(self, client):
+        """GET /api/v1/rep-maxes/banana returns 422 (invalid lift)."""
+        r = client.get("/api/v1/rep-maxes/banana")
+        assert r.status_code == 422
+
+    def test_get_rep_maxes_by_lift_and_block(self, client):
+        """GET /api/v1/rep-maxes/squat/block/{id} returns 200 with block-scoped records."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block_id}
+        client.post("/api/v1/workouts", json=payload)
+
+        r = client.get(f"/api/v1/rep-maxes/squat/block/{block_id}")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["lift"] == "squat"
+        assert data["block_id"] == block_id
+        assert "records" in data
+        records_with_10rm = [rec for rec in data["records"] if rec["reps"] == 10]
+        assert len(records_with_10rm) == 1
+        assert records_with_10rm[0]["weight"] == 300.0
+
+
+# ===========================================================================
 # Block 2 transition
 # ===========================================================================
 
