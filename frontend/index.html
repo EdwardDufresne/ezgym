@@ -811,6 +811,7 @@
       <div class="action-row">
         <button id="btn-view-prs" class="btn-secondary" disabled>View PRs</button>
         <button id="btn-block-history" class="btn-secondary" disabled>Block History</button>
+        <button id="btn-view-progress" class="btn-primary" style="display:none; min-height:44px; font-size:var(--font-size-body); font-weight:var(--font-weight-regular);">View progress</button>
       </div>
 
       <!-- Empty State -->
@@ -1196,6 +1197,9 @@
       document.getElementById('empty-state').style.display = 'none';
       document.getElementById('form-create-block').style.display = 'none';
 
+      // Show "View progress" button — active block exists
+      document.getElementById('btn-view-progress').style.display = '';
+
       // Show TM grid and day buttons
       document.querySelector('.tm-grid').style.display = 'grid';
       document.querySelector('.day-buttons').style.display = 'grid';
@@ -1239,6 +1243,9 @@
     function renderEmptyState() {
       // Show empty state
       document.getElementById('empty-state').style.display = 'block';
+
+      // Hide "View progress" button — no active block
+      document.getElementById('btn-view-progress').style.display = 'none';
 
       // Reset TM grid to placeholders
       document.querySelector('#tm-squat .tm-value').textContent = '---';
@@ -1398,6 +1405,10 @@
     });
 
     document.getElementById('btn-create-block').addEventListener('click', handleCreateBlock);
+
+    document.getElementById('btn-view-progress').addEventListener('click', () => {
+      if (appState.block) showBlockSummary(appState.block.id);
+    });
 
     document.getElementById('btn-modal-keep').addEventListener('click', () => {
       document.getElementById('modal-confirm-day').close();
