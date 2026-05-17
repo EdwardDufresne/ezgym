@@ -3,20 +3,20 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-05-16T23:54:00.333Z"
+last_updated: "2026-05-16T23:59:00.000Z"
 progress:
   total_phases: 5
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 15
-  completed_plans: 8
-  percent: 20
+  completed_plans: 9
+  percent: 36
 ---
 
 # JT2.0 Tracker — Project State
 
 ## Current Status
 
-**Phase:** Phase 1 Complete — Ready for Phase 2 (Workout Logging UI)
+**Phase:** Phase 2 Complete — Ready for Phase 3 (PR Tracking & History)
 
 **Milestones:**
 
@@ -25,11 +25,11 @@ progress:
 - [x] Roadmap created (ROADMAP.md)
 - [x] Phase 1 plan created (5 plans across 4 waves)
 - [x] Phase 1 execution — Prescription Engine complete
-- [ ] Phase 2 execution — Workout Logging UI
+- [x] Phase 2 execution — Workout Logging UI
 - [ ] Phase 3 execution — PR Tracking & History
 - [ ] Phase 4 execution — Data Resilience & Offline
 
-**Progress:** [█████░░░░░] 53%
+**Progress:** [███████░░░] 36%
 
 ## Key Artifacts
 
@@ -40,7 +40,7 @@ progress:
 | ROADMAP.md | ✓ Complete | 2026-05-15 |
 | config.json | ✓ Complete | 2026-05-15 |
 | Phase 1 execution | ✓ Complete | 2026-05-16 |
-| Phase 2 execution | ⧗ Pending | — |
+| Phase 2 execution | ✓ Complete | 2026-05-16 |
 
 ## Environment
 
@@ -73,11 +73,30 @@ progress:
 | `api/tests/` | 213 tests (181 unit, 32 integration) — all passing |
 | `api/Dockerfile` | python:3.12-slim production image |
 
+## Phase 2 Output
+
+| File | Purpose |
+|------|---------|
+| `frontend/index.html` | Complete single-page PWA app — all views (home, workout, settings), all JS |
+| `frontend/manifest.json` | PWA manifest — name, icons, theme color, display mode |
+| `frontend/icon-192.png` | PWA icon placeholder (1×1 blue PNG) |
+| `frontend/icon-512.png` | PWA icon placeholder (1×1 blue PNG) |
+| `frontend/nginx.conf` | Nginx config — static serving + API proxy |
+| `docker-compose.yml` | Full stack compose — API + frontend services |
+| `.env.example` | Environment variable template |
+
+## Decisions Accumulated
+
+- Settings Save TM button is informational only in Phase 2 (no PUT endpoint exists); T2a TMs always read-only
+- Static PNG icons (1×1 placeholder) satisfy PWA manifest requirement without a build pipeline
+- FAB visibility gated by localStorage 'showFab' read in showView() on every view transition
+- JWT auth deferred to Phase 3 or later; Traefik handles access control at the reverse proxy layer
+
 ## Next Steps
 
-1. `/gsd:execute-phase 2` — Workout Logging UI (vanilla HTML/CSS/JS PWA)
-2. Phase 2 plans are in `.planning/phases/02-workout-logging-ui/`
+1. `/gsd:execute-phase 3` — PR Tracking & History
+2. Phase 3 plans are in `.planning/phases/03-pr-tracking-history/`
 
 ---
 
-*Last updated: 2026-05-16 — Phase 1 Prescription Engine complete*
+*Last updated: 2026-05-16 — Phase 2 Workout Logging UI complete (human-verified)*
