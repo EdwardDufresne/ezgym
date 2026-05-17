@@ -248,22 +248,24 @@ class TestWorkoutLoggingAndPRs:
         assert data["workout_id"] is not None
 
     def test_post_workout_returns_new_prs(self, client):
-        """POST /workouts returns new_prs containing the logged RM (10RM at 300 lbs)."""
+        """POST /workouts returns new_alltime_prs and new_block_prs (10RM at 300 lbs)."""
         block = self._create_block(client)
         payload = {**_WORKOUT_PAYLOAD, "block_id": block["id"]}
         r = client.post("/api/v1/workouts", json=payload)
         assert r.status_code == 201
         data = r.json()
-        assert "new_prs" in data
-        # The 10RM attempt (squat at 300) should show up as a new PR
-        assert len(data["new_prs"]) > 0
-        pr = data["new_prs"][0]
+        assert "new_alltime_prs" in data
+        assert "new_block_prs" in data
+        # The first-ever 10RM attempt (squat at 300) is an all-time PR
+        assert len(data["new_alltime_prs"]) > 0
+        pr = data["new_alltime_prs"][0]
         assert pr["lift"] == "squat"
         assert pr["reps"] == 10
         assert pr["weight"] == 300.0
+        assert "date" in pr
 
     def test_second_heavier_workout_marked_is_alltime(self, client):
-        """Logging a heavier RM for the same rep target sets is_alltime=True on the new PR."""
+        """Logging a heavier RM for the same rep target shows up in new_alltime_prs."""
         block = self._create_block(client)
         # First workout: squat 10RM at 300 lbs
         payload1 = {**_WORKOUT_PAYLOAD, "block_id": block["id"]}
@@ -292,11 +294,9 @@ class TestWorkoutLoggingAndPRs:
         }
         r2 = client.post("/api/v1/workouts", json=payload2)
         assert r2.status_code == 201
-        new_prs = r2.json()["new_prs"]
-        assert len(new_prs) > 0
-        alltime_prs = [pr for pr in new_prs if pr.get("is_alltime")]
-        assert len(alltime_prs) > 0, (
-            f"Expected at least one all-time PR after logging 320 lbs, got: {new_prs}"
+        # The 320 lb lift is an all-time PR — must appear in new_alltime_prs
+        assert len(r2.json()["new_alltime_prs"]) > 0, (
+            f"Expected 320 lbs in new_alltime_prs, got: {r2.json()}"
         )
 
 
@@ -340,6 +340,142 @@ class TestWorkoutOverwrite:
         # the current record (not duplicated rows). Assert no crash and same workout_id.
         assert r2.status_code == 201
         assert r2.json()["workout_id"] == workout_id
+
+
+# ===========================================================================
+# Rep-maxes endpoints (API-13 / API-14)
+# ===========================================================================
+
+class TestRepMaxesEndpoints:
+    def _create_block(self, client):
+        return client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+
+    def test_get_rep_maxes_by_lift(self, client):
+        """GET /api/v1/rep-maxes/squat returns 200 with all-time records sorted by reps."""
+        block = self._create_block(client)
+        # POST a workout with a squat 10RM rm_attempt set
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block["id"]}
+        client.post("/api/v1/workouts", json=payload)
+
+        r = client.get("/api/v1/rep-maxes/squat")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["lift"] == "squat"
+        assert "records" in data
+        # Should have the 10RM record
+        records_with_10rm = [rec for rec in data["records"] if rec["reps"] == 10]
+        assert len(records_with_10rm) == 1
+        rec = records_with_10rm[0]
+        assert rec["weight"] == 300.0
+        assert "date" in rec
+        assert "block_number" in rec
+
+    def test_get_rep_maxes_invalid_lift(self, client):
+        """GET /api/v1/rep-maxes/banana returns 422 (invalid lift)."""
+        r = client.get("/api/v1/rep-maxes/banana")
+        assert r.status_code == 422
+
+    def test_get_rep_maxes_by_lift_and_block(self, client):
+        """GET /api/v1/rep-maxes/squat/block/{id} returns 200 with block-scoped records."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block_id}
+        client.post("/api/v1/workouts", json=payload)
+
+        r = client.get(f"/api/v1/rep-maxes/squat/block/{block_id}")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["lift"] == "squat"
+        assert data["block_id"] == block_id
+        assert "records" in data
+        records_with_10rm = [rec for rec in data["records"] if rec["reps"] == 10]
+        assert len(records_with_10rm) == 1
+        assert records_with_10rm[0]["weight"] == 300.0
+
+
+# ===========================================================================
+# Block history and summary endpoints
+# ===========================================================================
+
+class TestBlockHistoryEndpoints:
+    def _create_block(self, client):
+        return client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+
+    def test_get_blocks_list(self, client):
+        """GET /api/v1/blocks returns 200 with a list of blocks including starting_tms and final_1rms."""
+        block = self._create_block(client)
+        # POST a workout so the block has some data
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block["id"]}
+        client.post("/api/v1/workouts", json=payload)
+
+        r = client.get("/api/v1/blocks")
+        assert r.status_code == 200
+        data = r.json()
+        assert isinstance(data, list)
+        assert len(data) >= 1
+        entry = data[0]
+        # Check required keys
+        assert "id" in entry
+        assert "block_number" in entry
+        assert "started_at" in entry
+        assert "status" in entry
+        # starting_tms must have all four lifts
+        assert "starting_tms" in entry
+        tms = entry["starting_tms"]
+        assert "squat" in tms
+        assert "bench" in tms
+        assert "deadlift" in tms
+        assert "ohp" in tms
+        # final_1rms must be a dict (empty for active block with no 1RM)
+        assert "final_1rms" in entry
+        assert isinstance(entry["final_1rms"], dict)
+
+    def test_get_block_summary_in_progress(self, client):
+        """GET /api/v1/blocks/{id}/summary returns 200 with t1_progression for an in-progress block."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        # POST a week-1 squat workout with a 1RM rm_attempt set
+        payload = {
+            "block_id": block_id,
+            "week": 1,
+            "day": 1,
+            "lift": "squat",
+            "notes": None,
+            "t1_sets": [
+                {
+                    "set_type": "rm_attempt",
+                    "set_number": 1,
+                    "weight": 280.0,
+                    "reps_target": None,
+                    "reps_actual": 1,
+                    "is_amrap": False,
+                    "drop_set_basis": None,
+                }
+            ],
+            "t2a_sets": [],
+            "t3_sets": [],
+        }
+        client.post("/api/v1/workouts", json=payload)
+
+        r = client.get(f"/api/v1/blocks/{block_id}/summary")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["id"] == block_id
+        assert "t1_progression" in data
+        assert "t2a_progression" in data
+        # t1_progression should have 4 entries (one per lift)
+        assert len(data["t1_progression"]) == 4
+        # Find the squat entry
+        squat_entry = next(e for e in data["t1_progression"] if e["lift"] == "squat")
+        # The week-1 1RM of 280 lbs should appear in week6_1rm (week 1 <= 6)
+        assert squat_entry["week6_1rm"] == 280.0
+        # week12_1rm should be null since we only logged week 1
+        assert squat_entry["week12_1rm"] is None
+
+    def test_get_block_summary_404(self, client):
+        """GET /api/v1/blocks/999999/summary returns 404 for non-existent block."""
+        r = client.get("/api/v1/blocks/999999/summary")
+        assert r.status_code == 404
 
 
 # ===========================================================================

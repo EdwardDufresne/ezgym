@@ -106,7 +106,7 @@ def update_rep_maxes(
         t1_sets: List of T1 set dicts from the workout payload.
 
     Returns:
-        List of new-PR dicts: [{lift, reps, weight, is_alltime}, ...]
+        List of new-PR dicts: [{lift, reps, weight, is_alltime, date}, ...]
     """
     new_prs: list[dict] = []
     logged_at = datetime.now(timezone.utc).isoformat()
@@ -177,6 +177,7 @@ def update_rep_maxes(
             "reps": reps_actual,
             "weight": weight,
             "is_alltime": bool(is_alltime),
+            "date": logged_at,
         })
 
     return new_prs
@@ -212,7 +213,7 @@ def save_workout(payload: dict) -> dict:
                 weight, reps_actual, quality).
 
     Returns:
-        dict: {"workout_id": int, "new_prs": list[dict]}
+        dict: {"workout_id": int, "new_alltime_prs": list[dict], "new_block_prs": list[dict]}
     """
     block_id = payload["block_id"]
     week = payload["week"]
@@ -324,7 +325,13 @@ def save_workout(payload: dict) -> dict:
         new_prs = update_rep_maxes(conn, workout_id, block_id, lift, t1_sets)
 
         conn.commit()
-        return {"workout_id": workout_id, "new_prs": new_prs}
+        new_alltime_prs = [p for p in new_prs if p["is_alltime"]]
+        new_block_prs = [p for p in new_prs if not p["is_alltime"]]
+        return {
+            "workout_id": workout_id,
+            "new_alltime_prs": new_alltime_prs,
+            "new_block_prs": new_block_prs,
+        }
 
     except Exception:
         conn.rollback()
