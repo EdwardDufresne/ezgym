@@ -1626,19 +1626,39 @@
       const content = document.querySelector('#section-rm .section-content');
       content.innerHTML = '';
 
+      // All-time PR reference line (UI-SPEC §5 — Display role 32px/600)
+      const alltimeRef = document.createElement('p');
+      alltimeRef.id = 't1-alltime-ref';
+      alltimeRef.style.cssText =
+        'font-size:var(--font-size-display);font-weight:var(--font-weight-semibold);' +
+        'color:var(--color-text);line-height:var(--line-height-display);' +
+        'margin-bottom:var(--space-sm);';
       if (t1.all_time_rm) {
-        const ref = document.createElement('p');
-        ref.className = 'rm-reference';
-        ref.textContent = 'Your all-time ' + t1.find_rm + 'RM: ' + t1.all_time_rm + ' lbs';
-        content.appendChild(ref);
+        alltimeRef.textContent = 'All-time ' + t1.find_rm + 'RM: ' + t1.all_time_rm + ' lbs';
+        alltimeRef.style.display = '';
+      } else {
+        alltimeRef.style.display = 'none';
       }
+      content.appendChild(alltimeRef);
 
-      if (t1.block1_target) {
-        const ref = document.createElement('p');
-        ref.className = 'rm-reference';
-        ref.textContent = 'Block 1 target: ' + t1.block1_target + ' lbs — beat it';
-        content.appendChild(ref);
+      // Block 1 target-to-beat line (UI-SPEC §5 — body 16px/400; only weeks 7–11)
+      const block1Ref = document.createElement('p');
+      block1Ref.id = 't1-block1-target';
+      block1Ref.style.cssText =
+        'font-size:var(--font-size-body);font-weight:var(--font-weight-regular);' +
+        'color:var(--color-text);line-height:var(--line-height-body);' +
+        'margin-bottom:var(--space-sm);';
+      const currentWeek = appState.block ? appState.block.current_week : 0;
+      if (t1.block1_target && currentWeek >= 7 && currentWeek <= 11) {
+        block1Ref.innerHTML =
+          'Block 1 ' + t1.find_rm + 'RM: ' + t1.block1_target + ' lbs ' +
+          '<span style="color:var(--color-text-secondary);font-size:var(--font-size-label);">' +
+          '— beat this today</span>';
+        block1Ref.style.display = '';
+      } else {
+        block1Ref.style.display = 'none';
       }
+      content.appendChild(block1Ref);
 
       const heading = document.createElement('h3');
       heading.className = 'rm-display';
