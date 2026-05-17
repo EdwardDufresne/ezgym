@@ -107,7 +107,7 @@ Each phase is shippable and immediately valuable. Phase 1 allows manual testing 
 **Plans:** 3 plans
 - [x] 03-01-PLAN.md — Backend: split PR response + rep-maxes, blocks-list, block-summary endpoints
 - [x] 03-02-PLAN.md — Frontend: View progress button, T1 RM PR reference lines, PR celebration modal wiring
-- [ ] 03-03-PLAN.md — Frontend: PR Board, Block Summary, Block History screens + navigation
+- [x] 03-03-PLAN.md — Frontend: PR Board, Block Summary, Block History screens + navigation
 
 ---
 

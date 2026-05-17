@@ -6,17 +6,17 @@ status: in_progress
 last_updated: "2026-05-16T23:59:00.000Z"
 progress:
   total_phases: 5
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 15
-  completed_plans: 11
-  percent: 73
+  completed_plans: 12
+  percent: 80
 ---
 
 # JT2.0 Tracker — Project State
 
 ## Current Status
 
-**Phase:** Phase 3 In Progress — PR Tracking & History (Waves 1–2 complete)
+**Phase:** Phase 3 Complete — Ready for Phase 4 (Data Resilience & Offline)
 
 **Milestones:**
 
@@ -26,7 +26,7 @@ progress:
 - [x] Phase 1 plan created (5 plans across 4 waves)
 - [x] Phase 1 execution — Prescription Engine complete
 - [x] Phase 2 execution — Workout Logging UI
-- [ ] Phase 3 execution — PR Tracking & History
+- [x] Phase 3 execution — PR Tracking & History
 - [ ] Phase 4 execution — Data Resilience & Offline
 
 **Progress:** [███████░░░] 36%
@@ -92,11 +92,20 @@ progress:
 - FAB visibility gated by localStorage 'showFab' read in showView() on every view transition
 - JWT auth deferred to Phase 3 or later; Traefik handles access control at the reverse proxy layer
 
+## Phase 3 Output
+
+| File | Purpose |
+|------|---------|
+| `api/workouts.py` | `save_workout` returns `new_alltime_prs` / `new_block_prs` arrays with dates |
+| `api/main.py` | 4 new endpoints: GET /rep-maxes/{lift}, GET /rep-maxes/{lift}/block/{id}, GET /blocks, GET /blocks/{id}/summary |
+| `api/tests/test_endpoints.py` | 219 tests — split PR response + rep-maxes + block history/summary endpoints |
+| `frontend/index.html` | "View progress" button, PR reference lines, PR modal wiring, PR Board + Block Summary + Block History screens |
+
 ## Next Steps
 
-1. `/gsd:execute-phase 3` — PR Tracking & History
-2. Phase 3 plans are in `.planning/phases/03-pr-tracking-history/`
+1. `/gsd:execute-phase 4` — Data Resilience & Offline
+2. Phase 4 plans are in `.planning/phases/04-data-resilience-offline/`
 
 ---
 
-*Last updated: 2026-05-16 — Phase 2 Workout Logging UI complete (human-verified)*
+*Last updated: 2026-05-16 — Phase 3 PR Tracking & History complete (human-verified)*
