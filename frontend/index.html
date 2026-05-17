@@ -1385,36 +1385,50 @@
     };
 
     const DRAFT_KEY = 'workoutDraft';
+    const DRAFT_TTL_MS = 24 * 60 * 60 * 1000; // D-10: 24h TTL
     const PENDING_WRITES_KEY = 'pendingWrites';
     const FAILED_WRITE_KEY   = 'failedWrite';
+
+    // Timer persistence interval handle — cleared on clearDraft() (Pitfall 7)
+    let timerPersistHandle = null;
 
     function saveDraft() {
       if (!appState.draft) return;
       try {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(appState.draft));
+        const draft = { ...appState.draft, savedAt: Date.now() };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
       } catch (e) {
         console.warn('Draft save failed:', e);
       }
     }
 
-    function loadDraft() {
+    function checkAndLoadDraft() {
+      // Returns the parsed draft if it exists and is < 24h old; otherwise removes it and returns null.
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return null;
       try {
-        const raw = localStorage.getItem(DRAFT_KEY);
-        if (!raw) return null;
         const draft = JSON.parse(raw);
-        const age = Date.now() - new Date(draft.startedAt).getTime();
-        if (age > 24 * 60 * 60 * 1000) {
-          clearDraft();
-          return null;
+        const ageMs = Date.now() - (draft.savedAt || 0);
+        if (ageMs >= DRAFT_TTL_MS) {
+          try { localStorage.removeItem(DRAFT_KEY); } catch {}
+          return null; // D-10: silently delete stale drafts
         }
         return draft;
-      } catch (e) {
-        return null;
+      } catch {
+        try { localStorage.removeItem(DRAFT_KEY); } catch {}
+        return null; // Corrupted data — discard and continue (T-04-08)
       }
     }
 
+    function loadDraft() {
+      // Legacy function retained for any existing callers; delegates to checkAndLoadDraft.
+      return checkAndLoadDraft();
+    }
+
     function clearDraft() {
-      localStorage.removeItem(DRAFT_KEY);
+      try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      clearInterval(timerPersistHandle); // Pitfall 7: stop interval so it cannot resurrect a stale draft
+      timerPersistHandle = null;
       appState.draft = null;
     }
 
@@ -2043,6 +2057,7 @@
           timerState: { remaining: 0, running: false, endTime: null }
         };
         saveDraft();
+        startTimerPersistInterval(); // D-12/DATA-14: begin persisting timer state every 5s
 
         showView('workout');
         document.getElementById('workout-sections').style.opacity = '1';
@@ -2983,17 +2998,26 @@
       }
     });
 
-    // Timer state to draft every 5 seconds
-    setInterval(() => {
-      if (appState.draft) {
-        appState.draft.timerState = {
-          remaining: globalTimer.remaining,
-          running: globalTimer.running,
-          endTime: globalTimer.endTime
-        };
-        saveDraft();
-      }
-    }, 5000);
+    // Timer state to draft every 5 seconds (D-12/DATA-14 — persisted as paused, never auto-start on resume)
+    // timerPersistHandle is a module-level var; started when workout begins, cleared in clearDraft()
+    function startTimerPersistInterval() {
+      if (timerPersistHandle) return; // guard against double-start
+      timerPersistHandle = setInterval(() => {
+        const existing = (() => {
+          try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch { return null; }
+        })();
+        if (existing) {
+          existing.timerState = {
+            remaining: globalTimer.remaining,
+            running: false,    // D-12: always saved paused — never auto-start on resume
+            endTime: null      // D-12: cleared so timer resumes from remaining count
+          };
+          try { localStorage.setItem(DRAFT_KEY, JSON.stringify(existing)); } catch (e) {
+            console.warn('timerPersistInterval: localStorage write failed:', e);
+          }
+        }
+      }, 5_000);
+    }
 
     // T3 embedded section timer (separate from globalTimer)
     function updateT3TimerDisplay(seconds) {
