@@ -749,6 +749,17 @@
       font-size: var(--font-size-body);
     }
 
+    /* Draft recovery modal: destructive discard button (D-08) */
+    .btn-text-destructive {
+      background: none;
+      border: none;
+      color: #ef4444;
+      font-size: 14px;
+      padding: 0.75rem 1rem;
+      min-height: 44px;
+      cursor: pointer;
+    }
+
     /* ============================
        10. RESPONSIVE
        ============================ */
@@ -1352,6 +1363,15 @@
     </div>
   </dialog>
 
+  <!-- Draft Recovery Modal — shown on app load if an unfinished workout draft is < 24h old (D-07/D-08) -->
+  <dialog id="modal-draft-recovery">
+    <div class="modal-content">
+      <p id="draft-recovery-description" class="modal-body"></p>
+      <button id="btn-resume-draft" class="btn-primary">Resume</button>
+      <button id="btn-discard-draft" class="btn-text-destructive">Yes, discard</button>
+    </div>
+  </dialog>
+
   <!-- Day Confirmation Modal -->
   <dialog id="modal-confirm-day">
     <div class="modal-content">
@@ -1430,6 +1450,89 @@
       clearInterval(timerPersistHandle); // Pitfall 7: stop interval so it cannot resurrect a stale draft
       timerPersistHandle = null;
       appState.draft = null;
+    }
+
+    // Draft recovery modal helpers (D-07/D-08/D-09/D-12)
+
+    function formatTimeAgo(ms) {
+      // Returns e.g. "45m ago" or "2h ago" (no i18n needed — single-user app)
+      const minutes = Math.floor(ms / 60_000);
+      if (minutes < 60) return `${minutes}m ago`;
+      const hours = Math.floor(minutes / 60);
+      return `${hours}h ago`;
+    }
+
+    function showDraftRecoveryModal(draft) {
+      // Set description text with lift/day/elapsed (D-07)
+      const elapsed = formatTimeAgo(Date.now() - draft.savedAt);
+      const desc = document.getElementById('draft-recovery-description');
+      desc.textContent = `Unfinished ${draft.dayLabel} · ${draft.liftName} — ${elapsed}`;
+
+      const modal = document.getElementById('modal-draft-recovery');
+      modal.showModal(); // Blocking overlay — home screen not shown until user chooses (D-07)
+
+      // Resume handler: close modal and restore workout state from draft (D-09)
+      document.getElementById('btn-resume-draft').onclick = () => {
+        modal.close();
+        restoreWorkoutFromDraft(draft);
+      };
+
+      // Discard handler: clear draft, close modal, show home screen (D-09)
+      document.getElementById('btn-discard-draft').onclick = () => {
+        try { localStorage.removeItem(DRAFT_KEY); } catch {}
+        modal.close();
+        renderHome();
+      };
+    }
+
+    function restoreWorkoutFromDraft(draft) {
+      // Restore full workout state from saved draft and navigate to workout view (D-09/D-12)
+      // The prescription was captured at start time; we restore from draft fields.
+      // appState.draft is set from the stored draft so all subsequent saveDraft() calls work correctly.
+      appState.draft = draft;
+
+      // Restore timer state — always paused on resume (D-12: do not auto-start)
+      if (draft.timerState && typeof draft.timerState.remaining === 'number') {
+        // Reconstruct globalTimer remaining without starting it
+        // globalTimer.start() would auto-run; instead we manually set remaining via a paused reset:
+        // We use a zero-duration start followed by immediate pause to seed the remaining value.
+        // Actually globalTimer has no direct 'setRemaining', so we use the pattern:
+        // start(remaining) immediately then pause() — net effect: timer is seeded but not running.
+        if (draft.timerState.remaining > 0) {
+          globalTimer.start(draft.timerState.remaining);
+          globalTimer.pause();
+        } else {
+          globalTimer.reset();
+        }
+      }
+
+      // Start the timer persistence interval for the resumed session
+      startTimerPersistInterval();
+
+      // Show the workout view (push to history so back button works)
+      showView('workout');
+
+      // Update title from draft data
+      const titleEl = document.getElementById('workout-title');
+      if (titleEl) {
+        titleEl.textContent = `Week ${draft.week} — ${draft.liftName || draft.lift}`;
+      }
+
+      // Restore section collapsed/expanded states if sectionStates is present
+      if (draft.sectionStates && typeof draft.sectionStates === 'object') {
+        Object.entries(draft.sectionStates).forEach(([sectionId, isOpen]) => {
+          const el = document.getElementById(sectionId);
+          if (!el) return;
+          if (isOpen) {
+            el.setAttribute('open', '');
+          } else {
+            el.removeAttribute('open');
+          }
+        });
+      }
+
+      // Re-enable the complete workout button (RM section was in progress)
+      checkCompleteWorkoutEligibility();
     }
 
     /* ============================
@@ -2043,12 +2146,21 @@
         const prescription = await getPrescription(appState.block.current_week, day);
         appState.prescription = prescription;
 
-        // Initialize draft
+        // Initialize draft — include dayLabel/liftName for recovery modal (D-07)
+        const t1DisplayName = prescription.t1.display_name || capitalize(prescription.t1.lift);
+        const dayLabelMap = {
+          1: appState.block.exercise_t1_squat    || 'Squat',
+          2: appState.block.exercise_t1_bench    || 'Bench',
+          3: appState.block.exercise_t1_deadlift || 'Deadlift',
+          4: appState.block.exercise_t1_ohp      || 'OHP',
+        };
         appState.draft = {
           startedAt: new Date().toISOString(),
           week: appState.block.current_week,
           day: day,
           lift: prescription.t1.lift,
+          dayLabel: 'Day ' + day + ' (' + (dayLabelMap[day] || capitalize(prescription.t1.lift)) + ')',
+          liftName: t1DisplayName,
           t1: { warmup: [], rmWeight: null, rmReps: null, dropSets: [] },
           t2a: { exercise: prescription.t2a.exercise, weight: prescription.t2a.weight, sets: [] },
           t3a: { exercise: prescription.t3a.exercise, sets: [] },
