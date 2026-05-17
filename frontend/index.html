@@ -3102,6 +3102,9 @@
        BOOT
        ============================ */
     window.addEventListener('DOMContentLoaded', async () => {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(err => console.error('SW registration failed:', err));
+      }
       generateIcons();
       history.replaceState({ view: 'home' }, '', '/');
       window.addEventListener('popstate', (e) => showView(e.state?.view ?? 'home', false));
