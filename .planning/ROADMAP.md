@@ -20,6 +20,15 @@ Full details: `.planning/milestones/v1.0-ROADMAP.md`
 
 </details>
 
+### Phase 6: Home Screen Dynamic Labels
+
+**Goal:** Make the home screen reflect the block's real configuration — two-line day buttons ("Day N" above the lift name), dynamic TM grid labels from block exercise data, a "Week N of 12" header, and an inline "(Rest Week)" callout on weeks 6 and 12.
+**Requirements:** CONTEXT.md decisions D-01–D-10
+**Plans:** 1 plan
+
+Plans:
+- [ ] 06-01-PLAN.md — Day-number HTML/CSS, dynamic TM labels, week-of-12 header, rest week callout, empty-state resets
+
 ---
 
 ## Progress
@@ -30,6 +39,7 @@ Full details: `.planning/milestones/v1.0-ROADMAP.md`
 | 2. Workout Logging UI | v1.0 | 4/4 | ✅ Complete | 2026-05-16 |
 | 3. PR Tracking & History | v1.0 | 3/3 | ✅ Complete | 2026-05-16 |
 | 4. Data Resilience & Offline | v1.0 | 3/3 | ✅ Complete | 2026-05-17 |
+| 6. Home Screen Dynamic Labels | — | 0/1 | 📋 Planned | — |
 
 ---
 
@@ -60,19 +70,6 @@ Ideas captured:
 - Restart a block, week, or full 12-week cycle — all accumulated history preserved (not deleted)
 - Delete individual history entries
 - Edit existing history entries
-
-Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
-
-### Phase 999.2: Home Screen Dynamic Day Labels & TM Lift Names (BACKLOG)
-
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
-**Plans:** 0 plans
-
-Ideas captured:
-- Day buttons on home screen should display "Day 1 - <T1 lift name>", "Day 2 - <T1 lift name>", etc. rather than just the lift name
-- TM grid on home screen should use dynamic lift names pulled from API/block data, not hardcoded strings (Squat/Bench/Deadlift/OHP)
 
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
