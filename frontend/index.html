@@ -3528,8 +3528,14 @@
       generateIcons();
       history.replaceState({ view: 'home' }, '', '/');
       window.addEventListener('popstate', (e) => showView(e.state?.view ?? 'home', false));
-      await renderHome();
-      startPolling(); // D-05: begin health polling after initial render
+      // Phase 4: check for recoverable draft before showing home screen (D-07/D-10/D-11)
+      const draft = checkAndLoadDraft();
+      if (draft) {
+        showDraftRecoveryModal(draft); // Blocking — home screen not shown until user chooses
+      } else {
+        await renderHome();
+      }
+      startPolling(); // D-05: begin health polling after initial render (must remain last)
     });
   </script>
 </body>
