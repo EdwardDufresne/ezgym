@@ -16,6 +16,8 @@ Implements:
 - GET /api/v1/blocks/{id}/t2a-weights: API-08 — T2a calculated weights for current week.
 - POST /api/v1/workouts: API-10 — persist a workout with set data and return split new_alltime_prs/new_block_prs arrays.
 - PUT /api/v1/blocks/{id}/transition-to-block-2: PROG-08/09 — atomic Block 1→2 transition.
+- GET /api/v1/blocks: block history list — all blocks newest-first with starting_tms and final_1rms.
+- GET /api/v1/blocks/{id}/summary: block summary — T1 and T2a progression for in-progress or completed block.
 - GET /api/v1/rep-maxes/{lift}: API-13 — all-time rep-max records for a lift.
 - GET /api/v1/rep-maxes/{lift}/block/{block_id}: API-14 — block-scoped rep-maxes per rep target.
 - ALLOWED_LIFTS constant: {"squat", "bench", "deadlift", "ohp"} — lift validation set.
@@ -430,6 +432,151 @@ def get_t2a_weights(id: int) -> dict:
         weights[exercise] = prescription.get_t2a_prescription(current_week, t2a_tm, exercise)
 
     return {"week": current_week, "weights": weights}
+
+
+# ---------------------------------------------------------------------------
+# Block history list and block summary endpoints
+# IMPORTANT: GET /api/v1/blocks must be registered AFTER POST /api/v1/blocks
+# (same path, different HTTP methods — FastAPI handles this automatically).
+# GET /api/v1/blocks/{id}/summary has a /summary suffix and does NOT conflict
+# with GET /api/v1/blocks/{id}.
+# ---------------------------------------------------------------------------
+
+
+@app.get(f"{API_PREFIX}/blocks")
+def get_blocks_list() -> list:
+    """Return all blocks ordered by id descending (newest first).
+
+    Each block entry includes:
+    - id, block_number, started_at, completed_at, status
+    - starting_tms: {squat, bench, deadlift, ohp} from tm_* columns
+    - final_1rms: {lift: weight} for the best 1RM per lift in that block
+      (empty dict if no 1RM attempts have been logged)
+    """
+    conn = get_connection()
+    try:
+        block_rows = conn.execute(
+            "SELECT * FROM blocks ORDER BY id DESC"
+        ).fetchall()
+
+        result = []
+        for block in block_rows:
+            starting_tms = {
+                "squat": block["tm_squat"],
+                "bench": block["tm_bench"],
+                "deadlift": block["tm_deadlift"],
+                "ohp": block["tm_ohp"],
+            }
+            # N+1 query accepted per T-03-04 (bounded block count, single user)
+            rm_rows = conn.execute(
+                """
+                SELECT lift, MAX(weight) AS weight FROM rep_maxes
+                WHERE block_id = ? AND reps = 1
+                GROUP BY lift
+                """,
+                (block["id"],),
+            ).fetchall()
+            final_1rms = {row["lift"]: float(row["weight"]) for row in rm_rows}
+
+            result.append({
+                "id": block["id"],
+                "block_number": block["block_number"],
+                "started_at": block["started_at"],
+                "completed_at": block["completed_at"],
+                "status": block["status"],
+                "starting_tms": starting_tms,
+                "final_1rms": final_1rms,
+            })
+    finally:
+        conn.close()
+
+    return result
+
+
+@app.get(f"{API_PREFIX}/blocks/{{id}}/summary")
+def get_block_summary(id: int) -> dict:
+    """Return a full progression summary for a block (in-progress or completed).
+
+    Response includes:
+    - Block metadata (id, block_number, started_at, completed_at, current_week, status)
+    - t1_progression: list of {lift, starting_tm, week6_1rm, week12_1rm} for each T1 lift
+      - week6_1rm: best 1RM logged in weeks 1-6 (null if none)
+      - week12_1rm: best 1RM logged in weeks 7-12 (null if none)
+    - t2a_progression: list of {exercise, starting_weight, current_or_final_weight} for
+      each T2a movement
+
+    Returns HTTP 404 if block not found.
+    """
+    block = get_block(id)
+    if block is None:
+        raise HTTPException(status_code=404, detail="block not found")
+
+    conn = get_connection()
+    try:
+        # T1 progression — one entry per lift
+        t1_lifts = ["squat", "bench", "deadlift", "ohp"]
+        t1_progression = []
+        for lift in t1_lifts:
+            starting_tm = block[f"tm_{lift}"]
+            rows = conn.execute(
+                """
+                SELECT rm.weight, w.week FROM rep_maxes rm
+                JOIN workouts w ON w.id = rm.workout_id
+                WHERE rm.block_id = ? AND rm.lift = ? AND rm.reps = 1
+                ORDER BY w.week, rm.weight DESC
+                """,
+                (id, lift),
+            ).fetchall()
+
+            week6_candidates = [float(r["weight"]) for r in rows if r["week"] <= 6]
+            week12_candidates = [float(r["weight"]) for r in rows if r["week"] >= 7]
+            week6_1rm = max(week6_candidates) if week6_candidates else None
+            week12_1rm = max(week12_candidates) if week12_candidates else None
+
+            t1_progression.append({
+                "lift": lift,
+                "starting_tm": starting_tm,
+                "week6_1rm": week6_1rm,
+                "week12_1rm": week12_1rm,
+            })
+
+        # T2a progression — one entry per T2a exercise
+        t2a_exercises = ["rdl", "bss", "db_bench", "db_ohp"]
+        t2a_progression = []
+        for exercise in t2a_exercises:
+            t2a_tm = block[f"t2a_tm_{exercise}"]
+            # Starting weight = TM × week-1 T2a percentage (0.50), rounded per rounding table
+            week1_rx = prescription.get_t2a_prescription(1, t2a_tm, exercise)
+            starting_weight = week1_rx["weight"]
+
+            row = conn.execute(
+                """
+                SELECT MAX(weight) AS weight FROM t2a_sets
+                WHERE exercise = ? AND workout_id IN
+                    (SELECT id FROM workouts WHERE block_id = ?)
+                """,
+                (exercise, id),
+            ).fetchone()
+            current_or_final_weight = float(row["weight"]) if row and row["weight"] is not None else None
+
+            t2a_progression.append({
+                "exercise": exercise,
+                "starting_weight": starting_weight,
+                "current_or_final_weight": current_or_final_weight,
+            })
+    finally:
+        conn.close()
+
+    return {
+        "id": block["id"],
+        "block_number": block["block_number"],
+        "started_at": block["started_at"],
+        "completed_at": block["completed_at"],
+        "current_week": block["current_week"],
+        "status": block["status"],
+        "t1_progression": t1_progression,
+        "t2a_progression": t2a_progression,
+    }
 
 
 # ---------------------------------------------------------------------------

@@ -394,6 +394,91 @@ class TestRepMaxesEndpoints:
 
 
 # ===========================================================================
+# Block history and summary endpoints
+# ===========================================================================
+
+class TestBlockHistoryEndpoints:
+    def _create_block(self, client):
+        return client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+
+    def test_get_blocks_list(self, client):
+        """GET /api/v1/blocks returns 200 with a list of blocks including starting_tms and final_1rms."""
+        block = self._create_block(client)
+        # POST a workout so the block has some data
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block["id"]}
+        client.post("/api/v1/workouts", json=payload)
+
+        r = client.get("/api/v1/blocks")
+        assert r.status_code == 200
+        data = r.json()
+        assert isinstance(data, list)
+        assert len(data) >= 1
+        entry = data[0]
+        # Check required keys
+        assert "id" in entry
+        assert "block_number" in entry
+        assert "started_at" in entry
+        assert "status" in entry
+        # starting_tms must have all four lifts
+        assert "starting_tms" in entry
+        tms = entry["starting_tms"]
+        assert "squat" in tms
+        assert "bench" in tms
+        assert "deadlift" in tms
+        assert "ohp" in tms
+        # final_1rms must be a dict (empty for active block with no 1RM)
+        assert "final_1rms" in entry
+        assert isinstance(entry["final_1rms"], dict)
+
+    def test_get_block_summary_in_progress(self, client):
+        """GET /api/v1/blocks/{id}/summary returns 200 with t1_progression for an in-progress block."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        # POST a week-1 squat workout with a 1RM rm_attempt set
+        payload = {
+            "block_id": block_id,
+            "week": 1,
+            "day": 1,
+            "lift": "squat",
+            "notes": None,
+            "t1_sets": [
+                {
+                    "set_type": "rm_attempt",
+                    "set_number": 1,
+                    "weight": 280.0,
+                    "reps_target": None,
+                    "reps_actual": 1,
+                    "is_amrap": False,
+                    "drop_set_basis": None,
+                }
+            ],
+            "t2a_sets": [],
+            "t3_sets": [],
+        }
+        client.post("/api/v1/workouts", json=payload)
+
+        r = client.get(f"/api/v1/blocks/{block_id}/summary")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["id"] == block_id
+        assert "t1_progression" in data
+        assert "t2a_progression" in data
+        # t1_progression should have 4 entries (one per lift)
+        assert len(data["t1_progression"]) == 4
+        # Find the squat entry
+        squat_entry = next(e for e in data["t1_progression"] if e["lift"] == "squat")
+        # The week-1 1RM of 280 lbs should appear in week6_1rm (week 1 <= 6)
+        assert squat_entry["week6_1rm"] == 280.0
+        # week12_1rm should be null since we only logged week 1
+        assert squat_entry["week12_1rm"] is None
+
+    def test_get_block_summary_404(self, client):
+        """GET /api/v1/blocks/999999/summary returns 404 for non-existent block."""
+        r = client.get("/api/v1/blocks/999999/summary")
+        assert r.status_code == 404
+
+
+# ===========================================================================
 # Block 2 transition
 # ===========================================================================
 
