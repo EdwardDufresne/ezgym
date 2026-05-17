@@ -757,6 +757,207 @@
         padding: 0 var(--space-xl);
       }
     }
+
+    /* ============================
+       11. PR BOARD VIEW
+       ============================ */
+    .pr-board-header {
+      padding: var(--space-lg) 0 var(--space-md);
+    }
+
+    .pr-board-header h2 {
+      font-size: var(--font-size-heading);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .pr-tab-row {
+      display: flex;
+      width: 100%;
+      margin-bottom: var(--space-lg);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .pr-tab {
+      flex: 1;
+      min-height: 44px;
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      border-radius: 0;
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-body);
+      font-weight: var(--font-weight-regular);
+      cursor: pointer;
+      padding: var(--space-sm) var(--space-xs);
+      transition: none;
+      margin-bottom: -1px;
+    }
+
+    .pr-tab.active {
+      color: var(--color-text);
+      font-weight: var(--font-weight-semibold);
+      border-bottom-color: var(--color-accent);
+    }
+
+    .pr-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .pr-table th,
+    .pr-table td {
+      padding: var(--space-sm);
+      text-align: left;
+      font-size: var(--font-size-label);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pr-table th {
+      color: var(--color-text-secondary);
+      font-weight: var(--font-weight-regular);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .pr-table td.pr-weight {
+      font-size: var(--font-size-body);
+      color: var(--color-text);
+    }
+
+    .pr-table td.pr-secondary {
+      color: var(--color-text-secondary);
+    }
+
+    .pr-table tr:nth-child(even) td {
+      background-color: var(--color-surface);
+    }
+
+    .pr-table tr:nth-child(odd) td {
+      background-color: var(--color-bg);
+    }
+
+    .pr-table th:nth-child(1), .pr-table td:nth-child(1) { width: 20%; }
+    .pr-table th:nth-child(2), .pr-table td:nth-child(2) { width: 30%; }
+    .pr-table th:nth-child(3), .pr-table td:nth-child(3) { width: 30%; }
+    .pr-table th:nth-child(4), .pr-table td:nth-child(4) { width: 20%; }
+
+    /* ============================
+       12. BLOCK SUMMARY VIEW
+       ============================ */
+    .block-summary-header {
+      padding: var(--space-lg) 0 var(--space-md);
+    }
+
+    .block-summary-title {
+      font-size: var(--font-size-heading);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .block-summary-subtitle {
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+    }
+
+    .block-summary-section {
+      margin-bottom: var(--space-xl);
+    }
+
+    .block-summary-section h3 {
+      font-size: var(--font-size-heading);
+      font-weight: var(--font-weight-semibold);
+      margin-bottom: var(--space-md);
+    }
+
+    .summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .summary-table th,
+    .summary-table td {
+      padding: var(--space-sm);
+      text-align: left;
+      font-size: var(--font-size-body);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .summary-table th {
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-label);
+      font-weight: var(--font-weight-regular);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .summary-table td {
+      color: var(--color-text);
+    }
+
+    .summary-table td.cell-dash {
+      color: var(--color-text-secondary);
+    }
+
+    .summary-table tr:nth-child(even) td {
+      background-color: var(--color-surface);
+    }
+
+    .summary-table tr:nth-child(odd) td {
+      background-color: var(--color-bg);
+    }
+
+    @media (min-width: 600px) {
+      .block-summary-tables {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-xl);
+      }
+    }
+
+    /* ============================
+       13. BLOCK HISTORY VIEW
+       ============================ */
+    .block-history-header {
+      padding: var(--space-lg) 0 var(--space-md);
+    }
+
+    .block-history-header h2 {
+      font-size: var(--font-size-heading);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .block-card {
+      background-color: var(--color-surface);
+      border-radius: var(--radius-md);
+      padding: var(--space-md);
+      margin-bottom: var(--space-sm);
+      cursor: pointer;
+    }
+
+    .block-card-title {
+      font-size: var(--font-size-body);
+      font-weight: var(--font-weight-semibold);
+      margin-bottom: var(--space-xs);
+    }
+
+    .block-card-line {
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+      line-height: var(--line-height-label);
+    }
+
+    .block-history-empty {
+      text-align: center;
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-body);
+      padding: var(--space-2xl) 0;
+    }
+
+    .back-row {
+      padding: var(--space-lg) 0 var(--space-md);
+    }
   </style>
 </head>
 <body>
@@ -810,8 +1011,8 @@
       </div>
 
       <div class="action-row">
-        <button id="btn-view-prs" class="btn-secondary" disabled>View PRs</button>
-        <button id="btn-block-history" class="btn-secondary" disabled>Block History</button>
+        <button id="btn-view-prs" class="btn-secondary">View PRs</button>
+        <button id="btn-block-history" class="btn-secondary">Block History</button>
         <button id="btn-view-progress" class="btn-primary" style="display:none; min-height:44px; font-size:var(--font-size-body); font-weight:var(--font-weight-regular);">View progress</button>
       </div>
 
@@ -1002,6 +1203,95 @@
     </div>
   </div>
 
+  <!-- PR Board View -->
+  <div id="view-pr-board" class="view">
+    <div class="container">
+      <div class="back-row">
+        <button id="btn-pr-board-back" class="btn-back">&#8592; Back</button>
+      </div>
+      <div class="pr-board-header">
+        <h2>PR Board</h2>
+      </div>
+      <div class="pr-tab-row">
+        <button class="pr-tab active" data-lift="squat">Squat</button>
+        <button class="pr-tab" data-lift="bench">Bench</button>
+        <button class="pr-tab" data-lift="deadlift">Deadlift</button>
+        <button class="pr-tab" data-lift="ohp">OHP</button>
+      </div>
+      <div id="pr-board-table-container">
+        <table class="pr-table">
+          <thead>
+            <tr>
+              <th>Rep Target</th>
+              <th>Weight</th>
+              <th>Date</th>
+              <th>Block</th>
+            </tr>
+          </thead>
+          <tbody id="pr-board-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Block Summary View -->
+  <div id="view-block-summary" class="view">
+    <div class="container">
+      <div class="back-row">
+        <button id="btn-block-summary-back" class="btn-back">&#8592; Back</button>
+      </div>
+      <div class="block-summary-header">
+        <h2 id="block-summary-title" class="block-summary-title"></h2>
+        <p id="block-summary-subtitle" class="block-summary-subtitle" style="display:none;"></p>
+      </div>
+      <div class="block-summary-tables">
+        <div class="block-summary-section">
+          <h3>T1 Progression</h3>
+          <table class="summary-table" id="t1-progression-table">
+            <thead>
+              <tr>
+                <th>Lift</th>
+                <th>Starting TM</th>
+                <th>Week 6 1RM</th>
+                <th>Week 12 1RM</th>
+              </tr>
+            </thead>
+            <tbody id="t1-progression-tbody"></tbody>
+          </table>
+        </div>
+        <div class="block-summary-section">
+          <h3>T2a Progression</h3>
+          <table class="summary-table" id="t2a-progression-table">
+            <thead>
+              <tr>
+                <th>Exercise</th>
+                <th>Starting Weight</th>
+                <th id="t2a-third-col-header">Current Weight</th>
+              </tr>
+            </thead>
+            <tbody id="t2a-progression-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="block-summary-footer" style="margin-top:var(--space-xl);display:none;">
+        <button id="btn-start-new-block" class="btn-primary" style="min-height:44px;">Start new block</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Block History View -->
+  <div id="view-block-history" class="view">
+    <div class="container">
+      <div class="back-row">
+        <button id="btn-block-history-back" class="btn-back">&#8592; Back</button>
+      </div>
+      <div class="block-history-header">
+        <h2>Block History</h2>
+      </div>
+      <div id="block-history-list"></div>
+    </div>
+  </div>
+
   <!-- FAB Timer -->
   <div id="fab-timer" class="fab" role="button" aria-label="Rest timer">
     <span id="fab-display">0:00</span>
@@ -1148,7 +1438,7 @@
     /* ============================
        MODULE: Navigation
        ============================ */
-    const VIEWS = ['home', 'workout', 'settings'];
+    const VIEWS = ['home', 'workout', 'settings', 'pr-board', 'block-summary', 'block-history'];
 
     let pendingDay = null;
 
@@ -2438,6 +2728,335 @@
     }
 
     const t3Timer = createTimer(updateT3TimerDisplay, onT3TimerComplete);
+
+    /* ============================
+       MODULE: PR Board View
+       ============================ */
+    const PR_REP_TARGETS = [1, 2, 3, 4, 5, 6, 8, 10];
+
+    function formatPRDate(isoDate) {
+      if (!isoDate) return '—';
+      const d = new Date(isoDate);
+      // Use UTC to avoid timezone shifts on date-only strings
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return months[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
+    }
+
+    async function renderPRBoard(lift) {
+      const tbody = document.getElementById('pr-board-tbody');
+      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--color-text-secondary);padding:var(--space-md);">Loading...</td></tr>';
+
+      let recordsMap = {};
+      try {
+        const data = await apiFetch('/api/v1/rep-maxes/' + lift);
+        if (Array.isArray(data.records)) {
+          data.records.forEach(r => { recordsMap[r.reps] = r; });
+        }
+      } catch (err) {
+        tbody.innerHTML =
+          '<tr><td colspan="4" style="color:var(--color-text-secondary);padding:var(--space-md);">' +
+          "Couldn't load data. Check your connection and try refreshing." +
+          '</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      PR_REP_TARGETS.forEach(reps => {
+        const record = recordsMap[reps];
+        const tr = document.createElement('tr');
+
+        const tdTarget = document.createElement('td');
+        tdTarget.textContent = reps + ' RM';
+        tr.appendChild(tdTarget);
+
+        if (record) {
+          const tdWeight = document.createElement('td');
+          tdWeight.className = 'pr-weight';
+          tdWeight.textContent = record.weight + ' lbs';
+          tr.appendChild(tdWeight);
+
+          const tdDate = document.createElement('td');
+          tdDate.className = 'pr-secondary';
+          tdDate.style.fontSize = 'var(--font-size-label)';
+          tdDate.textContent = formatPRDate(record.date);
+          tr.appendChild(tdDate);
+
+          const tdBlock = document.createElement('td');
+          tdBlock.className = 'pr-secondary';
+          tdBlock.style.fontSize = 'var(--font-size-label)';
+          tdBlock.textContent = record.block_number != null ? 'Block ' + record.block_number : '—';
+          tr.appendChild(tdBlock);
+        } else {
+          ['—', '—', '—'].forEach(dash => {
+            const td = document.createElement('td');
+            td.className = 'pr-secondary';
+            td.textContent = dash;
+            tr.appendChild(td);
+          });
+        }
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openPRBoard() {
+      document.getElementById('view-pr-board').classList.add('active');
+      showView('pr-board');
+      // Default to Squat tab
+      document.querySelectorAll('.pr-tab').forEach(tab => tab.classList.remove('active'));
+      const squatTab = document.querySelector('.pr-tab[data-lift="squat"]');
+      if (squatTab) squatTab.classList.add('active');
+      renderPRBoard('squat');
+    }
+
+    // PR Board tab wiring
+    document.querySelectorAll('.pr-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.pr-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        renderPRBoard(tab.dataset.lift);
+      });
+    });
+
+    document.getElementById('btn-pr-board-back').addEventListener('click', () => {
+      showView('home');
+    });
+
+    document.getElementById('btn-view-prs').addEventListener('click', () => {
+      openPRBoard();
+    });
+
+    /* ============================
+       MODULE: Block Summary View
+       ============================ */
+    const T2A_DISPLAY_NAMES = {
+      rdl: 'Romanian DL',
+      bss: 'Bulgarian Split Squat',
+      db_bench: 'DB Bench',
+      db_ohp: 'DB OHP'
+    };
+
+    function formatBlockDate(isoStr) {
+      if (!isoStr) return '—';
+      const d = new Date(isoStr);
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return months[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
+    }
+
+    async function showBlockSummary(blockId, fromCompletion) {
+      document.getElementById('view-block-summary').classList.add('active');
+      showView('block-summary');
+
+      const titleEl = document.getElementById('block-summary-title');
+      const subtitleEl = document.getElementById('block-summary-subtitle');
+      const t1Tbody = document.getElementById('t1-progression-tbody');
+      const t2aTbody = document.getElementById('t2a-progression-tbody');
+      const t2aColHeader = document.getElementById('t2a-third-col-header');
+      const footerEl = document.getElementById('block-summary-footer');
+
+      titleEl.textContent = 'Loading...';
+      subtitleEl.style.display = 'none';
+      t1Tbody.innerHTML = '';
+      t2aTbody.innerHTML = '';
+      footerEl.style.display = 'none';
+
+      let summary;
+      try {
+        summary = await apiFetch('/api/v1/blocks/' + blockId + '/summary');
+      } catch (err) {
+        titleEl.textContent = 'Error loading summary';
+        showToast("Couldn't load data. Check your connection and try refreshing.");
+        return;
+      }
+
+      const isCompleted = summary.completed_at != null;
+
+      // Header
+      if (isCompleted) {
+        titleEl.textContent =
+          'Block ' + summary.block_number + ' · ' +
+          formatBlockDate(summary.started_at) + ' – ' + formatBlockDate(summary.completed_at);
+        subtitleEl.style.display = 'none';
+      } else {
+        titleEl.textContent = 'Block ' + summary.block_number;
+        subtitleEl.textContent =
+          '· Week ' + summary.current_week + ' of 12 — in progress';
+        subtitleEl.style.display = '';
+      }
+
+      // T2a column header
+      t2aColHeader.textContent = isCompleted ? 'Final Weight' : 'Current Weight';
+
+      // T1 Progression table
+      t1Tbody.innerHTML = '';
+      const liftDisplayNames = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift', ohp: 'OHP' };
+      if (Array.isArray(summary.t1_progression)) {
+        summary.t1_progression.forEach(row => {
+          const tr = document.createElement('tr');
+
+          const tdLift = document.createElement('td');
+          tdLift.textContent = liftDisplayNames[row.lift] || row.lift;
+          tr.appendChild(tdLift);
+
+          const tdStarting = document.createElement('td');
+          tdStarting.textContent = row.starting_tm != null ? row.starting_tm + ' lbs' : '—';
+          if (row.starting_tm == null) tdStarting.className = 'cell-dash';
+          tr.appendChild(tdStarting);
+
+          const tdWeek6 = document.createElement('td');
+          if (row.week6_1rm != null) {
+            tdWeek6.textContent = row.week6_1rm + ' lbs';
+          } else {
+            tdWeek6.textContent = '—';
+            tdWeek6.className = 'cell-dash';
+          }
+          tr.appendChild(tdWeek6);
+
+          const tdWeek12 = document.createElement('td');
+          if (row.week12_1rm != null) {
+            tdWeek12.textContent = row.week12_1rm + ' lbs';
+          } else {
+            tdWeek12.textContent = '—';
+            tdWeek12.className = 'cell-dash';
+          }
+          tr.appendChild(tdWeek12);
+
+          t1Tbody.appendChild(tr);
+        });
+      }
+
+      // T2a Progression table
+      t2aTbody.innerHTML = '';
+      if (Array.isArray(summary.t2a_progression)) {
+        summary.t2a_progression.forEach(row => {
+          const tr = document.createElement('tr');
+
+          const tdExercise = document.createElement('td');
+          tdExercise.textContent = T2A_DISPLAY_NAMES[row.exercise] || row.exercise;
+          tr.appendChild(tdExercise);
+
+          const tdStarting = document.createElement('td');
+          tdStarting.textContent = row.starting_weight != null ? row.starting_weight + ' lbs' : '—';
+          if (row.starting_weight == null) tdStarting.className = 'cell-dash';
+          tr.appendChild(tdStarting);
+
+          const tdCurrent = document.createElement('td');
+          if (row.current_or_final_weight != null) {
+            tdCurrent.textContent = row.current_or_final_weight + ' lbs';
+          } else {
+            tdCurrent.textContent = '—';
+            tdCurrent.className = 'cell-dash';
+          }
+          tr.appendChild(tdCurrent);
+
+          t2aTbody.appendChild(tr);
+        });
+      }
+
+      // Footer: show "Start new block" only when fromCompletion is true and block is completed
+      if (fromCompletion === true && isCompleted) {
+        footerEl.style.display = '';
+      } else {
+        footerEl.style.display = 'none';
+      }
+    }
+
+    document.getElementById('btn-block-summary-back').addEventListener('click', () => {
+      showView('home');
+    });
+
+    // "Start new block" button — handler deferred: no block-start-from-summary flow defined in Phase 2/3.
+    // The button renders when fromCompletion=true; its navigation target will be wired in a future phase.
+    document.getElementById('btn-start-new-block').addEventListener('click', () => {
+      showView('home');
+      renderHome();
+    });
+
+    /* ============================
+       MODULE: Block History View
+       ============================ */
+    function formatBlockRange(startedAt, completedAt) {
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      function fmt(iso) {
+        const d = new Date(iso);
+        return months[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
+      }
+      return fmt(startedAt) + ' – ' + fmt(completedAt);
+    }
+
+    function formatTMLine(label, tms) {
+      if (!tms) return label + ': —';
+      const parts = [];
+      if (tms.squat != null)    parts.push('Squat ' + tms.squat);
+      if (tms.bench != null)    parts.push('Bench ' + tms.bench);
+      if (tms.deadlift != null) parts.push('DL ' + tms.deadlift);
+      if (tms.ohp != null)      parts.push('OHP ' + tms.ohp);
+      return label + ': ' + (parts.length ? parts.join(' / ') + ' lbs' : '—');
+    }
+
+    async function openBlockHistory() {
+      document.getElementById('view-block-history').classList.add('active');
+      showView('block-history');
+      const listEl = document.getElementById('block-history-list');
+      listEl.innerHTML = '<p style="color:var(--color-text-secondary);padding:var(--space-md) 0;">Loading...</p>';
+
+      let blocks;
+      try {
+        blocks = await apiFetch('/api/v1/blocks');
+      } catch (err) {
+        listEl.innerHTML =
+          '<p style="color:var(--color-text-secondary);padding:var(--space-md) 0;">' +
+          "Couldn't load data. Check your connection and try refreshing.</p>";
+        return;
+      }
+
+      // Filter to completed blocks only (newest first — API returns id desc)
+      const completed = Array.isArray(blocks) ? blocks.filter(b => b.completed_at != null) : [];
+
+      if (completed.length === 0) {
+        listEl.innerHTML =
+          '<p class="block-history-empty">No completed blocks yet. Complete your first block to see history here.</p>';
+        return;
+      }
+
+      listEl.innerHTML = '';
+      completed.forEach(block => {
+        const card = document.createElement('div');
+        card.className = 'block-card';
+
+        const titleLine = document.createElement('p');
+        titleLine.className = 'block-card-title';
+        titleLine.textContent =
+          'Block ' + block.block_number + ' · ' +
+          formatBlockRange(block.started_at, block.completed_at);
+        card.appendChild(titleLine);
+
+        const startingLine = document.createElement('p');
+        startingLine.className = 'block-card-line';
+        startingLine.textContent = formatTMLine('Starting TMs', block.starting_tms);
+        card.appendChild(startingLine);
+
+        const finalLine = document.createElement('p');
+        finalLine.className = 'block-card-line';
+        finalLine.textContent = formatTMLine('Final 1RMs', block.final_1rms);
+        card.appendChild(finalLine);
+
+        card.addEventListener('click', () => {
+          // History-sourced — fromCompletion=false, no "Start new block" button
+          showBlockSummary(block.id, false);
+        });
+
+        listEl.appendChild(card);
+      });
+    }
+
+    document.getElementById('btn-block-history-back').addEventListener('click', () => {
+      showView('home');
+    });
+
+    document.getElementById('btn-block-history').addEventListener('click', () => {
+      openBlockHistory();
+    });
 
     /* ============================
        MODULE: Settings View
