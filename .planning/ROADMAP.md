@@ -208,3 +208,16 @@ Ideas captured:
 
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
+
+### Phase 999.2: Home Screen Dynamic Day Labels & TM Lift Names (BACKLOG)
+
+**Goal:** [Captured for future planning]
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Ideas captured:
+- Day buttons on home screen should display "Day 1 - <T1 lift name>", "Day 2 - <T1 lift name>", etc. rather than just the lift name
+- TM grid on home screen should use dynamic lift names pulled from API/block data, not hardcoded strings (Squat/Bench/Deadlift/OHP)
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
