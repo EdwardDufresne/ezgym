@@ -189,3 +189,22 @@ These are deferred to post-v1:
 ---
 
 *Last updated: 2026-05-16 — Phase 2 planned (4 plans, 4 waves)*
+
+---
+
+## Backlog
+
+### Phase 999.1: Workout UI Polish — Timer Consolidation & Set Management (BACKLOG)
+
+**Goal:** [Captured for future planning]
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Ideas captured:
+- Remove T3 embedded timer; FAB global timer is the only rest timer
+- Add setting to auto-start FAB timer after completing a set
+- Standardize all set delete buttons to a red X symbol (consistent across T1/T2/T3 sections)
+- Resequence set numbers after deletion (deleting Set 1 of 3 renumbers remaining as Set 1, Set 2)
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
