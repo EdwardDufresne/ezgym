@@ -2,10 +2,10 @@
 
 ## What This Is
 
-A self-hosted Progressive Web App for tracking workouts on Cody Lefever's Jacked & Tan 2.0 (GZCL) strength training program, adapted for a home garage gym setup. Single user. Data persisted server-side. Works identically across devices (desktop, mobile, PWA install).
+A self-hosted Progressive Web App for tracking workouts on Cody Lefever's Jacked & Tan 2.0 (GZCL) strength training program, adapted for a home garage gym setup. Single user. Data persisted server-side in SQLite. Works identically across devices (desktop, mobile, PWA install). Offline-resilient: service worker + write queue + draft recovery ensure no data loss under poor connectivity.
 
 The program spans 12 weeks across two 6-week blocks. Each block contains 4 training days per week (squat, bench, deadlift, OHP), each with:
-- **T1**: Main lift with rep-max attempts and drop sets
+- **T1**: Main lift with rep-max attempts and drop sets (TM-based Block 1, RM-based Block 2)
 - **T2a**: Secondary movement with per-movement training max and TM-based percentages
 - **T3A/B**: Accessory work with max-rep-set structure
 
@@ -17,6 +17,13 @@ The program spans 12 weeks across two 6-week blocks. Each block contains 4 train
 
 User logs sets, app calculates prescribed weights, tracks PRs automatically. Works offline if server unavailable. Resumes seamlessly when reconnected.
 
+## Current State (v1.0 — Shipped 2026-05-17)
+
+- **Codebase:** ~5,490 LOC (Python FastAPI API + vanilla JS/HTML frontend)
+- **Tests:** 219-test pytest suite (all Phase 1-3 endpoints + PR logic)
+- **Hosting:** EZServer (home) → VPS Traefik → lift.dufresne.fun
+- **Status:** Full MVP shipped — all 4 phases complete
+
 ## Context
 
 ### Hosting & Infrastructure
@@ -26,11 +33,11 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 | Hosting | EZServer (home) + VPS (reverse proxy) | Traefik for routing, CrowdSec for security |
 | Domain | lift.dufresne.fun | Resolves internally via OPNsense + AdGuard Home, externally via VPS |
 | Container | Docker + docker-compose | Two services: nginx (frontend) + FastAPI (API) |
-| Database | SQLite | Single file, no external DB dependency |
+| Database | SQLite | Single file, WAL mode, FK enforcement |
 | Auth | HTTP Basic Auth | Via Traefik middleware |
 | Frontend | Vanilla HTML/CSS/JS | No build step, single `index.html` |
 | API | Python FastAPI | SQLite via stdlib, no ORM |
-| Repository | Private GitHub (future) | Source code and configuration tracked post-v1 |
+| PWA | Service worker (jt20-v1) | Cache-first static, write queue for offline |
 
 ### Builder Context
 
@@ -40,69 +47,63 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 
 ## Requirements
 
-### Validated
+### Validated (v1.0)
 
-(None yet — ship to validate)
+- ✓ T1 rep-max attempts with prescribed drop sets (TM-based Block 1, RM-based Block 2) — v1.0
+- ✓ T2a secondary movements with per-movement TM and week-by-week percentage progression — v1.0
+- ✓ T3 accessory work with max-rep-set structure — v1.0
+- ✓ Block 1→2 transition with T2a TM updates and drop-set basis switch — v1.0
+- ✓ 12-week block completion and new block initialization — v1.0
+- ✓ PR tracking (all-time, block, weekly) — v1.0
+- ✓ Start new block with T1 TMs and T2a starting weights — v1.0
+- ✓ Log workouts with all set data (warmup, RM, drop sets, T2a, T3) — v1.0
+- ✓ View current week/day prescription before workout — v1.0
+- ✓ Resume interrupted workout from localStorage (24h window) — v1.0
+- ✓ View PR history by lift and rep target — v1.0
+- ✓ View block summaries and progression — v1.0
+- ✓ Service worker caching for offline app shell — v1.0
+- ✓ Offline write queue with automatic retry on reconnect — v1.0
+- ✓ Active workout draft in localStorage with 24h recovery window — v1.0
+- ✓ Graceful offline state (no crashes, visible connection status) — v1.0
+- ✓ Workout screen with guided section flow — v1.0
+- ✓ Mobile-first responsive layout — v1.0
+- ✓ Large tap targets and high contrast for garage gym use — v1.0
+- ✓ PR celebration screen on new PRs — v1.0
+- ✓ Block history and PR board screens — v1.0
+- ✓ Settings screen with TM editing — v1.0
 
-### Active
+### Active (v2.0 candidates)
 
-**Program Logic (Auto-Prescribed):**
-- [ ] T1 rep-max attempts with prescribed drop sets (TM-based Block 1, RM-based Block 2)
-- [ ] T2a secondary movements with per-movement TM and week-by-week percentage progression
-- [ ] T3 accessory work with max-rep-set structure
-- [ ] Block 1→2 transition with T2a TM updates and drop-set basis switch
-- [ ] 12-week block completion and new block initialization
-- [ ] PR tracking (all-time, block, weekly)
+- [ ] Weight tracking (body weight, plate combinations)
+- [ ] Graphs/charts/reports (strength curves, volume progression)
+- [ ] Data exports (CSV, JSON)
+- [ ] Exercise swap UI (personalize lift selection per day)
+- [ ] Cycle/block/week restart with history preserved
+- [ ] Home screen dynamic day labels (Day 1 - Squat, etc.)
+- [ ] Timer consolidation (remove T3 embedded timer, auto-start FAB after set)
+- [ ] Settings: save T1 Training Max during active block (PUT endpoint)
 
-**User Flows:**
-- [ ] Start new block with T1 TMs and T2a starting weights
-- [ ] Log workouts with all set data (warmup, RM, drop sets, T2a, T3)
-- [ ] View current week/day prescription before workout
-- [ ] Resume interrupted workout from localStorage
-- [ ] View PR history by lift and rep target
-- [ ] View block summaries and progression
+### Out of Scope
 
-**Data Resilience:**
-- [ ] Service worker caching for offline app shell
-- [ ] Offline write queue with automatic retry on reconnect
-- [ ] Active workout draft in localStorage with 24h recovery window
-- [ ] Graceful offline state (no crashes, visible connection status)
-
-**UI/UX:**
-- [ ] Workout screen with guided section flow (warmup → RM → drops → T2a → T3)
-- [ ] Mobile-first responsive layout (primary: <600px, secondary: ≥600px)
-- [ ] Large tap targets and high contrast for garage gym use
-- [ ] PR celebration screen on new PRs
-- [ ] Block history and PR board screens
-- [ ] Settings screen with TM editing
-
-### Out of Scope (v1)
-
-- Multi-user support
-- Push notifications
-- Data export/backup UI
-- 5th training day
-- Body weight tracking
-- Graphs/charts/reports
-- Exercise substitution UI
-
-### v2 Backlog
-
-- Weight tracking (body weight, plate combinations)
-- Graphs/charts/reports (strength curves, volume progression)
-- Data exports (CSV, JSON)
-- Exercise swap UI (personalize lift selection per day)
+- Multi-user support — personal use only
+- Push notifications — polling-based offline detection is sufficient
+- Export/backup UI — SQLite file directly accessible on server
+- 5th training day — JT2.0 is 4-day
 
 ## Key Decisions
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Vertical MVP structure | Solo builder, shipping working feature faster than backend-first | Ship home → workout → PR board in phases |
-| No build step (vanilla JS) | Simpler deployment, faster iteration, lower dependency count | Single `index.html`, inline CSS/JS or nginx serving static files |
-| SQLite + no ORM | Personal use (no concurrency), simple data model, single-file persistence | Direct Python stdlib sqlite3, no migrations needed |
-| Offline-first architecture | Garage gym = poor connectivity sometimes | Write queue + draft recovery layer built into v1, not deferred |
-| FastAPI over Flask | Async support, built-in OpenAPI docs, better structure for JSON APIs | Cleaner code, easier testing, faster iteration |
-| Private GitHub repo | Source code + configuration versioning for backup and future multi-device setup | Post-v1: create private repo and sync |
+| Vertical MVP structure | Solo builder, shipping working feature faster | All 4 phases independently shippable and used ✓ Good |
+| No build step (vanilla JS) | Simpler deployment, faster iteration, lower dependency count | Single `index.html`, no CI/CD needed ✓ Good |
+| SQLite + no ORM | Personal use (no concurrency), simple data model | Direct Python stdlib sqlite3, no migrations ✓ Good |
+| Offline-first in v1 | Garage gym = poor connectivity | Write queue + draft recovery built in, not deferred ✓ Good |
+| FastAPI over Flask | Async support, built-in OpenAPI docs | Cleaner code, easier testing, faster iteration ✓ Good |
+| Banker's rounding for T2a | Matches Lefever's program tables exactly | Verified with 181-test parametrized suite ✓ Good |
+| Service worker cache-first | Static assets cached, API always fresh | No stale data bugs; SW does not cache API responses ✓ Good |
+| Write queue + health polling | Reliable reconnect detection | 10s poll via /api/v1/health — simple and sufficient ✓ Good |
+| JWT auth deferred | Traefik Basic Auth covers single-user case | No auth code in app; revisit if multi-user added — Pending |
+| Settings "Save TM" informational | No PUT TM endpoint during active block | Minor UX gap; TMs updated via Block 1→2 transition flow ⚠️ Revisit |
 
 ## Evolution
 
@@ -117,4 +118,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-*Last updated: 2026-05-15 after initialization*
+*Last updated: 2026-05-17 after v1.0 milestone*
