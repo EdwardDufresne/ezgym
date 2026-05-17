@@ -1385,6 +1385,8 @@
     };
 
     const DRAFT_KEY = 'workoutDraft';
+    const PENDING_WRITES_KEY = 'pendingWrites';
+    const FAILED_WRITE_KEY   = 'failedWrite';
 
     function saveDraft() {
       if (!appState.draft) return;
@@ -1440,24 +1442,24 @@
     }
 
     async function postWorkout(payload) {
-      return apiFetch('/api/v1/workouts', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
+      // Route through apiWrite so network failures are queued (DATA-04)
+      const response = await apiWrite('/api/v1/workouts', 'POST', payload);
+      if (response) return response.json();
+      return null; // write was queued (network failure); caller handles null
     }
 
     async function postBlocks(payload) {
-      return apiFetch('/api/v1/blocks', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
+      // Route through apiWrite so network failures are queued (DATA-04)
+      const response = await apiWrite('/api/v1/blocks', 'POST', payload);
+      if (response) return response.json();
+      return null; // write was queued; caller handles null
     }
 
     async function putT2aTMs(blockId, payload) {
-      return apiFetch(`/api/v1/blocks/${blockId}/t2a-tms`, {
-        method: 'PUT',
-        body: JSON.stringify(payload)
-      });
+      // Route through apiWrite so network failures are queued (DATA-04)
+      const response = await apiWrite(`/api/v1/blocks/${blockId}/t2a-tms`, 'PUT', payload);
+      if (response) return response.json();
+      return null; // write was queued; caller handles null
     }
 
     async function getExerciseOptions() {
@@ -1472,6 +1474,176 @@
       setTimeout(() => {
         if (toast.parentNode) toast.parentNode.removeChild(toast);
       }, 4000);
+    }
+
+    /* ============================
+       MODULE: WriteQueue
+       ============================ */
+
+    // ServerError: carries HTTP status + detail from 4xx/5xx responses (D-04)
+    class ServerError extends Error {
+      constructor(status, detail) {
+        super(detail || `HTTP ${status}`);
+        this.status = status;
+        this.detail = detail;
+      }
+    }
+
+    function enqueueWrite(entry) {
+      // Append one entry to pendingWrites in localStorage (T-04-05: try/catch on read+write)
+      let queue;
+      try {
+        queue = JSON.parse(localStorage.getItem(PENDING_WRITES_KEY) || '[]');
+      } catch {
+        queue = [];
+        try { localStorage.removeItem(PENDING_WRITES_KEY); } catch {}
+      }
+      queue.push(entry);
+      try {
+        localStorage.setItem(PENDING_WRITES_KEY, JSON.stringify(queue));
+      } catch (e) {
+        console.warn('enqueueWrite: localStorage write failed:', e);
+      }
+      updateOfflineBanner();
+    }
+
+    async function apiWrite(url, method, body) {
+      // Wraps fetch for POST/PUT. On TypeError (network error, D-04) → queue the write.
+      // On !response.ok (4xx/5xx) → throw ServerError for caller to handle.
+      try {
+        const response = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) {
+          let detail;
+          try { detail = (await response.json()).detail; } catch {}
+          throw new ServerError(response.status, detail);
+        }
+        return response;
+      } catch (err) {
+        if (err instanceof TypeError) {
+          // Network failure (D-04): queue for retry on reconnect
+          enqueueWrite({
+            url,
+            method,
+            body: JSON.stringify(body),
+            headers: { 'Content-Type': 'application/json' },
+            timestamp: Date.now()
+          });
+          // Return undefined (caller's catch handles missing result)
+        } else {
+          throw err; // ServerError — re-throw for caller
+        }
+      }
+    }
+
+    async function flushPendingWrites() {
+      // Replay queued writes FIFO. On success: dequeue + persist. On server error: pause
+      // with error banner. On network error: stop and wait for next poll (D-02/D-03).
+      let queue;
+      try {
+        queue = JSON.parse(localStorage.getItem(PENDING_WRITES_KEY) || '[]');
+      } catch {
+        queue = [];
+        try { localStorage.removeItem(PENDING_WRITES_KEY); } catch {}
+      }
+
+      while (queue.length > 0) {
+        const entry = queue[0]; // FIFO: always take front
+        try {
+          const response = await fetch(entry.url, {
+            method: entry.method,
+            headers: entry.headers,
+            body: entry.body,
+          });
+          if (!response.ok) {
+            // Server error (D-03): pause queue, persist failed entry, show error banner
+            try {
+              localStorage.setItem(FAILED_WRITE_KEY, JSON.stringify({
+                ...entry, status: response.status
+              }));
+            } catch (e) {
+              console.warn('flushPendingWrites: failed to persist failedWrite:', e);
+            }
+            updateErrorBanner();
+            return; // Stop flush — do not continue processing remaining writes
+          }
+          // Success: dequeue (Pitfall 3 — MUST shift + persist after each success)
+          queue.shift();
+          try {
+            localStorage.setItem(PENDING_WRITES_KEY, JSON.stringify(queue));
+          } catch (e) {
+            console.warn('flushPendingWrites: failed to persist queue after dequeue:', e);
+          }
+        } catch (err) {
+          if (err instanceof TypeError) {
+            return; // Network error (D-02): stop flush, wait for next poll cycle
+          }
+          // Unexpected error: stop flush to avoid infinite loop
+          return;
+        }
+      }
+      updateOfflineBanner(); // Queue drained — clear offline banner
+    }
+
+    function updateOfflineBanner() {
+      // Show offline banner only when queue non-empty AND no active failedWrite (Pitfall 6)
+      let queue;
+      try {
+        queue = JSON.parse(localStorage.getItem(PENDING_WRITES_KEY) || '[]');
+      } catch {
+        queue = [];
+      }
+      const hasFailedWrite = !!localStorage.getItem(FAILED_WRITE_KEY);
+      const banner = document.getElementById('banner-offline');
+      if (!banner) return;
+      banner.hidden = queue.length === 0 || hasFailedWrite;
+      if (!banner.hidden) {
+        document.getElementById('banner-offline-text').textContent =
+          `${queue.length} write${queue.length === 1 ? '' : 's'} queued — waiting for connection`;
+      }
+    }
+
+    function updateErrorBanner() {
+      // Show error banner when a failedWrite exists (D-03 persistent error)
+      let failedWrite;
+      try {
+        failedWrite = JSON.parse(localStorage.getItem(FAILED_WRITE_KEY) || 'null');
+      } catch {
+        failedWrite = null;
+        try { localStorage.removeItem(FAILED_WRITE_KEY); } catch {}
+      }
+      const banner = document.getElementById('banner-error');
+      if (!banner) return;
+      banner.hidden = !failedWrite;
+      if (failedWrite) {
+        document.getElementById('banner-error-text').textContent =
+          '1 write could not be synced — tap to view';
+        banner.onclick = () => showFailedWriteDetail(failedWrite);
+      }
+    }
+
+    function showFailedWriteDetail(failedWrite) {
+      // Show detail to user, then acknowledge (clear failedWrite so queue can resume)
+      const endpoint = failedWrite.url || '(unknown)';
+      const ts = failedWrite.timestamp
+        ? new Date(failedWrite.timestamp).toLocaleTimeString()
+        : '(unknown time)';
+      const status = failedWrite.status || '(unknown status)';
+      const message =
+        `A queued write could not be synced.\n\nEndpoint: ${endpoint}\nTime: ${ts}\nHTTP status: ${status}\n\nAcknowledge to dismiss. The write will not be retried.`;
+      // Use alert for simplicity — no modal dependency needed for this edge case
+      alert(message);
+      // Clear failedWrite so offline banner can reflect remaining queue (Pitfall 6)
+      try {
+        localStorage.removeItem(FAILED_WRITE_KEY);
+      } catch (e) {
+        console.warn('showFailedWriteDetail: failed to remove failedWrite:', e);
+      }
+      updateOfflineBanner();
+      updateErrorBanner();
     }
 
     /* ============================
