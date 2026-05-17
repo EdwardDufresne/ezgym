@@ -209,6 +209,20 @@ Ideas captured:
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
 
+### Phase 999.3: Cycle/Block/Week Restart & History Management (BACKLOG)
+
+**Goal:** [Captured for future planning]
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Ideas captured:
+- Restart a block, week, or full 12-week cycle — all accumulated history preserved (not deleted)
+- Delete individual history entries
+- Edit existing history entries
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
 ### Phase 999.2: Home Screen Dynamic Day Labels & TM Lift Names (BACKLOG)
 
 **Goal:** [Captured for future planning]
