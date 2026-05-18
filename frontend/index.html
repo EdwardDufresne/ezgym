@@ -1924,8 +1924,9 @@
       document.querySelector('.day-buttons').style.display = 'grid';
 
       // Update block/week display
+      const weekSuffix = (block.current_week === 6 || block.current_week === 12) ? ' (Rest Week)' : '';
       document.getElementById('block-week-display').textContent =
-        `Block ${block.block_number} — Week ${block.current_week}`;
+        `Block ${block.block_number} — Week ${block.current_week} of 12${weekSuffix}`;
 
       // Update TM grid values
       document.querySelector('#tm-squat .tm-value').textContent =
@@ -1945,10 +1946,18 @@
         4: block.exercise_t1_ohp      || 'OHP',
       };
 
-      // Update day buttons: label + completed state
+      // Update TM grid labels from block exercise selections (with fallbacks)
+      document.querySelector('#tm-squat .tm-label').textContent    = `${t1Labels[1]} TM`;
+      document.querySelector('#tm-bench .tm-label').textContent    = `${t1Labels[2]} TM`;
+      document.querySelector('#tm-deadlift .tm-label').textContent = `${t1Labels[3]} TM`;
+      document.querySelector('#tm-ohp .tm-label').textContent      = `${t1Labels[4]} TM`;
+
+      // Update day buttons: day number + label + completed state
       const completedDays = Array.isArray(block.completed_days) ? block.completed_days : [];
       document.querySelectorAll('.day-btn').forEach(btn => {
         const day = parseInt(btn.dataset.day, 10);
+        const dayNumberEl = btn.querySelector('.day-number');
+        if (dayNumberEl) dayNumberEl.textContent = `Day ${day}`;
         const labelEl = btn.querySelector('.day-label');
         if (labelEl && t1Labels[day]) labelEl.textContent = t1Labels[day];
         if (completedDays.includes(day)) {
