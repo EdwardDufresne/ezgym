@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: Phase 07 complete
-last_updated: "2026-05-18T18:00:00.000Z"
+status: Phase 08 planned — ready to execute
+last_updated: "2026-05-18T20:00:00.000Z"
 progress:
-  total_phases: 3
+  total_phases: 4
   completed_phases: 3
-  total_plans: 11
+  total_plans: 14
   completed_plans: 11
-  percent: 100
+  percent: 79
 ---
 
 # JT2.0 Tracker — Project State
@@ -36,7 +36,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-05-17)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 07 complete — restart-history-management done (2026-05-18)
+**Current focus:** Phase 08 planned — block lifecycle controls ready to execute (2026-05-18)
 
 ## Key Artifacts
 

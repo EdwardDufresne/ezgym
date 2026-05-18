@@ -41,7 +41,7 @@ These design decisions emerged from spike exploration and user confirmation. Eve
 |------|-----------|-------------|
 | Block Restart Flow | references/block-restart-flow.md | Settings → Danger Zone entry; 8-field BlockRestart model; apiFetch (not apiWrite) |
 | Advance Week | references/advance-week.md | Auto-modal after day 4; client-side T1/T2a preview (no API call); ?force=true for skip days |
-| Workout Set Management | references/workout-set-management.md | PENDING — insertBefore pattern validated, scoped per T3 sub-block |
+| Workout Set Management | references/workout-set-management.md | VALIDATED — insertBefore pattern validated, scoped per T3 sub-block |
 
 ## Source Files
 

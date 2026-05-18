@@ -2,7 +2,7 @@
 
 ## Requirements
 
-_(Spike 003 is PENDING — pattern validated by prototype but not yet confirmed for production. Treat as strong design signal, verify before final implementation.)_
+_(Spike 003 VALIDATED ✓ — user confirmed prototype feels right in 2026-05-18 session.)_
 
 - New row must be pre-filled with last set's weight and reps (editing from a known baseline)
 - New row must use the same `makeSetRow` visual treatment as all other set rows
@@ -89,7 +89,7 @@ New rows get the next sequential number (`setRows.length + 1`). Existing rows ar
 
 - The `makeSetRow(num, weight, reps)` factory must accept pre-fill values for weight and reps as optional args — verify signature before using
 - T3a rows are typically reps-only (no weight input) — check if `input-weight` exists before reading it; fall back to reps-only copy
-- Spike 003 verdict is PENDING — interaction confirmed in prototype but not user-verified in the real app context
+- Spike 003 verdict is VALIDATED — user confirmed the prototype feels right (2026-05-18)
 
 ## Origin
 
