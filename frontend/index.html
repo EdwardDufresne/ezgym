@@ -1981,6 +1981,12 @@
       document.querySelector('#tm-deadlift .tm-value').textContent = '---';
       document.querySelector('#tm-ohp .tm-value').textContent = '---';
 
+      // Reset TM grid labels to fallback text
+      document.querySelector('#tm-squat .tm-label').textContent    = 'Squat TM';
+      document.querySelector('#tm-bench .tm-label').textContent    = 'Bench TM';
+      document.querySelector('#tm-deadlift .tm-label').textContent = 'Deadlift TM';
+      document.querySelector('#tm-ohp .tm-label').textContent      = 'OHP TM';
+
       // Reset block/week display
       document.getElementById('block-week-display').textContent = '---';
 
