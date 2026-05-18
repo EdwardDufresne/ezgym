@@ -11,6 +11,8 @@ Implements:
 - GET /api/v1/blocks/{id}: API-04 — block detail by primary key.
 - PUT /api/v1/blocks/{id}/advance-week: API-06 — advance week (4-day guard).
 - PUT /api/v1/blocks/{id}/complete: API-07 — mark block completed.
+- PUT /api/v1/blocks/{id}/rewind-week: D-03 — decrement current_week by 1 (no data deletion).
+- POST /api/v1/blocks/{id}/restart: D-01/D-04 — abandon current block, open new block at week 1 with copied TMs.
 - PUT /api/v1/blocks/{id}/t2a-tms: API-09 — update T2a training maxes.
 - GET /api/v1/prescription/{week}/{day}: API-15 — full T1/T2a/T3 prescription.
 - GET /api/v1/blocks/{id}/t2a-weights: API-08 — T2a calculated weights for current week.
@@ -39,6 +41,8 @@ from blocks import (
     get_block,
     get_completed_days,
     get_current_block,
+    restart_block,
+    rewind_week,
     transition_to_block_2,
     update_t2a_tms,
 )
@@ -316,6 +320,38 @@ def put_complete_block(id: int) -> dict:
     if block is None:
         raise HTTPException(status_code=404, detail="block not found")
     return complete_block(id)
+
+
+@app.put(f"{API_PREFIX}/blocks/{{id}}/rewind-week")
+def put_rewind_week(id: int) -> dict:
+    """D-03: Decrement the block's current_week by 1, with no data deletion.
+
+    Workouts already logged for the rewound week remain as historical records.
+    Returns HTTP 409 if the block is already at week 1 (cannot rewind further).
+    Returns HTTP 404 if the block does not exist.
+    Returns the updated block on success.
+    """
+    try:
+        return rewind_week(id)
+    except ValueError as exc:
+        if "not found" in str(exc):
+            raise HTTPException(status_code=404, detail="block not found") from exc
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post(f"{API_PREFIX}/blocks/{{id}}/restart")
+def post_restart_block(id: int) -> dict:
+    """D-01/D-04: Close the current block as 'abandoned' and open a new active block.
+
+    Handles both 'Restart block' and 'Restart full program' (D-04 — same backend).
+    The new block inherits TMs from the abandoned block and starts at week 1.
+    Returns HTTP 404 if the block does not exist.
+    Returns the newly created block on success.
+    """
+    block = get_block(id)
+    if block is None:
+        raise HTTPException(status_code=404, detail="block not found")
+    return restart_block(id)
 
 
 @app.put(f"{API_PREFIX}/blocks/{{id}}/t2a-tms")

@@ -568,3 +568,151 @@ class TestBlock2Transition:
             json=_TRANSITION_PAYLOAD,
         )
         assert r.status_code == 404
+
+
+# ===========================================================================
+# Rewind-week endpoint (D-03)
+# ===========================================================================
+
+class TestRewindWeek:
+    def _create_block(self, client):
+        return client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+
+    def test_rewind_week_happy_path_decrements_week(self, client):
+        """PUT /blocks/{id}/advance-week then /rewind-week returns current_week decremented."""
+        block = self._create_block(client)
+        block_id = block["id"]
+
+        # Log all 4 days so advance-week guard passes
+        for day in range(1, 5):
+            lift = ["squat", "bench", "deadlift", "ohp"][day - 1]
+            payload = {
+                "block_id": block_id,
+                "week": 1,
+                "day": day,
+                "lift": lift,
+                "notes": None,
+                "t1_sets": [],
+                "t2a_sets": [],
+                "t3_sets": [],
+            }
+            client.post("/api/v1/workouts", json=payload)
+
+        # Advance to week 2
+        r_adv = client.put(f"/api/v1/blocks/{block_id}/advance-week")
+        assert r_adv.status_code == 200
+        assert r_adv.json()["current_week"] == 2
+
+        # Rewind back to week 1
+        r_rwd = client.put(f"/api/v1/blocks/{block_id}/rewind-week")
+        assert r_rwd.status_code == 200
+        assert r_rwd.json()["current_week"] == 1
+
+    def test_rewind_week_at_week_1_returns_409(self, client):
+        """PUT /rewind-week when already at week 1 returns 409."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        r = client.put(f"/api/v1/blocks/{block_id}/rewind-week")
+        assert r.status_code == 409
+
+    def test_rewind_week_nonexistent_block_returns_404(self, client):
+        """PUT /rewind-week for a non-existent block returns 404."""
+        r = client.put("/api/v1/blocks/99999/rewind-week")
+        assert r.status_code == 404
+
+    def test_rewind_week_does_not_delete_workouts(self, client):
+        """Rewinding a week does not remove previously logged workout rows."""
+        block = self._create_block(client)
+        block_id = block["id"]
+
+        # Log all 4 days of week 1
+        for day in range(1, 5):
+            lift = ["squat", "bench", "deadlift", "ohp"][day - 1]
+            payload = {
+                "block_id": block_id,
+                "week": 1,
+                "day": day,
+                "lift": lift,
+                "notes": None,
+                "t1_sets": [],
+                "t2a_sets": [],
+                "t3_sets": [],
+            }
+            client.post("/api/v1/workouts", json=payload)
+
+        # Advance week, then rewind
+        client.put(f"/api/v1/blocks/{block_id}/advance-week")
+        r_rwd = client.put(f"/api/v1/blocks/{block_id}/rewind-week")
+        assert r_rwd.status_code == 200
+
+        # The block is now at week 1 — the workouts we logged are still there;
+        # the 4-day guard should not apply (verify by checking advance-week still works).
+        r_adv = client.put(f"/api/v1/blocks/{block_id}/advance-week")
+        assert r_adv.status_code == 200
+
+
+# ===========================================================================
+# Block restart endpoint (D-01 / D-04)
+# ===========================================================================
+
+class TestRestartBlock:
+    def _create_block(self, client):
+        return client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+
+    def test_restart_happy_path_creates_new_active_block(self, client):
+        """POST /blocks/{id}/restart returns a new block with status='active' and current_week=1."""
+        block = self._create_block(client)
+        block_id = block["id"]
+
+        r = client.post(f"/api/v1/blocks/{block_id}/restart")
+        assert r.status_code == 200
+        new_block = r.json()
+        assert new_block["status"] == "active"
+        assert new_block["current_week"] == 1
+        assert new_block["id"] != block_id
+
+    def test_restart_copies_tms_from_old_block(self, client):
+        """POST /restart copies all T1 and T2a TMs from the old block to the new block."""
+        block = self._create_block(client)
+        block_id = block["id"]
+
+        r = client.post(f"/api/v1/blocks/{block_id}/restart")
+        assert r.status_code == 200
+        new_block = r.json()
+
+        assert new_block["tm_squat"] == _BLOCK_PAYLOAD["tm_squat"]
+        assert new_block["tm_bench"] == _BLOCK_PAYLOAD["tm_bench"]
+        assert new_block["tm_deadlift"] == _BLOCK_PAYLOAD["tm_deadlift"]
+        assert new_block["tm_ohp"] == _BLOCK_PAYLOAD["tm_ohp"]
+        assert new_block["t2a_tm_rdl"] == _BLOCK_PAYLOAD["t2a_tm_rdl"]
+        assert new_block["t2a_tm_bss"] == _BLOCK_PAYLOAD["t2a_tm_bss"]
+        assert new_block["t2a_tm_db_bench"] == _BLOCK_PAYLOAD["t2a_tm_db_bench"]
+        assert new_block["t2a_tm_db_ohp"] == _BLOCK_PAYLOAD["t2a_tm_db_ohp"]
+
+    def test_restart_sets_old_block_to_abandoned(self, client):
+        """POST /restart marks the old block as 'abandoned'."""
+        block = self._create_block(client)
+        block_id = block["id"]
+
+        r = client.post(f"/api/v1/blocks/{block_id}/restart")
+        assert r.status_code == 200
+
+        # Fetch the old block and verify it is now 'abandoned'
+        r_old = client.get(f"/api/v1/blocks/{block_id}")
+        assert r_old.status_code == 200
+        assert r_old.json()["status"] == "abandoned"
+
+    def test_restart_sets_parent_run_id(self, client):
+        """POST /restart sets new block's parent_run_id to the old block's id."""
+        block = self._create_block(client)
+        block_id = block["id"]
+
+        r = client.post(f"/api/v1/blocks/{block_id}/restart")
+        assert r.status_code == 200
+        new_block = r.json()
+        assert new_block["parent_run_id"] == block_id
+
+    def test_restart_nonexistent_block_returns_404(self, client):
+        """POST /blocks/99999/restart returns 404 for a non-existent block."""
+        r = client.post("/api/v1/blocks/99999/restart")
+        assert r.status_code == 404
