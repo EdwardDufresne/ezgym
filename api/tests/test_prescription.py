@@ -184,7 +184,7 @@ _T1_TABLE_REF = {
     3:  (6,  "tm",  0.80,  4, 3, True),
     4:  (4,  "tm",  0.825, 3, 3, True),
     5:  (2,  "tm",  0.85,  2, 4, True),
-    6:  (1,  None,  None, None, None, False),
+    6:  (None, None,  None, None, None, False),
     7:  (6,  "rm",  0.85,  3, 5, True),
     8:  (4,  "rm",  0.85,  2, 5, True),
     9:  (2,  "rm",  0.85,  1, 5, True),
@@ -396,27 +396,14 @@ class TestBuildPrescriptionAllDays:
 
     @pytest.mark.parametrize("day", [1, 2, 3, 4])
     def test_warmup_sets_present(self, day):
-        """build_prescription includes 3 warmup sets (40%×5, 55%×3, 70%×1 of TM)."""
+        """build_prescription does not include warmup sets (warmup rows dropped per D-03)."""
         result = p.build_prescription(2, day, SAMPLE_BLOCK)
-        warmup = result["t1"]["warmup"]
-        assert len(warmup) == 3, f"day {day}: expected 3 warmup sets, got {len(warmup)}"
-        assert warmup[0]["reps"] == 5
-        assert warmup[1]["reps"] == 3
-        assert warmup[2]["reps"] == 1
+        assert "warmup" not in result["t1"], f"day {day}: warmup key should not be present in t1"
 
     def test_warmup_weights_squat_day(self):
-        """Day 1 (squat TM=315): warmup weights at 40%/55%/70% rounded to 5 lbs.
-
-        Hand-computed:
-          40%: 315*0.40=126.0 → /5=25.2 → round(25.2)=25 → *5=125.0
-          55%: 315*0.55=173.25 → /5=34.65 → round(34.65)=35 → *5=175.0
-          70%: 315*0.70=220.5 → /5=44.1 → round(44.1)=44 → *5=220.0
-        """
+        """Day 1 (squat): warmup key is absent from t1 (warmup rows dropped per D-03)."""
         result = p.build_prescription(1, 1, SAMPLE_BLOCK)
-        warmup = result["t1"]["warmup"]
-        assert warmup[0]["weight"] == 125.0, f"warmup[0] expected 125.0, got {warmup[0]['weight']}"
-        assert warmup[1]["weight"] == 175.0, f"warmup[1] expected 175.0, got {warmup[1]['weight']}"
-        assert warmup[2]["weight"] == 220.0, f"warmup[2] expected 220.0, got {warmup[2]['weight']}"
+        assert "warmup" not in result["t1"], "warmup key should not be present in t1"
 
     def test_all_12_weeks_all_4_days_no_error(self):
         """build_prescription must not raise for any valid (week, day) combination."""
@@ -427,6 +414,25 @@ class TestBuildPrescriptionAllDays:
                 assert "t2a" in result
                 assert "t3a" in result
                 assert "t3b" in result
+
+
+# ===========================================================================
+# Week 6 T1 skip (find_rm=None → skip=True)
+# ===========================================================================
+
+class TestBuildPrescriptionWeek6Skip:
+    def test_week6_t1_has_skip_true(self):
+        result = p.build_prescription(6, 1, SAMPLE_BLOCK)
+        assert result["t1"]["skip"] is True
+
+    def test_week6_t1_no_warmup_key(self):
+        result = p.build_prescription(6, 1, SAMPLE_BLOCK)
+        assert "warmup" not in result["t1"]
+
+    @pytest.mark.parametrize("day", [1, 2, 3, 4])
+    def test_week6_all_days_skip(self, day):
+        result = p.build_prescription(6, day, SAMPLE_BLOCK)
+        assert result["t1"]["skip"] is True
 
 
 # ===========================================================================
