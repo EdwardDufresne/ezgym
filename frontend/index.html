@@ -645,6 +645,10 @@
     .settings-toggle-row { display: flex; align-items: center; justify-content: space-between; padding: var(--space-sm) 0; min-height: var(--tap-target-min); }
     .settings-toggle-row label { font-size: var(--font-size-body); color: var(--color-text); flex: 1; }
     .settings-header { display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-lg); }
+    .danger-zone-box { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.35); border-radius: var(--radius-lg); padding: var(--space-lg); }
+    .danger-zone-title { color: var(--color-destructive); font-size: var(--font-size-body); margin-bottom: var(--space-sm); }
+    .danger-zone-desc { color: var(--color-text-secondary); font-size: var(--font-size-label); line-height: 1.5; margin-bottom: var(--space-md); }
+    .restart-context-banner { background: rgba(239,180,68,0.1); border: 1px solid rgba(239,180,68,0.35); border-radius: var(--radius-md); padding: var(--space-md); margin-bottom: var(--space-lg); color: #c9a84c; font-size: var(--font-size-label); line-height: 1.5; }
 
     /* ============================
        8. FAB TIMER
@@ -992,6 +996,8 @@
     /* ============================
        14. OFFLINE / ERROR BANNERS
        ============================ */
+    [hidden] { display: none !important; }
+
     .banner {
       position: fixed;
       top: 0;
@@ -1267,8 +1273,80 @@
         </div>
       </div>
       <button id="btn-save-tms" class="btn-primary" style="width:100%; min-height:48px;">Save TM</button>
+
+      <div class="settings-section" id="settings-danger-zone" style="display:none;">
+        <div class="danger-zone-box">
+          <h3 class="danger-zone-title">&#9888; Danger Zone</h3>
+          <p class="danger-zone-desc">Restart the current training cycle from Week 1. The active block is abandoned and a new block begins. Your workout history is preserved.</p>
+          <button id="btn-go-restart" class="btn-destructive" style="width:100%;">Restart Training Block</button>
+        </div>
+      </div>
     </div>
   </div>
+
+  <!-- Restart Block View -->
+  <div id="view-restart" class="view">
+    <div class="container">
+      <div class="settings-header">
+        <button id="btn-restart-back" class="btn-back">&#8592; Back</button>
+        <h2>Restart Training Block</h2>
+      </div>
+
+      <div class="restart-context-banner" id="restart-context-banner"></div>
+
+      <p class="form-section-title">T1 Training Maxes</p>
+      <div class="form-group">
+        <label for="restart-tm-squat">Squat TM (lbs)</label>
+        <input type="text" inputmode="numeric" id="restart-tm-squat" placeholder="e.g. 315" required>
+      </div>
+      <div class="form-group">
+        <label for="restart-tm-bench">Bench TM (lbs)</label>
+        <input type="text" inputmode="numeric" id="restart-tm-bench" placeholder="e.g. 225" required>
+      </div>
+      <div class="form-group">
+        <label for="restart-tm-deadlift">Deadlift TM (lbs)</label>
+        <input type="text" inputmode="numeric" id="restart-tm-deadlift" placeholder="e.g. 405" required>
+      </div>
+      <div class="form-group">
+        <label for="restart-tm-ohp">OHP TM (lbs)</label>
+        <input type="text" inputmode="numeric" id="restart-tm-ohp" placeholder="e.g. 155" required>
+      </div>
+
+      <p class="form-section-title">T2a Starting Weights</p>
+      <div class="form-group">
+        <label for="restart-t2a-rdl">Romanian Deadlift TM — total bar weight (lbs)</label>
+        <input type="text" inputmode="numeric" id="restart-t2a-rdl" placeholder="e.g. 295" required>
+      </div>
+      <div class="form-group">
+        <label for="restart-t2a-bss">Bulgarian Split Squat TM — per hand (lbs)</label>
+        <input type="text" inputmode="numeric" id="restart-t2a-bss" placeholder="e.g. 75" required>
+      </div>
+      <div class="form-group">
+        <label for="restart-t2a-db-bench">DB Bench TM — per hand (lbs)</label>
+        <input type="text" inputmode="numeric" id="restart-t2a-db-bench" placeholder="e.g. 60" required>
+      </div>
+      <div class="form-group">
+        <label for="restart-t2a-db-ohp">DB OHP TM — per hand (lbs)</label>
+        <input type="text" inputmode="numeric" id="restart-t2a-db-ohp" placeholder="e.g. 45" required>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:var(--space-sm); margin-top:var(--space-xl);">
+        <button id="btn-confirm-restart" class="btn-destructive" style="width:100%; min-height:48px;">Restart Block at Week 1</button>
+        <button id="btn-restart-cancel" class="btn-secondary" style="width:100%; min-height:48px;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Restart Confirm Dialog -->
+  <dialog id="modal-confirm-restart">
+    <div class="modal-content">
+      <p id="modal-restart-body" style="margin-bottom:var(--space-lg); line-height:1.5;"></p>
+      <div style="display:flex; gap:var(--space-sm); justify-content:flex-end;">
+        <button id="btn-restart-dialog-cancel" class="btn-secondary">Cancel</button>
+        <button id="btn-restart-dialog-confirm" class="btn-destructive">Restart</button>
+      </div>
+    </div>
+  </dialog>
 
   <!-- PR Board View -->
   <div id="view-pr-board" class="view">
@@ -1828,7 +1906,7 @@
     /* ============================
        MODULE: Navigation
        ============================ */
-    const VIEWS = ['home', 'workout', 'settings', 'pr-board', 'block-summary', 'block-history'];
+    const VIEWS = ['home', 'workout', 'settings', 'restart', 'pr-board', 'block-summary', 'block-history'];
 
     let pendingDay = null;
 
@@ -3509,6 +3587,7 @@
       document.getElementById('settings-fab-toggle').checked = showFab === 'true';
       const autoStart = localStorage.getItem('autoStartTimer') ?? 'false';
       document.getElementById('settings-autostart-toggle').checked = autoStart === 'true';
+      document.getElementById('settings-danger-zone').style.display = '';
     }
 
     document.getElementById('settings-fab-toggle').addEventListener('change', function() {
@@ -3531,6 +3610,87 @@
 
     document.getElementById('btn-settings-back').addEventListener('click', () => showView('home'));
     document.getElementById('btn-save-tms').addEventListener('click', handleSaveTMs);
+
+    /* ============================
+       MODULE: Restart Block
+       ============================ */
+
+    function renderRestartScreen() {
+      const b = appState.block;
+      if (!b) { showView('home'); return; }
+      const weekLabel = `Block ${b.block_number}, Week ${b.current_week}`;
+      document.getElementById('restart-context-banner').textContent =
+        `${weekLabel} will be abandoned. A new block starts at Week 1 with the maxes below. Your workout history is preserved.`;
+      document.getElementById('restart-tm-squat').value     = b.tm_squat;
+      document.getElementById('restart-tm-bench').value     = b.tm_bench;
+      document.getElementById('restart-tm-deadlift').value  = b.tm_deadlift;
+      document.getElementById('restart-tm-ohp').value       = b.tm_ohp;
+      document.getElementById('restart-t2a-rdl').value      = b.t2a_tm_rdl;
+      document.getElementById('restart-t2a-bss').value      = b.t2a_tm_bss;
+      document.getElementById('restart-t2a-db-bench').value = b.t2a_tm_db_bench;
+      document.getElementById('restart-t2a-db-ohp').value   = b.t2a_tm_db_ohp;
+    }
+
+    document.getElementById('btn-go-restart').addEventListener('click', () => {
+      renderRestartScreen();
+      showView('restart');
+    });
+
+    document.getElementById('btn-restart-back').addEventListener('click', () => showView('settings'));
+    document.getElementById('btn-restart-cancel').addEventListener('click', () => showView('settings'));
+
+    document.getElementById('btn-confirm-restart').addEventListener('click', () => {
+      const squat    = parseInt(document.getElementById('restart-tm-squat').value, 10);
+      const bench    = parseInt(document.getElementById('restart-tm-bench').value, 10);
+      const deadlift = parseInt(document.getElementById('restart-tm-deadlift').value, 10);
+      const ohp      = parseInt(document.getElementById('restart-tm-ohp').value, 10);
+      const rdl      = parseFloat(document.getElementById('restart-t2a-rdl').value);
+      const bss      = parseFloat(document.getElementById('restart-t2a-bss').value);
+      const dbBench  = parseFloat(document.getElementById('restart-t2a-db-bench').value);
+      const dbOhp    = parseFloat(document.getElementById('restart-t2a-db-ohp').value);
+
+      if ([squat, bench, deadlift, ohp, rdl, bss, dbBench, dbOhp].some(v => !v || v <= 0)) {
+        showToast('All training maxes must be positive numbers');
+        return;
+      }
+
+      const b = appState.block;
+      document.getElementById('modal-restart-body').textContent =
+        `Abandon Block ${b.block_number} (Week ${b.current_week}) and start a new block at Week 1 ` +
+        `with Squat ${squat}, Bench ${bench}, Deadlift ${deadlift}, OHP ${ohp} lbs? ` +
+        `This cannot be undone. Workout history is preserved.`;
+      document.getElementById('modal-confirm-restart').showModal();
+    });
+
+    document.getElementById('btn-restart-dialog-cancel').addEventListener('click', () => {
+      document.getElementById('modal-confirm-restart').close();
+    });
+
+    document.getElementById('btn-restart-dialog-confirm').addEventListener('click', async () => {
+      document.getElementById('modal-confirm-restart').close();
+      const b = appState.block;
+      const payload = {
+        tm_squat:        parseInt(document.getElementById('restart-tm-squat').value, 10),
+        tm_bench:        parseInt(document.getElementById('restart-tm-bench').value, 10),
+        tm_deadlift:     parseInt(document.getElementById('restart-tm-deadlift').value, 10),
+        tm_ohp:          parseInt(document.getElementById('restart-tm-ohp').value, 10),
+        t2a_tm_rdl:      parseFloat(document.getElementById('restart-t2a-rdl').value),
+        t2a_tm_bss:      parseFloat(document.getElementById('restart-t2a-bss').value),
+        t2a_tm_db_bench: parseFloat(document.getElementById('restart-t2a-db-bench').value),
+        t2a_tm_db_ohp:   parseFloat(document.getElementById('restart-t2a-db-ohp').value),
+      };
+      try {
+        await apiFetch(`/api/v1/blocks/${b.id}/restart`, {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        showView('home');
+        await renderHome();
+        showToast('Block restarted — Week 1 ready');
+      } catch (err) {
+        showToast(err.message || 'Restart failed');
+      }
+    });
 
     /* ============================
        MODULE: PWA / Icons
