@@ -480,6 +480,26 @@
       flex-shrink: 0;
     }
 
+    .btn-complete-set {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 16px;
+      min-height: var(--tap-target-min);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--radius-sm);
+      flex-shrink: 0;
+      color: var(--color-text-secondary);
+    }
+
+    .set-row--complete .btn-complete-set {
+      color: var(--color-accent);
+    }
+
+    .set-row--complete {
+      opacity: 0.5;
+    }
+
     .t3-divider {
       text-align: center;
       color: var(--color-text-secondary);
@@ -1205,6 +1225,10 @@
         <div class="settings-toggle-row">
           <label for="settings-fab-toggle">Show rest timer</label>
           <input type="checkbox" id="settings-fab-toggle" checked>
+        </div>
+        <div class="settings-toggle-row">
+          <label for="settings-autostart-toggle">Auto-start rest timer after set</label>
+          <input type="checkbox" id="settings-autostart-toggle">
         </div>
       </div>
       <button id="btn-save-tms" class="btn-primary" style="width:100%; min-height:48px;">Save TM</button>
@@ -2266,6 +2290,20 @@
         }
       }
 
+      const completeBtn = document.createElement('button');
+      completeBtn.className = 'btn-complete-set';
+      completeBtn.setAttribute('aria-label', 'Mark set complete');
+      completeBtn.textContent = '✓';
+      completeBtn.addEventListener('click', () => {
+        row.classList.toggle('set-row--complete');
+        const autoStart = localStorage.getItem('autoStartTimer') === 'true';
+        const showFab = (localStorage.getItem('showFab') ?? 'true') === 'true';
+        if (autoStart && showFab) {
+          globalTimer.start(60);
+        }
+      });
+      row.appendChild(completeBtn);
+
       const deleteBtn = document.createElement('button');
       deleteBtn.className = 'btn-delete-set';
       deleteBtn.setAttribute('aria-label', 'Remove set');
@@ -2613,6 +2651,20 @@
         rpeInput.className = 'input-rpe';
         rpeInput.placeholder = 'RPE';
         row.appendChild(rpeInput);
+
+        const completeBtn = document.createElement('button');
+        completeBtn.className = 'btn-complete-set';
+        completeBtn.setAttribute('aria-label', 'Mark set complete');
+        completeBtn.textContent = '✓';
+        completeBtn.addEventListener('click', () => {
+          row.classList.toggle('set-row--complete');
+          const autoStart = localStorage.getItem('autoStartTimer') === 'true';
+          const showFab = (localStorage.getItem('showFab') ?? 'true') === 'true';
+          if (autoStart && showFab) {
+            globalTimer.start(60);
+          }
+        });
+        row.appendChild(completeBtn);
 
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'btn-delete-set';
@@ -3405,6 +3457,8 @@
       document.getElementById('settings-t2a-db-ohp').textContent = `${b.t2a_tm_db_ohp} lbs`;
       const showFab = localStorage.getItem('showFab') ?? 'true';
       document.getElementById('settings-fab-toggle').checked = showFab === 'true';
+      const autoStart = localStorage.getItem('autoStartTimer') ?? 'false';
+      document.getElementById('settings-autostart-toggle').checked = autoStart === 'true';
     }
 
     document.getElementById('settings-fab-toggle').addEventListener('change', function() {
@@ -3412,6 +3466,10 @@
       if (!this.checked) {
         document.getElementById('fab-timer').style.display = 'none';
       }
+    });
+
+    document.getElementById('settings-autostart-toggle').addEventListener('change', function() {
+      localStorage.setItem('autoStartTimer', this.checked.toString());
     });
 
     async function handleSaveTMs(event) {
