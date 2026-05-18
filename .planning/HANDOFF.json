@@ -1,0 +1,54 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-05-18T13:16:00Z",
+  "phase": "07",
+  "phase_name": "restart-history-management",
+  "phase_dir": ".planning/phases/07-restart-history-management",
+  "plan": 3,
+  "task": 1,
+  "total_tasks": 4,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": 1, "name": "07-01: Rewind-week and restart backend endpoints", "status": "done", "commit": "83acffa"},
+    {"id": 2, "name": "07-02: Set/workout history management API + PR recalculation", "status": "done", "commit": "25713cd"}
+  ],
+  "remaining_tasks": [
+    {"id": 3, "name": "07-03: Workout Detail view (frontend)", "status": "not_started"},
+    {"id": 4, "name": "07-04: Manage this block collapsible section (frontend)", "status": "not_started"}
+  ],
+  "blockers": [],
+  "human_actions_pending": [
+    {
+      "action": "Human verify checkpoint after Plan 03 executes",
+      "context": "Task 3 in 07-03-PLAN.md is a blocking human-verify checkpoint for the Workout Detail UI — must be approved before Plan 04 starts",
+      "blocking": true
+    },
+    {
+      "action": "Human verify checkpoint after Plan 04 executes",
+      "context": "Task 2 in 07-04-PLAN.md is a blocking human-verify checkpoint for the Manage this block UI",
+      "blocking": true
+    }
+  ],
+  "decisions": [
+    {
+      "decision": "Save button label is 'Save Set' not 'Save'",
+      "rationale": "UI-SPEC copywriting contract updated for clarity — inline edit saves to a specific set",
+      "phase": "07"
+    },
+    {
+      "decision": "Restart full program reuses the same POST /api/v1/blocks/{id}/restart endpoint as restart block",
+      "rationale": "D-04 — full-cycle restart is the same backend operation; distinction is only in the UI dialog copy",
+      "phase": "07"
+    },
+    {
+      "decision": "Restart/rewind buttons use btn-primary (accent), NOT btn-destructive",
+      "rationale": "UI-SPEC color reservation: these are non-deleting operations; only set/workout delete uses btn-destructive",
+      "phase": "07"
+    }
+  ],
+  "uncommitted_files": [
+    ".planning/phases/07-restart-history-management/07-UI-SPEC.md"
+  ],
+  "next_action": "Execute 07-03-PLAN.md — start with Task 1: read frontend/index.html structure, then add view-workout-detail div, modal-confirm-action dialog, VIEWS entry, and showConfirmDialog helper",
+  "context_notes": "Plans 01 and 02 are fully done (backend complete). Plans 03 and 04 are pure frontend work against frontend/index.html. The UI-SPEC has minor uncommitted clarifications that should be committed as part of the WIP. Plan 03 must come before Plan 04 because Plan 04 reuses the showConfirmDialog helper built in Plan 03."
+}

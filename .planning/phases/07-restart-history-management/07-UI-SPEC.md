@@ -42,7 +42,7 @@ All tokens already defined as CSS custom properties in `frontend/index.html`. Ph
 | --space-2xl | 48px | Empty state vertical padding |
 
 Exceptions:
-- Workout detail set rows: minimum `--tap-target-min` (44px) per-row height, same as existing set rows in workout view.
+- Workout detail set rows: minimum `--tap-target-min` per-row height, same as existing set rows in workout view. `--tap-target-min` is an EXISTING CSS token (44px) defined in `frontend/index.html` `:root` — it is not a new spacing declaration introduced by this phase.
 - "Manage this block" section separator: 1px `--color-border` horizontal rule, no additional spacing token needed.
 
 ---
@@ -81,7 +81,7 @@ Accent (`#3b82f6`) reserved for:
 - Back button text color (← Back) — existing `.btn-back` pattern
 - "Abandoned" status badge background — new badge using existing `.badge-alltime` CSS
 - Active tab indicator underline in block history (if applicable)
-- Save button (inline edit save) — uses `.btn-primary` (accent background) pattern
+- Save Set button (inline edit save) — uses `.btn-primary` (accent background) pattern
 - Input focus ring (`outline: 2px solid var(--color-accent)`) — existing global rule
 
 Destructive (`#ef4444`) reserved for:
@@ -101,6 +101,8 @@ Phase 7 introduces three new UI surfaces and augments two existing ones. All new
 ### New: Workout Detail View (`#view-workout-detail`)
 
 Structure mirrors the existing `#view-block-history` view.
+
+The workout title (`<h2 id="workout-detail-title">`) is the primary visual anchor for this view; the set list (`#workout-detail-sets`) is the primary content zone.
 
 ```
 <div id="view-workout-detail" class="view">
@@ -136,7 +138,7 @@ Set row (edit mode — inline, triggered by tapping edit button):
   <span class="set-label">Set 1</span>
   <input class="input-weight" type="text" inputmode="decimal" value="225">
   <input class="input-reps" type="text" inputmode="numeric" value="5">
-  <button class="btn-primary" style="min-height:44px; padding: var(--space-xs) var(--space-md);">Save</button>
+  <button class="btn-primary" style="min-height:44px; padding: var(--space-xs) var(--space-md);">Save Set</button>
   <button class="btn-secondary" style="min-height:44px; padding: var(--space-xs) var(--space-md);">Cancel</button>
 </div>
 ```
@@ -203,7 +205,7 @@ Uses HTML `<dialog>` element, matching existing draft recovery modal pattern.
 
 | Element | Copy |
 |---------|------|
-| Primary CTA — inline edit save | "Save" |
+| Primary CTA — inline edit save | "Save Set" |
 | Primary CTA — rewind week | "Rewind Week" (dialog confirm button) |
 | Primary CTA — restart block | "Restart Block" (dialog confirm button) |
 | Primary CTA — restart cycle | "Restart Program" (dialog confirm button) |
@@ -235,9 +237,9 @@ Uses HTML `<dialog>` element, matching existing draft recovery modal pattern.
 
 ### Inline Edit Flow
 1. Set row in view mode: edit button (✎) visible, 44px tap target
-2. Tap edit → row transitions to edit mode: weight + reps inputs appear, Save + Cancel appear
+2. Tap edit → row transitions to edit mode: weight + reps inputs appear, Save Set + Cancel appear
 3. Only one set row editable at a time: tapping edit on another row auto-cancels the open edit (no unsaved data loss — cancel is non-destructive)
-4. Save → calls `PUT /api/v1/sets/{type}/{id}` via `apiWrite()` → on success: row returns to view mode with updated values, optional success toast "Set updated."
+4. Save Set → calls `PUT /api/v1/sets/{type}/{id}` via `apiWrite()` → on success: row returns to view mode with updated values, optional success toast "Set updated."
 5. Cancel → row returns to view mode, no API call
 
 ### Delete Set Flow
