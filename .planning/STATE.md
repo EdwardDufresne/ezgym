@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: MVP
-status: Phase 08 planned — ready to execute
-last_updated: "2026-05-18T21:51:25.645Z"
+status: Phase 09 planned — ready to execute
+last_updated: "2026-05-18T22:30:00.000Z"
 progress:
-  total_phases: 9
+  total_phases: 10
   completed_phases: 8
-  total_plans: 25
+  total_plans: 27
   completed_plans: 25
-  percent: 89
+  percent: 80
 ---
 
 # JT2.0 Tracker — Project State
@@ -36,7 +36,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-05-17)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 08 planned — block lifecycle controls ready to execute (2026-05-18)
+**Current focus:** Phase 09 planned — T1 work-up flow ready to execute (2026-05-18)
 
 ## Key Artifacts
 
@@ -86,7 +86,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-17)
 
 ## Next Steps
 
-1. `/gsd:new-milestone` — plan v2.0 (questioning → research → requirements → roadmap)
+1. `/gsd:execute-phase 9` — execute T1 work-up flow (2 parallel plans, wave 1)
 
 ---
 
