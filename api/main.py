@@ -47,12 +47,23 @@ from blocks import (
     update_t2a_tms,
 )
 from db import get_connection, init_db
-from workouts import get_alltime_rm, save_workout
+from workouts import (
+    delete_set,
+    delete_workout,
+    get_alltime_rm,
+    get_workout_sets,
+    save_workout,
+    update_set,
+)
 
 API_PREFIX = "/api/v1"
 
 # Allowed lift names for rep-maxes validation (T-03-01)
 ALLOWED_LIFTS = {"squat", "bench", "deadlift", "ohp"}
+
+# Route-side allowlist for set type path parameter (T-07-04 mitigated)
+# Mirrors workouts.VALID_SET_TYPES — validates before calling the data layer.
+VALID_SET_TYPES = {'t1', 't2a', 't3'}
 
 
 # ---------------------------------------------------------------------------
@@ -141,6 +152,16 @@ class Block2Transition(BaseModel):
     t2a_tm_bss: float = Field(gt=0)
     t2a_tm_db_bench: float = Field(gt=0)
     t2a_tm_db_ohp: float = Field(gt=0)
+
+
+class SetUpdate(BaseModel):
+    """Request body for PUT /api/v1/sets/{type}/{id} (D-06, D-11, D-12).
+
+    Both fields must be positive (T-07-05: Pydantic Field(gt=0) guard).
+    """
+
+    weight: float = Field(gt=0)
+    reps_actual: int = Field(gt=0)
 
 
 # ---------------------------------------------------------------------------
@@ -778,3 +799,80 @@ def put_transition_to_block_2(id: int, body: Block2Transition) -> dict:
         "block": updated_block,
         "week7_prescription": week7_prescription,
     }
+
+
+# ---------------------------------------------------------------------------
+# Phase 7: Set and workout history management endpoints (D-06, D-11, D-12, D-13)
+# ---------------------------------------------------------------------------
+
+
+@app.get(f"{API_PREFIX}/workouts/{{id}}/sets")
+def get_workout_sets_endpoint(id: int) -> dict:
+    """D-06/D-07: Return all set tiers and workout metadata for a single workout.
+
+    Used by the Workout Detail view to display the title (week, day, lift) and
+    the inline set list (t1_sets, t2a_sets, t3_sets).
+
+    Returns HTTP 404 if the workout does not exist.
+    """
+    try:
+        return get_workout_sets(id)
+    except ValueError as exc:
+        if "not found" in str(exc):
+            raise HTTPException(status_code=404, detail="workout not found") from exc
+        raise
+
+
+@app.put(f"{API_PREFIX}/sets/{{type}}/{{id}}")
+def put_set(type: str, id: int, body: SetUpdate) -> dict:
+    """D-06/D-11/D-12: Update a single set's weight and reps_actual.
+
+    For t1 sets, triggers a full PR recalculation (_recalculate_rep_maxes) for
+    the affected lift/reps combination. Does NOT touch rep_maxes for t2a/t3 sets.
+
+    Path param validation (T-07-04): returns HTTP 422 for unknown set types.
+    Returns HTTP 404 if the set does not exist.
+    """
+    if type not in VALID_SET_TYPES:
+        raise HTTPException(status_code=422, detail="invalid set type")
+    try:
+        return update_set(type, id, body.weight, body.reps_actual)
+    except ValueError as exc:
+        if "not found" in str(exc):
+            raise HTTPException(status_code=404, detail="set not found") from exc
+        raise
+
+
+@app.delete(f"{API_PREFIX}/sets/{{type}}/{{id}}")
+def delete_set_endpoint(type: str, id: int) -> dict:
+    """D-06/D-11/D-13: Delete a single set row.
+
+    For t1 sets, triggers a full PR recalculation (_recalculate_rep_maxes) for
+    the affected lift/reps combination. Does NOT touch rep_maxes for t2a/t3 sets.
+
+    Path param validation (T-07-04): returns HTTP 422 for unknown set types.
+    Returns HTTP 404 if the set does not exist.
+    """
+    if type not in VALID_SET_TYPES:
+        raise HTTPException(status_code=422, detail="invalid set type")
+    try:
+        return delete_set(type, id)
+    except ValueError as exc:
+        if "not found" in str(exc):
+            raise HTTPException(status_code=404, detail="set not found") from exc
+        raise
+
+
+@app.delete(f"{API_PREFIX}/workouts/{{id}}")
+def delete_workout_endpoint(id: int) -> dict:
+    """D-06: Delete a workout and all its child set rows.
+
+    Recalculates rep_maxes for all affected lift/reps combinations after deletion.
+    Returns HTTP 404 if the workout does not exist.
+    """
+    try:
+        return delete_workout(id)
+    except ValueError as exc:
+        if "not found" in str(exc):
+            raise HTTPException(status_code=404, detail="workout not found") from exc
+        raise

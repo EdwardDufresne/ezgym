@@ -679,17 +679,25 @@ def delete_workout(workout_id: int) -> dict:
         ).fetchall()
         reps_targets = [row["reps_actual"] for row in reps_rows]
 
-        # Delete all child set rows
+        # Delete all child set rows first (so _recalculate_rep_maxes finds no surviving
+        # t1_sets from this workout and correctly re-derives from other workouts)
         conn.execute("DELETE FROM t1_sets WHERE workout_id = ?", (workout_id,))
         conn.execute("DELETE FROM t2a_sets WHERE workout_id = ?", (workout_id,))
         conn.execute("DELETE FROM t3_sets WHERE workout_id = ?", (workout_id,))
 
-        # Delete the workout row itself
-        conn.execute("DELETE FROM workouts WHERE id = ?", (workout_id,))
-
-        # Recalculate rep_maxes for each affected reps target (D-11, D-13)
+        # Recalculate rep_maxes for each affected reps target BEFORE deleting the workout
+        # row. _recalculate_rep_maxes deletes the rep_maxes rows that reference this
+        # workout_id (via block_id+lift+reps) and re-inserts them with the new max
+        # workout_id. This clears the FK constraint before we delete the workouts row.
         for reps in reps_targets:
             _recalculate_rep_maxes(conn, block_id, lift, reps)
+
+        # Also delete any rep_maxes rows that still reference this workout_id
+        # (e.g., from t2a or t3 sets if any were logged — safety guard for FK integrity)
+        conn.execute("DELETE FROM rep_maxes WHERE workout_id = ?", (workout_id,))
+
+        # Delete the workout row itself (all FK references now cleared)
+        conn.execute("DELETE FROM workouts WHERE id = ?", (workout_id,))
 
         conn.commit()
         return {"deleted": True, "id": workout_id}

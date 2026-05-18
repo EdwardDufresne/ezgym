@@ -716,3 +716,376 @@ class TestRestartBlock:
         """POST /blocks/99999/restart returns 404 for a non-existent block."""
         r = client.post("/api/v1/blocks/99999/restart")
         assert r.status_code == 404
+
+
+# ===========================================================================
+# Set and workout history management (D-06, D-11, D-12, D-13)
+# ===========================================================================
+
+def _post_workout_with_t1_pr(client, block_id, week=1, day=1, lift="squat", weight=300.0, reps=10):
+    """Helper: POST a workout with a single T1 rm_attempt set. Returns the response JSON."""
+    payload = {
+        "block_id": block_id,
+        "week": week,
+        "day": day,
+        "lift": lift,
+        "notes": None,
+        "t1_sets": [
+            {
+                "set_type": "rm_attempt",
+                "set_number": 1,
+                "weight": weight,
+                "reps_target": None,
+                "reps_actual": reps,
+                "is_amrap": False,
+                "drop_set_basis": None,
+            }
+        ],
+        "t2a_sets": [
+            {
+                "exercise": "rdl",
+                "tm_used": 295.0,
+                "pct_used": 0.5,
+                "weight": 147.5,
+                "reps_target": 15,
+                "reps_actual": 15,
+                "completed": 1,
+            }
+        ],
+        "t3_sets": [
+            {
+                "exercise": "Nordic curl negatives",
+                "set_type": "work",
+                "set_number": 1,
+                "weight": None,
+                "reps_actual": 10,
+                "quality": "good",
+            }
+        ],
+    }
+    r = client.post("/api/v1/workouts", json=payload)
+    assert r.status_code == 201, f"Workout POST failed: {r.json()}"
+    return r.json()
+
+
+class TestGetWorkoutSets:
+    def _setup(self, client):
+        """Create block + workout, return (block_id, workout_id, t1_set_count)."""
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+        workout_data = _post_workout_with_t1_pr(client, block_id)
+        return block_id, workout_data["workout_id"]
+
+    def test_get_workout_sets_returns_200_with_all_tiers(self, client):
+        """GET /workouts/{id}/sets returns 200 with t1_sets, t2a_sets, t3_sets and metadata."""
+        block_id, workout_id = self._setup(client)
+        r = client.get(f"/api/v1/workouts/{workout_id}/sets")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["workout_id"] == workout_id
+        assert "week" in data
+        assert "day" in data
+        assert "lift" in data
+        assert "logged_at" in data
+        assert isinstance(data["t1_sets"], list)
+        assert isinstance(data["t2a_sets"], list)
+        assert isinstance(data["t3_sets"], list)
+        assert len(data["t1_sets"]) == 1
+        assert len(data["t2a_sets"]) == 1
+        assert len(data["t3_sets"]) == 1
+
+    def test_get_workout_sets_returns_correct_metadata(self, client):
+        """GET /workouts/{id}/sets includes correct lift, week, day from the workout."""
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+        _post_workout_with_t1_pr(client, block_id, week=3, day=2, lift="bench", weight=200.0, reps=5)
+        # Fetch workout_id from the response
+        r_list = client.get(f"/api/v1/blocks/{block_id}/summary")  # not the right endpoint
+        # Re-create to get workout_id
+        block2 = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id2 = block2["id"]
+        wd = _post_workout_with_t1_pr(client, block_id2, week=3, day=2, lift="bench", weight=200.0, reps=5)
+        workout_id = wd["workout_id"]
+        r = client.get(f"/api/v1/workouts/{workout_id}/sets")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["week"] == 3
+        assert data["day"] == 2
+        assert data["lift"] == "bench"
+
+    def test_get_workout_sets_404_for_nonexistent_workout(self, client):
+        """GET /workouts/99999/sets returns 404 for a non-existent workout."""
+        r = client.get("/api/v1/workouts/99999/sets")
+        assert r.status_code == 404
+
+
+class TestUpdateSet:
+    def _setup(self, client, weight=300.0, reps=10):
+        """Create block + workout + t1 set. Returns (block_id, workout_id, t1_set_id)."""
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+        _post_workout_with_t1_pr(client, block_id, weight=weight, reps=reps)
+        # Get the t1_set_id via the sets endpoint
+        wd = _post_workout_with_t1_pr(client, block_id, week=2, day=1, weight=weight, reps=reps)
+        workout_id = wd["workout_id"]
+        sets_data = client.get(f"/api/v1/workouts/{workout_id}/sets").json()
+        t1_set_id = sets_data["t1_sets"][0]["id"]
+        return block_id, workout_id, t1_set_id
+
+    def test_put_t1_set_returns_200_with_updated_row(self, client):
+        """PUT /sets/t1/{id} returns 200 with updated weight and reps_actual."""
+        block_id, workout_id, t1_set_id = self._setup(client)
+        r = client.put(f"/api/v1/sets/t1/{t1_set_id}", json={"weight": 280.0, "reps_actual": 8})
+        assert r.status_code == 200
+        data = r.json()
+        assert data["weight"] == 280.0
+        assert data["reps_actual"] == 8
+
+    def test_put_t1_set_recalculates_rep_maxes_downward(self, client):
+        """Editing t1 set to lower weight recalculates rep_maxes downward.
+
+        Flow: log 300@10rm (PR), then edit to 280@10rm — rep_maxes for 10rm
+        should reflect the new max of 280, not the old 300.
+        """
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+
+        # Log a workout at 300 lbs, 10 reps — this becomes the all-time PR
+        wd = _post_workout_with_t1_pr(client, block_id, weight=300.0, reps=10)
+        workout_id = wd["workout_id"]
+        assert len(wd["new_alltime_prs"]) > 0, "Expected 300@10rm to be an all-time PR"
+
+        # Verify rep_maxes shows 300 as all-time
+        r_rm_before = client.get("/api/v1/rep-maxes/squat")
+        records_before = {rec["reps"]: rec["weight"] for rec in r_rm_before.json()["records"]}
+        assert records_before.get(10) == 300.0
+
+        # Get the t1 set id
+        sets_data = client.get(f"/api/v1/workouts/{workout_id}/sets").json()
+        t1_set_id = sets_data["t1_sets"][0]["id"]
+
+        # Edit the set down to 280
+        r_put = client.put(f"/api/v1/sets/t1/{t1_set_id}", json={"weight": 280.0, "reps_actual": 10})
+        assert r_put.status_code == 200
+
+        # rep_maxes should now show 280, not 300
+        r_rm_after = client.get("/api/v1/rep-maxes/squat")
+        records_after = {rec["reps"]: rec["weight"] for rec in r_rm_after.json()["records"]}
+        assert records_after.get(10) == 280.0, (
+            f"Expected 280.0 after edit, got {records_after.get(10)}"
+        )
+
+    def test_put_t2a_set_returns_200_without_rep_maxes_change(self, client):
+        """PUT /sets/t2a/{id} returns 200 and does NOT modify rep_maxes."""
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+
+        wd = _post_workout_with_t1_pr(client, block_id, weight=300.0, reps=10)
+        workout_id = wd["workout_id"]
+
+        # Get t2a set id
+        sets_data = client.get(f"/api/v1/workouts/{workout_id}/sets").json()
+        t2a_set_id = sets_data["t2a_sets"][0]["id"]
+
+        # Check rep_maxes before edit
+        r_rm_before = client.get("/api/v1/rep-maxes/squat").json()
+        weight_before = next((rec["weight"] for rec in r_rm_before["records"] if rec["reps"] == 10), None)
+
+        # Edit the t2a set
+        r_put = client.put(f"/api/v1/sets/t2a/{t2a_set_id}", json={"weight": 120.0, "reps_actual": 12})
+        assert r_put.status_code == 200
+
+        # rep_maxes should be unchanged
+        r_rm_after = client.get("/api/v1/rep-maxes/squat").json()
+        weight_after = next((rec["weight"] for rec in r_rm_after["records"] if rec["reps"] == 10), None)
+        assert weight_before == weight_after
+
+    def test_put_set_invalid_type_returns_422(self, client):
+        """PUT /sets/bad/1 returns 422 (invalid set type)."""
+        r = client.put("/api/v1/sets/bad/1", json={"weight": 100.0, "reps_actual": 5})
+        assert r.status_code == 422
+
+    def test_put_set_nonexistent_id_returns_404(self, client):
+        """PUT /sets/t1/99999 returns 404 for a non-existent set."""
+        r = client.put("/api/v1/sets/t1/99999", json={"weight": 100.0, "reps_actual": 5})
+        assert r.status_code == 404
+
+
+class TestDeleteSet:
+    def test_delete_t1_set_returns_200_deleted_true(self, client):
+        """DELETE /sets/t1/{id} returns 200 with {"deleted": True, "id": ...}."""
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+        wd = _post_workout_with_t1_pr(client, block_id, weight=300.0, reps=10)
+        workout_id = wd["workout_id"]
+        sets_data = client.get(f"/api/v1/workouts/{workout_id}/sets").json()
+        t1_set_id = sets_data["t1_sets"][0]["id"]
+
+        r = client.delete(f"/api/v1/sets/t1/{t1_set_id}")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["deleted"] is True
+        assert data["id"] == t1_set_id
+
+    def test_delete_t1_set_removes_orphaned_pr(self, client):
+        """Deleting the sole t1 set holding a PR removes the orphaned rep_maxes row.
+
+        This is the canonical test: D-13 — PR recalculation after delete.
+        After deleting the only rm_attempt set for 10 reps, the rep_maxes record
+        for that lift/reps should be removed entirely (no row in records).
+        """
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+
+        # Log a workout with a single 10RM rm_attempt — creates an all-time PR
+        wd = _post_workout_with_t1_pr(client, block_id, weight=300.0, reps=10)
+        workout_id = wd["workout_id"]
+        assert len(wd["new_alltime_prs"]) > 0, "Expected 300@10rm to be an all-time PR"
+
+        # Verify the PR exists
+        r_before = client.get("/api/v1/rep-maxes/squat")
+        records_before = [rec for rec in r_before.json()["records"] if rec["reps"] == 10]
+        assert len(records_before) == 1
+        assert records_before[0]["weight"] == 300.0
+
+        # Get the t1_set_id
+        sets_data = client.get(f"/api/v1/workouts/{workout_id}/sets").json()
+        t1_set_id = sets_data["t1_sets"][0]["id"]
+
+        # Delete the t1 set (the only rm_attempt for 10 reps)
+        r_del = client.delete(f"/api/v1/sets/t1/{t1_set_id}")
+        assert r_del.status_code == 200
+
+        # The rep_maxes row for squat/10 should no longer exist
+        r_after = client.get("/api/v1/rep-maxes/squat")
+        records_after = [rec for rec in r_after.json()["records"] if rec["reps"] == 10]
+        assert len(records_after) == 0, (
+            f"Expected orphaned PR to be removed, but still got: {records_after}"
+        )
+
+    def test_delete_t1_set_demotes_pr_when_lower_set_survives(self, client):
+        """Deleting the heavier t1 set demotes the PR to the next-best weight.
+
+        Flow: log 300@10rm (all-time), log 280@10rm (block PR); delete the 300.
+        The surviving 280@10rm should become the new all-time record.
+        """
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+
+        # First workout: 300@10 — becomes all-time
+        wd1 = _post_workout_with_t1_pr(client, block_id, week=1, day=1, weight=300.0, reps=10)
+        workout_id_1 = wd1["workout_id"]
+
+        # Second workout (different week/day): 280@10 — block PR, not all-time
+        wd2 = _post_workout_with_t1_pr(client, block_id, week=2, day=1, weight=280.0, reps=10)
+        workout_id_2 = wd2["workout_id"]
+
+        # Delete the 300@10 set from workout 1
+        sets_data_1 = client.get(f"/api/v1/workouts/{workout_id_1}/sets").json()
+        t1_set_id_heavy = sets_data_1["t1_sets"][0]["id"]
+        r_del = client.delete(f"/api/v1/sets/t1/{t1_set_id_heavy}")
+        assert r_del.status_code == 200
+
+        # 280 should now be the all-time PR for 10 reps
+        r_rm = client.get("/api/v1/rep-maxes/squat")
+        records = {rec["reps"]: rec["weight"] for rec in r_rm.json()["records"]}
+        assert records.get(10) == 280.0, (
+            f"Expected 280.0 to be promoted after deleting 300, got {records.get(10)}"
+        )
+
+    def test_delete_t2a_set_returns_200_without_rep_maxes_change(self, client):
+        """DELETE /sets/t2a/{id} returns 200 and does NOT modify rep_maxes."""
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+        wd = _post_workout_with_t1_pr(client, block_id, weight=300.0, reps=10)
+        workout_id = wd["workout_id"]
+
+        r_rm_before = client.get("/api/v1/rep-maxes/squat").json()
+        weight_before = next((rec["weight"] for rec in r_rm_before["records"] if rec["reps"] == 10), None)
+
+        sets_data = client.get(f"/api/v1/workouts/{workout_id}/sets").json()
+        t2a_set_id = sets_data["t2a_sets"][0]["id"]
+
+        r_del = client.delete(f"/api/v1/sets/t2a/{t2a_set_id}")
+        assert r_del.status_code == 200
+
+        r_rm_after = client.get("/api/v1/rep-maxes/squat").json()
+        weight_after = next((rec["weight"] for rec in r_rm_after["records"] if rec["reps"] == 10), None)
+        assert weight_before == weight_after
+
+    def test_delete_set_invalid_type_returns_422(self, client):
+        """DELETE /sets/invalid/1 returns 422 (invalid set type)."""
+        r = client.delete("/api/v1/sets/invalid/1")
+        assert r.status_code == 422
+
+    def test_delete_set_nonexistent_id_returns_404(self, client):
+        """DELETE /sets/t1/99999 returns 404 for a non-existent set."""
+        r = client.delete("/api/v1/sets/t1/99999")
+        assert r.status_code == 404
+
+
+class TestDeleteWorkout:
+    def test_delete_workout_returns_200_deleted_true(self, client):
+        """DELETE /workouts/{id} returns 200 with {"deleted": True, "id": ...}."""
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+        wd = _post_workout_with_t1_pr(client, block_id)
+        workout_id = wd["workout_id"]
+
+        r = client.delete(f"/api/v1/workouts/{workout_id}")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["deleted"] is True
+        assert data["id"] == workout_id
+
+    def test_delete_workout_removes_all_child_sets(self, client):
+        """DELETE /workouts/{id} removes t1/t2a/t3 child sets (404 on sets fetch)."""
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+        wd = _post_workout_with_t1_pr(client, block_id)
+        workout_id = wd["workout_id"]
+
+        # Verify sets exist before deletion
+        r_sets_before = client.get(f"/api/v1/workouts/{workout_id}/sets")
+        assert r_sets_before.status_code == 200
+        before = r_sets_before.json()
+        assert len(before["t1_sets"]) > 0
+
+        # Delete the workout
+        r_del = client.delete(f"/api/v1/workouts/{workout_id}")
+        assert r_del.status_code == 200
+
+        # Sets endpoint now returns 404 (workout gone)
+        r_sets_after = client.get(f"/api/v1/workouts/{workout_id}/sets")
+        assert r_sets_after.status_code == 404
+
+    def test_delete_workout_recalculates_rep_maxes(self, client):
+        """DELETE /workouts/{id} triggers rep_maxes recalculation — orphaned PRs removed."""
+        block = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = block["id"]
+
+        # Log a workout that creates a 10RM PR
+        wd = _post_workout_with_t1_pr(client, block_id, weight=300.0, reps=10)
+        workout_id = wd["workout_id"]
+        assert len(wd["new_alltime_prs"]) > 0
+
+        # Verify rep_maxes exists
+        r_rm_before = client.get("/api/v1/rep-maxes/squat")
+        records_before = [rec for rec in r_rm_before.json()["records"] if rec["reps"] == 10]
+        assert len(records_before) == 1
+
+        # Delete the workout
+        r_del = client.delete(f"/api/v1/workouts/{workout_id}")
+        assert r_del.status_code == 200
+
+        # rep_maxes record for 10 reps should be removed
+        r_rm_after = client.get("/api/v1/rep-maxes/squat")
+        records_after = [rec for rec in r_rm_after.json()["records"] if rec["reps"] == 10]
+        assert len(records_after) == 0, (
+            f"Expected orphaned PR removed after workout delete, got: {records_after}"
+        )
+
+    def test_delete_workout_404_for_nonexistent_workout(self, client):
+        """DELETE /workouts/99999 returns 404 for a non-existent workout."""
+        r = client.delete("/api/v1/workouts/99999")
+        assert r.status_code == 404
