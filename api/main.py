@@ -331,15 +331,16 @@ def get_blocks_by_id(id: int) -> dict:
 
 
 @app.put(f"{API_PREFIX}/blocks/{{id}}/advance-week")
-def put_advance_week(id: int) -> dict:
+def put_advance_week(id: int, force: bool = False) -> dict:
     """API-06: Advance the block to the next week.
 
     Guard: all 4 days of the current week must be logged. Returns HTTP 409
     if the week is incomplete (T-1-13, RESEARCH.md Pitfall 5).
+    Pass ?force=true to bypass the guard when a day was intentionally skipped.
     Returns the updated block on success.
     """
     try:
-        return advance_week(id)
+        return advance_week(id, force=force)
     except ValueError as exc:
         if "not found" in str(exc):
             raise HTTPException(status_code=404, detail="block not found") from exc

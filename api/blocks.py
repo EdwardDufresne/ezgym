@@ -165,24 +165,26 @@ def get_completed_days(block_id: int, week: int) -> list[int]:
         conn.close()
 
 
-def advance_week(block_id: int) -> dict:
+def advance_week(block_id: int, force: bool = False) -> dict:
     """Increment the block's current_week by 1, guarded by the 4-day completeness check.
 
     No-skip-days guard (T-1-13, ROADMAP criterion 5, PROG-02):
     - Counts DISTINCT logged days for current_week via get_completed_days.
     - If fewer than 4 distinct days, raises ValueError("week not complete").
     - The endpoint maps this ValueError to HTTP 409.
+    - Pass force=True to bypass the guard (skip-day use case).
 
     Week is capped at 12 (block maximum).
 
     Args:
         block_id: The block's primary key.
+        force: If True, skip the 4-day completeness check.
 
     Returns:
         The updated block as a dict.
 
     Raises:
-        ValueError: if the current week has fewer than 4 distinct logged days.
+        ValueError: if the current week has fewer than 4 distinct logged days (unless force).
         ValueError: if the block is not found.
     """
     block = get_block(block_id)
@@ -191,7 +193,7 @@ def advance_week(block_id: int) -> dict:
 
     current_week = block["current_week"]
     completed_days = get_completed_days(block_id, current_week)
-    if len(completed_days) < 4:
+    if not force and len(completed_days) < 4:
         raise ValueError("week not complete")
 
     new_week = min(current_week + 1, 12)
@@ -279,7 +281,7 @@ def rewind_week(block_id: int) -> dict:
         conn.close()
 
 
-def restart_block(block_id: int) -> dict:
+def restart_block(block_id: int, tms: dict) -> dict:
     """Close the current block as 'abandoned' and open a new active block at week 1.
 
     Both the abandon UPDATE and the new-block INSERT run on a SINGLE connection
@@ -287,11 +289,14 @@ def restart_block(block_id: int) -> dict:
     back so the old block stays 'active'. Do NOT call create_block() here (it
     opens its own connection, breaking atomicity).
 
-    The new block inherits all TM and exercise columns from the abandoned block.
-    Its parent_run_id is set to the abandoned block's id.
+    The new block uses the TMs from `tms` (all 8 fields required). Exercise
+    columns are inherited from the abandoned block. parent_run_id is set to
+    the abandoned block's id.
 
     Args:
         block_id: The block's primary key.
+        tms: dict with keys tm_squat, tm_bench, tm_deadlift, tm_ohp,
+             t2a_tm_rdl, t2a_tm_bss, t2a_tm_db_bench, t2a_tm_db_ohp.
 
     Returns:
         The newly created block as a dict.
@@ -321,7 +326,7 @@ def restart_block(block_id: int) -> dict:
             (abandoned_at, block_id),
         )
 
-        # Step 2: insert the new block with copied TMs and exercises
+        # Step 2: insert the new block — caller-supplied TMs, exercises from old block
         cursor = conn.execute(
             """
             INSERT INTO blocks (
@@ -341,14 +346,14 @@ def restart_block(block_id: int) -> dict:
             (
                 started_at,
                 old["id"],
-                old["tm_squat"],
-                old["tm_bench"],
-                old["tm_deadlift"],
-                old["tm_ohp"],
-                old["t2a_tm_rdl"],
-                old["t2a_tm_bss"],
-                old["t2a_tm_db_bench"],
-                old["t2a_tm_db_ohp"],
+                tms["tm_squat"],
+                tms["tm_bench"],
+                tms["tm_deadlift"],
+                tms["tm_ohp"],
+                tms["t2a_tm_rdl"],
+                tms["t2a_tm_bss"],
+                tms["t2a_tm_db_bench"],
+                tms["t2a_tm_db_ohp"],
                 old["exercise_t1_squat"],
                 old["exercise_t1_bench"],
                 old["exercise_t1_deadlift"],

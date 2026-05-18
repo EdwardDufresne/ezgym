@@ -38,6 +38,17 @@ _BLOCK_PAYLOAD = {
     "t2a_tm_db_ohp":    45.0,
 }
 
+_RESTART_PAYLOAD = {
+    "tm_squat":        315,
+    "tm_bench":        225,
+    "tm_deadlift":     405,
+    "tm_ohp":          155,
+    "t2a_tm_rdl":      295.0,
+    "t2a_tm_bss":       75.0,
+    "t2a_tm_db_bench":  60.0,
+    "t2a_tm_db_ohp":    45.0,
+}
+
 _TRANSITION_PAYLOAD = {
     "t2a_tm_rdl":      310.0,
     "t2a_tm_bss":       80.0,
@@ -116,6 +127,27 @@ class TestBlockLifecycle:
         """PUT /advance-week returns 409 when week is incomplete (no days logged)."""
         created = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
         block_id = created["id"]
+        r = client.put(f"/api/v1/blocks/{block_id}/advance-week")
+        assert r.status_code == 409
+
+    def test_advance_week_force_bypasses_guard(self, client):
+        """PUT /advance-week?force=true advances even with 0 days logged."""
+        created = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = created["id"]
+        r = client.put(f"/api/v1/blocks/{block_id}/advance-week?force=true")
+        assert r.status_code == 200
+        assert r.json()["current_week"] == 2
+
+    def test_advance_week_without_force_still_requires_4_days(self, client):
+        """PUT /advance-week (no force) still returns 409 when only 2 days logged."""
+        created = client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+        block_id = created["id"]
+        for day in range(1, 3):
+            lift = ["squat", "bench"][day - 1]
+            client.post("/api/v1/workouts", json={
+                "block_id": block_id, "week": 1, "day": day, "lift": lift,
+                "notes": None, "t1_sets": [], "t2a_sets": [], "t3_sets": [],
+            })
         r = client.put(f"/api/v1/blocks/{block_id}/advance-week")
         assert r.status_code == 409
 
@@ -664,37 +696,54 @@ class TestRestartBlock:
         block = self._create_block(client)
         block_id = block["id"]
 
-        r = client.post(f"/api/v1/blocks/{block_id}/restart")
+        r = client.post(f"/api/v1/blocks/{block_id}/restart", json=_RESTART_PAYLOAD)
         assert r.status_code == 200
         new_block = r.json()
         assert new_block["status"] == "active"
         assert new_block["current_week"] == 1
         assert new_block["id"] != block_id
 
-    def test_restart_copies_tms_from_old_block(self, client):
-        """POST /restart copies all T1 and T2a TMs from the old block to the new block."""
+    def test_restart_uses_provided_tms(self, client):
+        """POST /restart uses the TMs from the request body for the new block."""
         block = self._create_block(client)
         block_id = block["id"]
 
-        r = client.post(f"/api/v1/blocks/{block_id}/restart")
+        r = client.post(f"/api/v1/blocks/{block_id}/restart", json=_RESTART_PAYLOAD)
         assert r.status_code == 200
         new_block = r.json()
 
-        assert new_block["tm_squat"] == _BLOCK_PAYLOAD["tm_squat"]
-        assert new_block["tm_bench"] == _BLOCK_PAYLOAD["tm_bench"]
-        assert new_block["tm_deadlift"] == _BLOCK_PAYLOAD["tm_deadlift"]
-        assert new_block["tm_ohp"] == _BLOCK_PAYLOAD["tm_ohp"]
-        assert new_block["t2a_tm_rdl"] == _BLOCK_PAYLOAD["t2a_tm_rdl"]
-        assert new_block["t2a_tm_bss"] == _BLOCK_PAYLOAD["t2a_tm_bss"]
-        assert new_block["t2a_tm_db_bench"] == _BLOCK_PAYLOAD["t2a_tm_db_bench"]
-        assert new_block["t2a_tm_db_ohp"] == _BLOCK_PAYLOAD["t2a_tm_db_ohp"]
+        assert new_block["tm_squat"] == _RESTART_PAYLOAD["tm_squat"]
+        assert new_block["tm_bench"] == _RESTART_PAYLOAD["tm_bench"]
+        assert new_block["tm_deadlift"] == _RESTART_PAYLOAD["tm_deadlift"]
+        assert new_block["tm_ohp"] == _RESTART_PAYLOAD["tm_ohp"]
+        assert new_block["t2a_tm_rdl"] == _RESTART_PAYLOAD["t2a_tm_rdl"]
+        assert new_block["t2a_tm_bss"] == _RESTART_PAYLOAD["t2a_tm_bss"]
+        assert new_block["t2a_tm_db_bench"] == _RESTART_PAYLOAD["t2a_tm_db_bench"]
+        assert new_block["t2a_tm_db_ohp"] == _RESTART_PAYLOAD["t2a_tm_db_ohp"]
+
+    def test_restart_accepts_updated_tms(self, client):
+        """POST /restart applies new TM values that differ from the old block."""
+        block = self._create_block(client)
+        block_id = block["id"]
+
+        new_tms = {
+            "tm_squat": 285, "tm_bench": 205, "tm_deadlift": 365, "tm_ohp": 135,
+            "t2a_tm_rdl": 260.0, "t2a_tm_bss": 65.0,
+            "t2a_tm_db_bench": 50.0, "t2a_tm_db_ohp": 37.5,
+        }
+        r = client.post(f"/api/v1/blocks/{block_id}/restart", json=new_tms)
+        assert r.status_code == 200
+        new_block = r.json()
+        assert new_block["tm_squat"] == 285
+        assert new_block["tm_bench"] == 205
+        assert new_block["t2a_tm_rdl"] == 260.0
 
     def test_restart_sets_old_block_to_abandoned(self, client):
         """POST /restart marks the old block as 'abandoned'."""
         block = self._create_block(client)
         block_id = block["id"]
 
-        r = client.post(f"/api/v1/blocks/{block_id}/restart")
+        r = client.post(f"/api/v1/blocks/{block_id}/restart", json=_RESTART_PAYLOAD)
         assert r.status_code == 200
 
         # Fetch the old block and verify it is now 'abandoned'
@@ -707,15 +756,21 @@ class TestRestartBlock:
         block = self._create_block(client)
         block_id = block["id"]
 
-        r = client.post(f"/api/v1/blocks/{block_id}/restart")
+        r = client.post(f"/api/v1/blocks/{block_id}/restart", json=_RESTART_PAYLOAD)
         assert r.status_code == 200
         new_block = r.json()
         assert new_block["parent_run_id"] == block_id
 
     def test_restart_nonexistent_block_returns_404(self, client):
         """POST /blocks/99999/restart returns 404 for a non-existent block."""
-        r = client.post("/api/v1/blocks/99999/restart")
+        r = client.post("/api/v1/blocks/99999/restart", json=_RESTART_PAYLOAD)
         assert r.status_code == 404
+
+    def test_restart_missing_body_returns_422(self, client):
+        """POST /restart without a body returns 422 (TMs are required)."""
+        block = self._create_block(client)
+        r = client.post(f"/api/v1/blocks/{block['id']}/restart")
+        assert r.status_code == 422
 
 
 # ===========================================================================
