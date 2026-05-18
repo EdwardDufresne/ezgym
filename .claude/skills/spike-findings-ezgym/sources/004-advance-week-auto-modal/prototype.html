@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Spike 004 — Advance Week UX</title>
+  <style>
+    :root {
+      --color-bg: #111111;
+      --color-surface: #1a1a1a;
+      --color-border: #333333;
+      --color-text: #f0f0f0;
+      --color-text-secondary: #888888;
+      --color-accent: #3b82f6;
+      --color-destructive: #ef4444;
+      --color-success: #22c55e;
+      --font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-size-label: 14px;
+      --font-size-body: 16px;
+      --font-size-heading: 20px;
+      --font-size-display: 32px;
+      --font-weight-regular: 400;
+      --font-weight-semibold: 600;
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 32px;
+      --space-2xl: 48px;
+      --tap-target-min: 44px;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --max-width: 480px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-stack);
+      font-size: var(--font-size-body);
+      line-height: 1.5;
+      min-height: 100dvh;
+    }
+
+    .container {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 0 var(--space-md);
+    }
+
+    button {
+      font-family: inherit;
+      font-size: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: var(--radius-md);
+      min-height: var(--tap-target-min);
+    }
+
+    .btn-primary {
+      background: var(--color-accent);
+      color: #fff;
+      padding: var(--space-sm) var(--space-md);
+      font-weight: var(--font-weight-semibold);
+      width: 100%;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--color-text);
+      border: 1px solid var(--color-border);
+      padding: var(--space-sm) var(--space-md);
+      width: 100%;
+    }
+
+    /* ── Home screen layout ── */
+    .home-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-lg) 0 var(--space-md);
+    }
+
+    .home-header h1 {
+      font-size: var(--font-size-heading);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    #block-week-display {
+      font-size: var(--font-size-display);
+      font-weight: var(--font-weight-semibold);
+      line-height: 1.1;
+      margin-bottom: var(--space-lg);
+    }
+
+    .day-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-lg);
+    }
+
+    .day-btn {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      min-height: 72px;
+      cursor: pointer;
+      text-align: left;
+      position: relative;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .day-btn.done {
+      border-color: var(--color-success);
+    }
+
+    .day-btn .day-number {
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+    }
+
+    .day-btn .day-name {
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .day-check {
+      position: absolute;
+      top: var(--space-sm);
+      right: var(--space-sm);
+      color: var(--color-success);
+      font-size: 18px;
+      display: none;
+    }
+
+    .day-btn.done .day-check { display: block; }
+
+    /* ── Spike controls (not part of real UI) ── */
+    .spike-controls {
+      background: #1e2a1e;
+      border: 1px solid #2a4a2a;
+      border-radius: var(--radius-md);
+      padding: var(--space-md);
+      margin-bottom: var(--space-lg);
+      font-size: var(--font-size-label);
+    }
+
+    .spike-controls h3 {
+      color: #4ade80;
+      font-size: var(--font-size-label);
+      margin-bottom: var(--space-sm);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .spike-controls p { color: var(--color-text-secondary); margin-bottom: var(--space-sm); }
+
+    .week-selector {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      margin-bottom: var(--space-sm);
+    }
+
+    .week-selector label { color: var(--color-text-secondary); }
+    .week-selector select {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      color: var(--color-text);
+      border-radius: var(--radius-sm);
+      padding: var(--space-xs) var(--space-sm);
+      font-family: inherit;
+      font-size: var(--font-size-label);
+      min-height: 32px;
+    }
+
+    /* ── TM grid ── */
+    .tm-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-lg);
+    }
+
+    .tm-card {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-sm) var(--space-md);
+    }
+
+    .tm-label { font-size: var(--font-size-label); color: var(--color-text-secondary); }
+    .tm-value { font-weight: var(--font-weight-semibold); }
+
+    /* ── Manage block section ── */
+    .manage-section {
+      margin-top: var(--space-xl);
+      padding-top: var(--space-lg);
+      border-top: 1px solid var(--color-border);
+    }
+
+    details summary {
+      cursor: pointer;
+      list-style: none;
+      padding: var(--space-sm) 0;
+      font-weight: var(--font-weight-semibold);
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      min-height: var(--tap-target-min);
+      display: flex;
+      align-items: center;
+    }
+
+    details summary::marker { display: none; }
+
+    .manage-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+    }
+
+    /* ── Advance week dialog ── */
+    dialog {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      color: var(--color-text);
+      padding: var(--space-xl);
+      max-width: calc(var(--max-width) - var(--space-xl));
+      width: calc(100vw - var(--space-xl));
+    }
+
+    dialog::backdrop {
+      background: rgba(0,0,0,0.7);
+    }
+
+    .dialog-header {
+      margin-bottom: var(--space-lg);
+    }
+
+    .dialog-header .week-complete-badge {
+      display: inline-block;
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--color-success);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: var(--radius-sm);
+      padding: var(--space-xs) var(--space-sm);
+      font-size: var(--font-size-label);
+      font-weight: var(--font-weight-semibold);
+      margin-bottom: var(--space-sm);
+    }
+
+    .dialog-header h2 {
+      font-size: var(--font-size-heading);
+      font-weight: var(--font-weight-semibold);
+      margin-bottom: var(--space-xs);
+    }
+
+    .dialog-header p {
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-label);
+    }
+
+    /* ── Next week preview card ── */
+    .next-week-preview {
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-md);
+      margin-bottom: var(--space-lg);
+    }
+
+    .next-week-preview .preview-title {
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: var(--space-sm);
+    }
+
+    .preview-rows {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .preview-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .preview-row .pr-label {
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+    }
+
+    .preview-row .pr-value {
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .preview-row .pr-value.highlight {
+      color: var(--color-accent);
+    }
+
+    .rest-week-note {
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-label);
+      font-style: italic;
+    }
+
+    /* ── Force advance warning ── */
+    .force-warning {
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      border-radius: var(--radius-sm);
+      padding: var(--space-sm) var(--space-md);
+      margin-bottom: var(--space-lg);
+      font-size: var(--font-size-label);
+      color: var(--color-destructive);
+      display: none;
+    }
+
+    .force-warning.visible { display: block; }
+
+    .dialog-actions {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    /* ── View progress button ── */
+    .btn-view-progress {
+      background: transparent;
+      color: var(--color-text-secondary);
+      border: none;
+      padding: var(--space-sm) 0;
+      font-size: var(--font-size-label);
+      cursor: pointer;
+      min-height: var(--tap-target-min);
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      top: var(--space-md);
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      color: var(--color-text);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--radius-md);
+      z-index: 300;
+      font-size: var(--font-size-label);
+      max-width: 90vw;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+
+    .toast.visible { opacity: 1; }
+    .toast.success { border-color: var(--color-success); color: var(--color-success); }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Spike controls (not part of real app) -->
+  <div class="spike-controls">
+    <h3>Spike 004 — Prototype Controls</h3>
+    <p>Click day buttons to mark them done. When all 4 are complete, the advance prompt appears automatically. Also try the "Advance week" button in Manage this block.</p>
+    <div class="week-selector">
+      <label for="sim-week">Simulate week:</label>
+      <select id="sim-week">
+        <option value="1">Week 1</option>
+        <option value="2">Week 2</option>
+        <option value="3" selected>Week 3</option>
+        <option value="4">Week 4</option>
+        <option value="5">Week 5</option>
+        <option value="6">Week 6 (rest)</option>
+        <option value="7">Week 7</option>
+        <option value="8">Week 8</option>
+        <option value="9">Week 9</option>
+        <option value="10">Week 10</option>
+        <option value="11">Week 11</option>
+        <option value="11">Week 11</option>
+      </select>
+      <button onclick="resetDays()" style="background:transparent;border:1px solid var(--color-border);color:var(--color-text);padding:4px 10px;min-height:32px;font-size:14px;border-radius:6px;">Reset days</button>
+    </div>
+  </div>
+
+  <!-- Home screen header -->
+  <div class="home-header">
+    <h1>JT2.0</h1>
+    <button class="btn-view-progress" onclick="showToast('Block summary would open here', false)">Progress →</button>
+  </div>
+
+  <!-- Block / week display -->
+  <p id="block-week-display">Block 2 — Week 3 of 12</p>
+
+  <!-- TM grid -->
+  <div class="tm-grid">
+    <div class="tm-card"><div class="tm-label">Squat TM</div><div class="tm-value">315 lbs</div></div>
+    <div class="tm-card"><div class="tm-label">Bench TM</div><div class="tm-value">225 lbs</div></div>
+    <div class="tm-card"><div class="tm-label">Deadlift TM</div><div class="tm-value">365 lbs</div></div>
+    <div class="tm-card"><div class="tm-label">OHP TM</div><div class="tm-value">145 lbs</div></div>
+  </div>
+
+  <!-- Day buttons -->
+  <div class="day-buttons">
+    <button class="day-btn" data-day="1" onclick="toggleDay(1)">
+      <span class="day-number">Day 1</span>
+      <span class="day-name">Squat</span>
+      <span class="day-check">✓</span>
+    </button>
+    <button class="day-btn" data-day="2" onclick="toggleDay(2)">
+      <span class="day-number">Day 2</span>
+      <span class="day-name">Bench</span>
+      <span class="day-check">✓</span>
+    </button>
+    <button class="day-btn" data-day="3" onclick="toggleDay(3)">
+      <span class="day-number">Day 3</span>
+      <span class="day-name">Deadlift</span>
+      <span class="day-check">✓</span>
+    </button>
+    <button class="day-btn" data-day="4" onclick="toggleDay(4)">
+      <span class="day-number">Day 4</span>
+      <span class="day-name">OHP</span>
+      <span class="day-check">✓</span>
+    </button>
+  </div>
+
+  <!-- Manage block (always accessible advance path) -->
+  <div class="manage-section">
+    <details id="manage-details">
+      <summary>Manage this block</summary>
+      <div class="manage-buttons">
+        <button class="btn-secondary" onclick="openAdvanceDialog(true)">Advance week</button>
+        <button class="btn-secondary" onclick="showToast('Rewind week dialog would open', false)">Rewind week</button>
+        <button class="btn-secondary" onclick="showToast('Restart block dialog would open', false)">Restart block</button>
+        <button class="btn-secondary" onclick="showToast('Restart full program dialog would open', false)">Restart full program</button>
+      </div>
+    </details>
+  </div>
+
+</div>
+
+<!-- Advance week dialog -->
+<dialog id="dialog-advance-week">
+  <div class="dialog-header">
+    <div class="week-complete-badge" id="dialog-badge">✓ Week 3 complete</div>
+    <h2 id="dialog-title">Advance to Week 4?</h2>
+    <p id="dialog-subtitle" class="dialog-subtitle">All 4 workouts done.</p>
+  </div>
+
+  <div class="force-warning" id="force-warning">
+    Not all days are logged for this week. You can still advance — any skipped days stay in history.
+  </div>
+
+  <div class="next-week-preview" id="next-week-preview">
+    <div class="preview-title">Week <span id="preview-week-num">4</span> preview</div>
+    <div class="preview-rows" id="preview-rows"></div>
+  </div>
+
+  <div class="dialog-actions">
+    <button class="btn-primary" id="btn-confirm-advance" onclick="confirmAdvance()">Advance to Week <span id="advance-btn-week">4</span></button>
+    <button class="btn-secondary" id="btn-cancel-advance" onclick="cancelAdvance()">Not yet, stay on Week <span id="cancel-btn-week">3</span></button>
+  </div>
+</dialog>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── Program data (mirror of prescription.py tables) ──
+  const T1_TABLE = {
+    1:  {find_rm: 10, label: "10RM test"},
+    2:  {find_rm:  8, label: "8RM test"},
+    3:  {find_rm:  6, label: "6RM test"},
+    4:  {find_rm:  4, label: "4RM test"},
+    5:  {find_rm:  2, label: "2RM test"},
+    6:  {find_rm:  1, label: "1RM test", rest: true},
+    7:  {find_rm:  6, label: "6RM test"},
+    8:  {find_rm:  4, label: "4RM test"},
+    9:  {find_rm:  2, label: "2RM test"},
+    10: {find_rm:  5, label: "5RM test"},
+    11: {find_rm:  3, label: "3RM test"},
+    12: {find_rm:  1, label: "1RM test", rest: true},
+  };
+
+  const T2A_TABLE = {
+    1:  {reps: 10, pct: 0.50, sets: 4},
+    2:  {reps:  8, pct: 0.60, sets: 4},
+    3:  {reps:  6, pct: 0.70, sets: 4},
+    4:  {reps:  4, pct: 0.75, sets: 5},
+    5:  {reps:  2, pct: 0.80, sets: 7},
+    6:  null,
+    7:  {reps: 10, pct: 0.50, sets: 4},
+    8:  {reps:  8, pct: 0.60, sets: 4},
+    9:  {reps:  6, pct: 0.70, sets: 4},
+    10: {reps:  4, pct: 0.75, sets: 5},
+    11: {reps:  2, pct: 0.80, sets: 7},
+    12: null,
+  };
+
+  // ── State ──
+  let completedDays = new Set();
+  let currentWeek = 3;
+  let forceMode = false;
+
+  function getCurrentWeek() {
+    return parseInt(document.getElementById('sim-week').value, 10);
+  }
+
+  function updateWeekDisplay() {
+    currentWeek = getCurrentWeek();
+    const isRest = (currentWeek === 6 || currentWeek === 12);
+    const suffix = isRest ? ' (Rest Week)' : '';
+    document.getElementById('block-week-display').textContent =
+      `Block 2 — Week ${currentWeek} of 12${suffix}`;
+  }
+
+  document.getElementById('sim-week').addEventListener('change', () => {
+    resetDays();
+    updateWeekDisplay();
+  });
+
+  function resetDays() {
+    completedDays.clear();
+    document.querySelectorAll('.day-btn').forEach(btn => btn.classList.remove('done'));
+  }
+
+  function toggleDay(day) {
+    const btn = document.querySelector(`.day-btn[data-day="${day}"]`);
+    if (completedDays.has(day)) {
+      completedDays.delete(day);
+      btn.classList.remove('done');
+    } else {
+      completedDays.add(day);
+      btn.classList.add('done');
+      // Auto-prompt when all 4 days done
+      if (completedDays.size === 4) {
+        setTimeout(() => openAdvanceDialog(false), 300);
+      }
+    }
+  }
+
+  function buildNextWeekPreview(nextWeek) {
+    const rows = document.getElementById('preview-rows');
+    rows.innerHTML = '';
+    document.getElementById('preview-week-num').textContent = nextWeek;
+
+    if (nextWeek > 12) {
+      rows.innerHTML = '<span class="rest-week-note">Block complete — no further weeks.</span>';
+      return;
+    }
+
+    const t1 = T1_TABLE[nextWeek];
+    const t2a = T2A_TABLE[nextWeek];
+
+    const isRestWeek = (nextWeek === 6 || nextWeek === 12);
+
+    if (isRestWeek) {
+      addPreviewRow(rows, 'T1 (main lift)', '1RM test', false);
+      addPreviewRow(rows, 'T2a (accessory)', 'Rest week', false);
+    } else {
+      addPreviewRow(rows, 'T1 main set', `${t1.find_rm}RM test`, true);
+      if (t2a) {
+        addPreviewRow(rows, 'T2a reps', `${t2a.reps} reps × ${t2a.sets} sets @ ${Math.round(t2a.pct * 100)}%`, false);
+      }
+    }
+  }
+
+  function addPreviewRow(container, label, value, highlight) {
+    const row = document.createElement('div');
+    row.className = 'preview-row';
+    row.innerHTML = `
+      <span class="pr-label">${label}</span>
+      <span class="pr-value${highlight ? ' highlight' : ''}">${value}</span>
+    `;
+    container.appendChild(row);
+  }
+
+  function openAdvanceDialog(isForce) {
+    currentWeek = getCurrentWeek();
+    forceMode = isForce;
+    const nextWeek = currentWeek + 1;
+
+    // Badge and title
+    document.getElementById('dialog-badge').textContent = `✓ Week ${currentWeek} complete`;
+    document.getElementById('dialog-title').textContent = nextWeek <= 12
+      ? `Advance to Week ${nextWeek}?`
+      : 'Week 12 complete';
+    document.getElementById('dialog-subtitle').textContent = isForce
+      ? `Currently on Week ${currentWeek}.`
+      : 'All 4 workouts done.';
+
+    // Force warning
+    const warning = document.getElementById('force-warning');
+    if (isForce && completedDays.size < 4) {
+      warning.classList.add('visible');
+    } else {
+      warning.classList.remove('visible');
+    }
+
+    // Preview
+    buildNextWeekPreview(nextWeek);
+
+    // Button labels
+    document.getElementById('advance-btn-week').textContent = nextWeek;
+    document.getElementById('cancel-btn-week').textContent = currentWeek;
+
+    if (nextWeek > 12) {
+      document.getElementById('btn-confirm-advance').textContent = 'Complete Block';
+      document.getElementById('btn-cancel-advance').textContent = 'Stay on Week 12';
+    }
+
+    document.getElementById('dialog-advance-week').showModal();
+  }
+
+  function confirmAdvance() {
+    document.getElementById('dialog-advance-week').close();
+    const nextWeek = currentWeek + 1;
+    // Reset completed days for new week
+    resetDays();
+    // Update sim-week selector
+    if (nextWeek <= 12) {
+      document.getElementById('sim-week').value = nextWeek;
+      updateWeekDisplay();
+      showToast(`Advanced to Week ${nextWeek}`, true);
+    } else {
+      showToast('Block complete!', true);
+    }
+  }
+
+  function cancelAdvance() {
+    document.getElementById('dialog-advance-week').close();
+    // Close manage block details if it was open
+    document.getElementById('manage-details').open = false;
+  }
+
+  // Close dialog on backdrop click
+  document.getElementById('dialog-advance-week').addEventListener('click', (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickedBackdrop = e.clientX < rect.left || e.clientX > rect.right
+      || e.clientY < rect.top || e.clientY > rect.bottom;
+    if (clickedBackdrop) cancelAdvance();
+  });
+
+  let toastTimer;
+  function showToast(msg, success) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast visible' + (success ? ' success' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.className = 'toast'; }, 2500);
+  }
+
+  // Init
+  updateWeekDisplay();
+</script>
+</body>
+</html>

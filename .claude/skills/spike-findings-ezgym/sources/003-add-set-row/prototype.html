@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spike 003 — Add Set Row</title>
+  <style>
+    :root {
+      --color-bg: #111111;
+      --color-surface: #1a1a1a;
+      --color-border: #333333;
+      --color-text: #f0f0f0;
+      --color-text-secondary: #888888;
+      --color-accent: #3b82f6;
+      --color-destructive: #ef4444;
+      --font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-size-label: 14px;
+      --font-size-body: 16px;
+      --font-weight-regular: 400;
+      --font-weight-semibold: 600;
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --tap-target-min: 44px;
+      --max-width: 480px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-stack);
+      font-size: var(--font-size-body);
+      padding-bottom: 40px;
+    }
+
+    .spike-nav {
+      background: #1a2035;
+      border-bottom: 1px solid #2a3560;
+      padding: var(--space-sm) var(--space-md);
+      font-size: 12px;
+      color: #8899cc;
+    }
+
+    .spike-nav strong { color: #aabbff; }
+
+    .container {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: var(--space-md);
+    }
+
+    h2 { font-size: 18px; margin-bottom: var(--space-md); }
+    h4 { font-size: var(--font-size-label); color: var(--color-text-secondary); margin-bottom: var(--space-sm); }
+
+    /* Workout section (details/summary) */
+    details {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      margin-bottom: var(--space-sm);
+      overflow: hidden;
+    }
+
+    summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-md);
+      cursor: pointer;
+      font-weight: var(--font-weight-semibold);
+      list-style: none;
+      min-height: var(--tap-target-min);
+    }
+
+    summary::-webkit-details-marker { display: none; }
+    .section-title { font-size: var(--font-size-body); }
+    .section-summary { font-size: var(--font-size-label); color: var(--color-text-secondary); }
+
+    .section-content { padding: var(--space-md); padding-top: 0; }
+
+    /* Set rows */
+    .set-row {
+      display: flex;
+      gap: var(--space-sm);
+      align-items: center;
+      margin-bottom: var(--space-sm);
+    }
+
+    .set-label {
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+      min-width: 48px;
+      flex-shrink: 0;
+    }
+
+    input[type="text"] {
+      font-family: inherit;
+      font-size: inherit;
+      color: var(--color-text);
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      padding: var(--space-sm);
+      min-height: var(--tap-target-min);
+    }
+
+    .input-weight { width: 80px; flex-shrink: 0; }
+    .input-reps { width: 60px; flex-shrink: 0; }
+    .input-rpe { width: 52px; flex-shrink: 0; }
+
+    .btn-complete-set {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 16px;
+      min-height: var(--tap-target-min);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--radius-sm);
+      flex-shrink: 0;
+      color: var(--color-text-secondary);
+      font-family: inherit;
+    }
+
+    .set-row--complete .btn-complete-set { color: var(--color-accent); }
+    .set-row--complete { opacity: 0.5; }
+
+    .btn-delete-set {
+      color: var(--color-destructive);
+      background: none;
+      border: none;
+      font-size: 14px;
+      min-height: var(--tap-target-min);
+      cursor: pointer;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--radius-sm);
+      flex-shrink: 0;
+      font-family: inherit;
+    }
+
+    /* ── ADD SET ROW ── */
+    .btn-add-set {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      width: 100%;
+      min-height: var(--tap-target-min);
+      background: none;
+      border: 1px dashed var(--color-border);
+      border-radius: var(--radius-sm);
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-label);
+      font-family: inherit;
+      cursor: pointer;
+      padding: 0 var(--space-sm);
+      margin-bottom: var(--space-sm);
+      text-align: left;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .btn-add-set:hover, .btn-add-set:focus {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+      outline: none;
+    }
+
+    .btn-add-set .add-icon {
+      font-size: 18px;
+      line-height: 1;
+      min-width: 48px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    /* Mark Complete */
+    .btn-mark-complete {
+      width: 100%;
+      min-height: var(--tap-target-min);
+      background: var(--color-surface);
+      color: var(--color-accent);
+      border: 1px solid var(--color-accent);
+      font-weight: var(--font-weight-semibold);
+      font-size: var(--font-size-body);
+      font-family: inherit;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      margin-top: var(--space-md);
+    }
+
+    .section-header-info {
+      font-size: var(--font-size-label);
+      color: var(--color-text-secondary);
+      margin-bottom: var(--space-md);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: var(--space-lg);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #333;
+      color: #fff;
+      padding: var(--space-sm) var(--space-lg);
+      border-radius: var(--radius-md);
+      font-size: var(--font-size-label);
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+    #toast.visible { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<div class="spike-nav">
+  <strong>Spike 003</strong> — Add Set Row · Tap "+ Add set" after any section to append a pre-filled row
+</div>
+
+<div class="container">
+  <h2>Week 4 — Drop Sets</h2>
+
+  <!-- T1 Drop Sets section -->
+  <details open id="section-drops">
+    <summary>
+      <span class="section-title">T1 Drop Sets</span>
+      <span class="section-summary"></span>
+    </summary>
+    <div class="section-content" id="content-drops">
+      <p class="section-header-info">Squat · 3 sets</p>
+      <!-- Sets injected by JS -->
+    </div>
+  </details>
+
+  <!-- T2a Accessory section -->
+  <details open id="section-t2a">
+    <summary>
+      <span class="section-title">T2a Accessory</span>
+      <span class="section-summary"></span>
+    </summary>
+    <div class="section-content" id="content-t2a">
+      <p class="section-header-info">Romanian Deadlift · 4 sets @ 225 lbs</p>
+      <!-- Sets injected by JS -->
+    </div>
+  </details>
+
+  <!-- T3 Superset section -->
+  <details open id="section-t3">
+    <summary>
+      <span class="section-title">T3 Superset</span>
+      <span class="section-summary"></span>
+    </summary>
+    <div class="section-content" id="content-t3">
+      <!-- Sets injected by JS -->
+    </div>
+  </details>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+  // ── Helpers ──
+
+  function makeSetRow(setNumber, weightVal, repsVal, opts = {}) {
+    const row = document.createElement('div');
+    row.className = 'set-row';
+
+    const label = document.createElement('span');
+    label.className = 'set-label';
+    label.textContent = 'Set ' + setNumber;
+    row.appendChild(label);
+
+    if (!opts.noWeight) {
+      const w = document.createElement('input');
+      w.type = 'text'; w.inputMode = 'decimal';
+      w.className = 'input-weight'; w.placeholder = 'lbs';
+      if (weightVal) w.value = weightVal;
+      row.appendChild(w);
+    }
+
+    const r = document.createElement('input');
+    r.type = 'text'; r.inputMode = 'numeric';
+    r.className = 'input-reps'; r.placeholder = 'reps';
+    if (repsVal) r.value = repsVal;
+    row.appendChild(r);
+
+    if (!opts.noRpe) {
+      const rpe = document.createElement('input');
+      rpe.type = 'text'; rpe.inputMode = 'numeric';
+      rpe.className = 'input-rpe'; rpe.placeholder = 'RPE';
+      row.appendChild(rpe);
+    }
+
+    const completeBtn = document.createElement('button');
+    completeBtn.className = 'btn-complete-set';
+    completeBtn.setAttribute('aria-label', 'Mark set complete');
+    completeBtn.textContent = '✓';
+    completeBtn.addEventListener('click', () => row.classList.toggle('set-row--complete'));
+    row.appendChild(completeBtn);
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'btn-delete-set';
+    deleteBtn.setAttribute('aria-label', 'Remove set');
+    deleteBtn.textContent = '✕';
+    deleteBtn.addEventListener('click', () => {
+      const parent = row.parentElement;
+      row.remove();
+      renumberSets(parent);
+    });
+    row.appendChild(deleteBtn);
+
+    return row;
+  }
+
+  function renumberSets(container) {
+    container.querySelectorAll('.set-row').forEach((r, i) => {
+      const lbl = r.querySelector('.set-label');
+      if (lbl && lbl.textContent.startsWith('Set ')) {
+        lbl.textContent = 'Set ' + (i + 1);
+      }
+    });
+  }
+
+  // ── Core: makeAddSetRow ──
+  // Creates the "+ Add set" button that sits just before btn-mark-complete.
+  // On click: reads last set-row's weight+reps, inserts a new set row above itself.
+
+  function makeAddSetRow(contentEl, opts = {}) {
+    const btn = document.createElement('button');
+    btn.className = 'btn-add-set';
+    btn.setAttribute('aria-label', 'Add another set');
+
+    const icon = document.createElement('span');
+    icon.className = 'add-icon';
+    icon.textContent = '+';
+    btn.appendChild(icon);
+
+    const lbl = document.createElement('span');
+    lbl.textContent = 'Add set';
+    btn.appendChild(lbl);
+
+    btn.addEventListener('click', () => {
+      // Find the last set-row in this content section
+      const rows = contentEl.querySelectorAll('.set-row');
+      const lastRow = rows.length > 0 ? rows[rows.length - 1] : null;
+
+      let lastWeight = null;
+      let lastReps = null;
+
+      if (lastRow) {
+        const wInput = lastRow.querySelector('.input-weight');
+        const rInput = lastRow.querySelector('.input-reps');
+        if (wInput && wInput.value) lastWeight = wInput.value;
+        if (rInput && rInput.value) lastReps = rInput.value;
+      }
+
+      const newSetNumber = rows.length + 1;
+      const newRow = makeSetRow(newSetNumber, lastWeight, lastReps, opts);
+
+      // Insert before this button
+      contentEl.insertBefore(newRow, btn);
+
+      // Focus the weight (or reps if no weight) of the new row
+      const focusTarget = newRow.querySelector('.input-weight') || newRow.querySelector('.input-reps');
+      if (focusTarget) focusTarget.focus();
+
+      showToast('Set ' + newSetNumber + ' added' + (lastWeight ? ' · ' + lastWeight + ' lbs' : '') + (lastReps ? ' × ' + lastReps : ''));
+    });
+
+    return btn;
+  }
+
+  // ── Section builders ──
+
+  function buildDropsSection() {
+    const content = document.getElementById('content-drops');
+    const sets = [
+      { weight: '275', reps: '6' },
+      { weight: '255', reps: '8' },
+      { weight: '225', reps: '10' },
+    ];
+    sets.forEach((s, i) => content.appendChild(makeSetRow(i + 1, s.weight, s.reps)));
+    content.appendChild(makeAddSetRow(content));
+
+    const markBtn = document.createElement('button');
+    markBtn.className = 'btn-mark-complete';
+    markBtn.textContent = 'Mark Complete';
+    content.appendChild(markBtn);
+  }
+
+  function buildT2aSection() {
+    const content = document.getElementById('content-t2a');
+    const sets = [
+      { weight: '225', reps: '12' },
+      { weight: '225', reps: '12' },
+      { weight: '225', reps: '11' },
+      { weight: '225', reps: '10' },
+    ];
+    sets.forEach((s, i) => content.appendChild(makeSetRow(i + 1, s.weight, s.reps, { noRpe: true })));
+    content.appendChild(makeAddSetRow(content, { noRpe: true }));
+
+    const markBtn = document.createElement('button');
+    markBtn.className = 'btn-mark-complete';
+    markBtn.textContent = 'Mark Complete';
+    content.appendChild(markBtn);
+  }
+
+  function buildT3Section() {
+    const content = document.getElementById('content-t3');
+
+    const h4a = document.createElement('h4');
+    h4a.textContent = 'Nordic curl negatives';
+    content.appendChild(h4a);
+
+    for (let i = 0; i < 3; i++) {
+      content.appendChild(makeSetRow(i + 1, null, null, { noWeight: true, noRpe: true }));
+    }
+    content.appendChild(makeAddSetRow(content, { noWeight: true, noRpe: true }));
+
+    const divider = document.createElement('div');
+    divider.style.cssText = 'text-align:center;color:var(--color-text-secondary);padding:var(--space-sm) 0;font-size:var(--font-size-label);';
+    divider.textContent = '∼ superset pair ∼';
+    content.appendChild(divider);
+
+    const h4b = document.createElement('h4');
+    h4b.textContent = 'Sissy squat';
+    h4b.style.marginTop = 'var(--space-sm)';
+    content.appendChild(h4b);
+
+    for (let i = 0; i < 3; i++) {
+      content.appendChild(makeSetRow(i + 1, null, null, { noWeight: true, noRpe: true }));
+    }
+
+    // Add-set row for T3b — needs to find only T3b rows (after divider)
+    // We use a scoped add-set that inserts before the mark-complete button
+    const addBtnT3b = document.createElement('button');
+    addBtnT3b.className = 'btn-add-set';
+    addBtnT3b.setAttribute('aria-label', 'Add another set');
+    const icon2 = document.createElement('span');
+    icon2.className = 'add-icon'; icon2.textContent = '+';
+    addBtnT3b.appendChild(icon2);
+    const lbl2 = document.createElement('span');
+    lbl2.textContent = 'Add set';
+    addBtnT3b.appendChild(lbl2);
+    addBtnT3b.addEventListener('click', () => {
+      // Count set-rows after the divider (T3b rows)
+      const allRows = Array.from(content.querySelectorAll('.set-row'));
+      const dividerEl = content.querySelector('div[style*="superset"]');
+      const t3bRows = dividerEl
+        ? allRows.filter(r => r.compareDocumentPosition(dividerEl) & Node.DOCUMENT_POSITION_PRECEDING)
+        : [];
+      const newSet = makeSetRow(t3bRows.length + 1, null, null, { noWeight: true, noRpe: true });
+      content.insertBefore(newSet, addBtnT3b);
+      const f = newSet.querySelector('.input-reps');
+      if (f) f.focus();
+      showToast('T3b Set ' + (t3bRows.length + 1) + ' added');
+    });
+    content.appendChild(addBtnT3b);
+
+    const markBtn = document.createElement('button');
+    markBtn.className = 'btn-mark-complete';
+    markBtn.textContent = 'Mark Complete';
+    content.appendChild(markBtn);
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('visible');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('visible'), 2000);
+  }
+
+  buildDropsSection();
+  buildT2aSection();
+  buildT3Section();
+</script>
+</body>
+</html>
