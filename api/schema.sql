@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS blocks (
     current_week        INTEGER NOT NULL DEFAULT 1,
     block_number        INTEGER NOT NULL DEFAULT 1,
     parent_run_id       INTEGER,
-    status              TEXT NOT NULL DEFAULT 'active',
+    status              TEXT NOT NULL DEFAULT 'active',  -- 'active' | 'completed' | 'abandoned'
     tm_squat            INTEGER NOT NULL,
     tm_bench            INTEGER NOT NULL,
     tm_deadlift         INTEGER NOT NULL,

@@ -12,6 +12,8 @@ Exported functions:
   get_completed_days(block_id: int, week: int) -> list[int]
   advance_week(block_id: int) -> dict
   complete_block(block_id: int) -> dict
+  rewind_week(block_id: int) -> dict
+  restart_block(block_id: int) -> dict
   update_t2a_tms(block_id: int, t2a_tms: dict) -> dict
   row_to_dict(row) -> dict
 """
@@ -233,6 +235,150 @@ def complete_block(block_id: int) -> dict:
             "SELECT * FROM blocks WHERE id = ?", (block_id,)
         ).fetchone()
         return row_to_dict(row)
+    finally:
+        conn.close()
+
+
+def rewind_week(block_id: int) -> dict:
+    """Decrement the block's current_week by 1, guarded against going below week 1.
+
+    No data deletion — workouts already logged for the rewound week remain in
+    the database as historical records. The 4-day completeness guard used by
+    advance_week does NOT apply here; rewind is unconditional.
+
+    Args:
+        block_id: The block's primary key.
+
+    Returns:
+        The updated block as a dict.
+
+    Raises:
+        ValueError: if the block is not found.
+        ValueError: if current_week is already 1 (cannot rewind further).
+    """
+    block = get_block(block_id)
+    if block is None:
+        raise ValueError(f"block {block_id} not found")
+
+    if block["current_week"] <= 1:
+        raise ValueError("already at week 1 — cannot rewind further")
+
+    new_week = block["current_week"] - 1
+    conn = db.get_connection()
+    try:
+        conn.execute(
+            "UPDATE blocks SET current_week = ? WHERE id = ?",
+            (new_week, block_id),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT * FROM blocks WHERE id = ?", (block_id,)
+        ).fetchone()
+        return row_to_dict(row)
+    finally:
+        conn.close()
+
+
+def restart_block(block_id: int) -> dict:
+    """Close the current block as 'abandoned' and open a new active block at week 1.
+
+    Both the abandon UPDATE and the new-block INSERT run on a SINGLE connection
+    inside ONE transaction — if the INSERT fails, the abandon UPDATE is rolled
+    back so the old block stays 'active'. Do NOT call create_block() here (it
+    opens its own connection, breaking atomicity).
+
+    The new block inherits all TM and exercise columns from the abandoned block.
+    Its parent_run_id is set to the abandoned block's id.
+
+    Args:
+        block_id: The block's primary key.
+
+    Returns:
+        The newly created block as a dict.
+
+    Raises:
+        ValueError: if the block is not found.
+    """
+    abandoned_at = datetime.now(timezone.utc).isoformat()
+    started_at = abandoned_at  # same timestamp for simplicity
+    conn = db.get_connection()
+    try:
+        row = conn.execute(
+            "SELECT * FROM blocks WHERE id = ?", (block_id,)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"block {block_id} not found")
+
+        old = row_to_dict(row)
+
+        # Step 1: abandon the existing block
+        conn.execute(
+            """
+            UPDATE blocks
+            SET status='abandoned', completed_at=?
+            WHERE id=?
+            """,
+            (abandoned_at, block_id),
+        )
+
+        # Step 2: insert the new block with copied TMs and exercises
+        cursor = conn.execute(
+            """
+            INSERT INTO blocks (
+                started_at, completed_at, current_week, block_number,
+                parent_run_id, status,
+                tm_squat, tm_bench, tm_deadlift, tm_ohp,
+                t2a_tm_rdl, t2a_tm_bss, t2a_tm_db_bench, t2a_tm_db_ohp,
+                exercise_t1_squat, exercise_t1_bench, exercise_t1_deadlift, exercise_t1_ohp,
+                exercise_t2a_rdl, exercise_t2a_bss, exercise_t2a_db_bench, exercise_t2a_db_ohp,
+                exercise_t3a_squat, exercise_t3b_squat,
+                exercise_t3a_bench, exercise_t3b_bench,
+                exercise_t3a_deadlift, exercise_t3b_deadlift,
+                exercise_t3a_ohp, exercise_t3b_ohp
+            ) VALUES (?, NULL, 1, 1, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?,
+                      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                started_at,
+                old["id"],
+                old["tm_squat"],
+                old["tm_bench"],
+                old["tm_deadlift"],
+                old["tm_ohp"],
+                old["t2a_tm_rdl"],
+                old["t2a_tm_bss"],
+                old["t2a_tm_db_bench"],
+                old["t2a_tm_db_ohp"],
+                old["exercise_t1_squat"],
+                old["exercise_t1_bench"],
+                old["exercise_t1_deadlift"],
+                old["exercise_t1_ohp"],
+                old["exercise_t2a_rdl"],
+                old["exercise_t2a_bss"],
+                old["exercise_t2a_db_bench"],
+                old["exercise_t2a_db_ohp"],
+                old["exercise_t3a_squat"],
+                old["exercise_t3b_squat"],
+                old["exercise_t3a_bench"],
+                old["exercise_t3b_bench"],
+                old["exercise_t3a_deadlift"],
+                old["exercise_t3b_deadlift"],
+                old["exercise_t3a_ohp"],
+                old["exercise_t3b_ohp"],
+            ),
+        )
+        new_id = cursor.lastrowid
+
+        # Step 3: single commit for both operations
+        conn.commit()
+
+        new_row = conn.execute(
+            "SELECT * FROM blocks WHERE id = ?", (new_id,)
+        ).fetchone()
+        return row_to_dict(new_row)
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
