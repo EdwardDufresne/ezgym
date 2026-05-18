@@ -10,6 +10,11 @@ Exported functions:
   update_rep_maxes(conn, workout_id, block_id, lift, t1_sets) -> list[dict]
   get_alltime_rm(conn, lift, reps) -> float | None
   get_block_rm(conn, block_id, lift, reps) -> float | None
+  get_workout_sets(workout_id: int) -> dict
+  update_set(set_type: str, set_id: int, weight: float, reps_actual: int) -> dict
+  delete_set(set_type: str, set_id: int) -> dict
+  delete_workout(workout_id: int) -> dict
+  _recalculate_rep_maxes(conn, block_id: int, lift: str, reps: int) -> None
 """
 
 from datetime import datetime, timezone
@@ -18,6 +23,10 @@ import db
 
 # Rep ranges eligible for rep-max tracking (requirements.md lines 213-221)
 _RM_REPS = {1, 2, 3, 4, 5, 6, 8, 10}
+
+# Allowlist mapping set_type string to the actual table name (T-07-04: SQL injection guard)
+# Dynamic table names MUST ONLY come from this dict — never from raw user input.
+VALID_SET_TYPES = {'t1': 't1_sets', 't2a': 't2a_sets', 't3': 't3_sets'}
 
 
 def get_alltime_rm(conn, lift: str, reps: int) -> float | None:
@@ -332,6 +341,358 @@ def save_workout(payload: dict) -> dict:
             "new_alltime_prs": new_alltime_prs,
             "new_block_prs": new_block_prs,
         }
+
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Phase 7: Set / workout history management (D-06, D-11, D-12, D-13)
+# ---------------------------------------------------------------------------
+
+
+def get_workout_sets(workout_id: int) -> dict:
+    """Return all three set tiers for a single workout, plus workout metadata.
+
+    Used by the Workout Detail view (Plan 03) to display the title and inline
+    set list. Includes week, day, lift, logged_at from the workouts row.
+
+    Args:
+        workout_id: Primary key of the workout row.
+
+    Returns:
+        dict with keys workout_id, week, day, lift, logged_at,
+        t1_sets (list[dict]), t2a_sets (list[dict]), t3_sets (list[dict]).
+
+    Raises:
+        ValueError: if the workout_id does not exist ("workout not found").
+    """
+    conn = db.get_connection()
+    try:
+        workout = conn.execute(
+            "SELECT * FROM workouts WHERE id = ?", (workout_id,)
+        ).fetchone()
+        if workout is None:
+            raise ValueError(f"workout {workout_id} not found")
+
+        t1_rows = conn.execute(
+            "SELECT * FROM t1_sets WHERE workout_id = ? ORDER BY set_number",
+            (workout_id,),
+        ).fetchall()
+        t2a_rows = conn.execute(
+            "SELECT * FROM t2a_sets WHERE workout_id = ? ORDER BY id",
+            (workout_id,),
+        ).fetchall()
+        t3_rows = conn.execute(
+            "SELECT * FROM t3_sets WHERE workout_id = ? ORDER BY set_number",
+            (workout_id,),
+        ).fetchall()
+
+        return {
+            "workout_id": workout_id,
+            "week": workout["week"],
+            "day": workout["day"],
+            "lift": workout["lift"],
+            "logged_at": workout["logged_at"],
+            "t1_sets": [dict(r) for r in t1_rows],
+            "t2a_sets": [dict(r) for r in t2a_rows],
+            "t3_sets": [dict(r) for r in t3_rows],
+        }
+    finally:
+        conn.close()
+
+
+def _refresh_alltime(conn, lift: str, reps: int) -> None:
+    """Re-derive is_alltime across all remaining rep_maxes rows for a lift/reps pair.
+
+    Called when the current all-time record for a lift/reps is removed (because the
+    deleted/edited set was the only all-time holder). Scans all remaining rep_maxes
+    rows for that lift+reps, finds the global max, and sets its is_alltime=1 while
+    clearing all others.
+
+    Accepts caller's open connection — never commits or closes.
+    """
+    # Clear all is_alltime flags for this lift/reps first
+    conn.execute(
+        "UPDATE rep_maxes SET is_alltime = 0 WHERE lift = ? AND reps = ?",
+        (lift, reps),
+    )
+    # Find the new global max across all blocks
+    best = conn.execute(
+        """
+        SELECT id, MAX(weight) AS weight FROM rep_maxes
+        WHERE lift = ? AND reps = ?
+        """,
+        (lift, reps),
+    ).fetchone()
+    if best and best["id"] is not None:
+        conn.execute(
+            "UPDATE rep_maxes SET is_alltime = 1 WHERE id = ?",
+            (best["id"],),
+        )
+
+
+def _recalculate_rep_maxes(conn, block_id: int, lift: str, reps: int) -> None:
+    """Full rescan: rebuild rep_maxes for a specific block/lift/reps combination.
+
+    After any mutation to t1_sets (edit weight or delete), this function:
+    1. Deletes the rep_maxes row for this block+lift+reps (if any).
+    2. Re-queries all surviving t1_sets of type 'rm_attempt' for this block+lift+reps.
+    3. If no surviving set exists, calls _refresh_alltime() to re-derive is_alltime
+       across remaining blocks and returns.
+    4. Otherwise re-inserts one rep_maxes row with the new max weight, computing
+       is_alltime correctly against the current global best.
+
+    Accepts caller's open connection — never commits or closes (T-07-06: atomicity).
+
+    Args:
+        conn: An open sqlite3 connection (caller-owned).
+        block_id: The block's primary key.
+        lift: Lift name (squat, bench, deadlift, ohp).
+        reps: The rep target to recalculate (the reps_actual dimension).
+    """
+    # Step 1: Delete this block's rep_maxes row for this lift/reps
+    conn.execute(
+        "DELETE FROM rep_maxes WHERE block_id = ? AND lift = ? AND reps = ?",
+        (block_id, lift, reps),
+    )
+
+    # Step 2: Find max weight across all surviving t1_sets for this block+lift+reps
+    row = conn.execute(
+        """
+        SELECT ts.weight, ts.workout_id
+        FROM t1_sets ts
+        JOIN workouts w ON w.id = ts.workout_id
+        WHERE w.block_id = ? AND w.lift = ? AND ts.reps_actual = ?
+          AND ts.set_type = 'rm_attempt'
+        ORDER BY ts.weight DESC
+        LIMIT 1
+        """,
+        (block_id, lift, reps),
+    ).fetchone()
+
+    if row is None:
+        # No remaining records for this block+lift+reps — refresh alltime across other blocks
+        _refresh_alltime(conn, lift, reps)
+        return
+
+    new_best = float(row["weight"])
+    workout_id = row["workout_id"]
+    logged_at = datetime.now(timezone.utc).isoformat()
+
+    # Step 3: Determine is_alltime against the current global best
+    current_alltime = conn.execute(
+        """
+        SELECT id, weight FROM rep_maxes
+        WHERE lift = ? AND reps = ? AND is_alltime = 1
+        ORDER BY weight DESC
+        LIMIT 1
+        """,
+        (lift, reps),
+    ).fetchone()
+
+    is_alltime = 0
+    if current_alltime is None:
+        # No other block has a record for this lift/reps — this is the new all-time
+        is_alltime = 1
+    elif new_best >= float(current_alltime["weight"]):
+        # New best ties or beats the current all-time — demote the old holder
+        conn.execute(
+            "UPDATE rep_maxes SET is_alltime = 0 WHERE id = ?",
+            (current_alltime["id"],),
+        )
+        is_alltime = 1
+
+    # Step 4: Re-insert one rep_maxes row for this block+lift+reps
+    conn.execute(
+        """
+        INSERT INTO rep_maxes (block_id, lift, reps, weight, logged_at, workout_id, is_alltime)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (block_id, lift, reps, new_best, logged_at, workout_id, is_alltime),
+    )
+
+
+def update_set(set_type: str, set_id: int, weight: float, reps_actual: int) -> dict:
+    """Update the weight and reps_actual for an individual set row.
+
+    If set_type is 't1', triggers a full PR recalculation (_recalculate_rep_maxes)
+    for the affected lift and rep target within the same transaction.
+
+    Args:
+        set_type: One of 't1', 't2a', 't3' — validated against VALID_SET_TYPES.
+        set_id: Primary key of the set row.
+        weight: New weight value (must be > 0).
+        reps_actual: New reps_actual value (must be > 0).
+
+    Returns:
+        dict: The updated set row.
+
+    Raises:
+        ValueError: "invalid set type" if set_type not in VALID_SET_TYPES.
+        ValueError: "set not found" if the set row does not exist.
+    """
+    if set_type not in VALID_SET_TYPES:
+        raise ValueError("invalid set type")
+    table = VALID_SET_TYPES[set_type]
+
+    conn = db.get_connection()
+    try:
+        # Load the existing set row
+        set_row = conn.execute(
+            f"SELECT * FROM {table} WHERE id = ?",  # noqa: S608 — table from allowlist
+            (set_id,),
+        ).fetchone()
+        if set_row is None:
+            raise ValueError(f"set {set_id} not found")
+
+        # Load parent workout row for lift and block_id (needed for PR recalculation)
+        workout = conn.execute(
+            "SELECT * FROM workouts WHERE id = ?", (set_row["workout_id"],)
+        ).fetchone()
+
+        # Update weight and reps_actual
+        conn.execute(
+            f"UPDATE {table} SET weight = ?, reps_actual = ? WHERE id = ?",  # noqa: S608
+            (weight, reps_actual, set_id),
+        )
+
+        # PR recalculation only applies to T1 sets (D-11, D-12)
+        if set_type == 't1':
+            _recalculate_rep_maxes(conn, workout["block_id"], workout["lift"], reps_actual)
+
+        conn.commit()
+
+        # Fetch and return the updated row
+        updated = conn.execute(
+            f"SELECT * FROM {table} WHERE id = ?",  # noqa: S608
+            (set_id,),
+        ).fetchone()
+        return dict(updated)
+
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def delete_set(set_type: str, set_id: int) -> dict:
+    """Delete an individual set row.
+
+    CRITICAL: reads reps_actual from the set row BEFORE deleting, since the value
+    is needed to know which rep-target's rep_maxes to recalculate after deletion
+    (RESEARCH.md Pitfall 6 — cannot read after delete).
+
+    If set_type is 't1', triggers a full PR recalculation (_recalculate_rep_maxes)
+    for the affected lift and rep target within the same transaction.
+
+    Args:
+        set_type: One of 't1', 't2a', 't3' — validated against VALID_SET_TYPES.
+        set_id: Primary key of the set row.
+
+    Returns:
+        dict: {"deleted": True, "id": set_id}
+
+    Raises:
+        ValueError: "invalid set type" if set_type not in VALID_SET_TYPES.
+        ValueError: "set not found" if the set row does not exist.
+    """
+    if set_type not in VALID_SET_TYPES:
+        raise ValueError("invalid set type")
+    table = VALID_SET_TYPES[set_type]
+
+    conn = db.get_connection()
+    try:
+        # MUST read the set row BEFORE deleting — reps_actual is gone after DELETE
+        set_row = conn.execute(
+            f"SELECT * FROM {table} WHERE id = ?",  # noqa: S608 — table from allowlist
+            (set_id,),
+        ).fetchone()
+        if set_row is None:
+            raise ValueError(f"set {set_id} not found")
+
+        reps_actual = set_row["reps_actual"]
+        workout_id = set_row["workout_id"]
+
+        # Load parent workout row for lift and block_id (needed for PR recalculation)
+        workout = conn.execute(
+            "SELECT * FROM workouts WHERE id = ?", (workout_id,)
+        ).fetchone()
+
+        # Delete the set row
+        conn.execute(
+            f"DELETE FROM {table} WHERE id = ?",  # noqa: S608
+            (set_id,),
+        )
+
+        # PR recalculation only applies to T1 sets (D-11, D-12, D-13)
+        if set_type == 't1':
+            _recalculate_rep_maxes(conn, workout["block_id"], workout["lift"], reps_actual)
+
+        conn.commit()
+        return {"deleted": True, "id": set_id}
+
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def delete_workout(workout_id: int) -> dict:
+    """Delete a workout and all its child set rows, recalculating rep_maxes.
+
+    Collects the distinct reps_actual values from t1_sets BEFORE deletion (since
+    those values are needed to determine which rep-target PRs to recalculate).
+    Then deletes all child set rows and the workout row in a single transaction,
+    recalculating rep_maxes for each affected reps value.
+
+    Args:
+        workout_id: Primary key of the workout row.
+
+    Returns:
+        dict: {"deleted": True, "id": workout_id}
+
+    Raises:
+        ValueError: "workout not found" if the workout row does not exist.
+    """
+    conn = db.get_connection()
+    try:
+        # Load the workout row for lift and block_id
+        workout = conn.execute(
+            "SELECT * FROM workouts WHERE id = ?", (workout_id,)
+        ).fetchone()
+        if workout is None:
+            raise ValueError(f"workout {workout_id} not found")
+
+        block_id = workout["block_id"]
+        lift = workout["lift"]
+
+        # Collect distinct reps_actual from t1_sets BEFORE deletion
+        reps_rows = conn.execute(
+            "SELECT DISTINCT reps_actual FROM t1_sets WHERE workout_id = ?",
+            (workout_id,),
+        ).fetchall()
+        reps_targets = [row["reps_actual"] for row in reps_rows]
+
+        # Delete all child set rows
+        conn.execute("DELETE FROM t1_sets WHERE workout_id = ?", (workout_id,))
+        conn.execute("DELETE FROM t2a_sets WHERE workout_id = ?", (workout_id,))
+        conn.execute("DELETE FROM t3_sets WHERE workout_id = ?", (workout_id,))
+
+        # Delete the workout row itself
+        conn.execute("DELETE FROM workouts WHERE id = ?", (workout_id,))
+
+        # Recalculate rep_maxes for each affected reps target (D-11, D-13)
+        for reps in reps_targets:
+            _recalculate_rep_maxes(conn, block_id, lift, reps)
+
+        conn.commit()
+        return {"deleted": True, "id": workout_id}
 
     except Exception:
         conn.rollback()
