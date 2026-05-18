@@ -98,4 +98,15 @@ Plans:
 
 ## Backlog
 
-_(empty)_
+### Phase 999: T1 Work-Up Flow *(BACKLOG)*
+
+**Goal:** Replace the three-section T1 UI (Warm-Up / RM Attempt / Drop Sets) with two sections — a free-form "Work Up to NRM" section with a ★ star toggle to mark the RM attempt, and a Drop/Working Sets section that auto-calculates weight from the starred row. Fix T1_TABLE week 6 (`find_rm: None`) so week 6 suppresses all T1/T2a sections.
+**Source:** Spikes 001-work-up-rm-ux, 002-program-table-corrections, 003-drop-weight-rm-linkage (all VALIDATED)
+**Reference:** `.claude/skills/spike-findings-ezgym/references/t1-work-up-flow.md`
+**Context:** `.planning/phases/999-t1-work-up-flow/999-CONTEXT.md`
+
+### Phase 1000: Settings Program Blurb *(BACKLOG)*
+
+**Goal:** Add a program description section to the Settings screen — a brief summary of what Jacked & Tan 2.0 is and how the 12-week block structure works, so users have in-app reference without leaving the screen.
+**Source:** Spike 006-settings-program-blurb (prototype only, no verdict)
+**Context:** `.planning/phases/1000-settings-program-blurb/1000-CONTEXT.md`
