@@ -46,10 +46,22 @@ Plans:
 **Plans:** 4 plans
 
 Plans:
+**Wave 1**
 - [ ] 07-01-PLAN.md — Backend: rewind-week + restart-block endpoints, abandoned block status
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 07-02-PLAN.md — Backend: set edit/delete + delete-workout endpoints, PR recalculation helper
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 07-03-PLAN.md — Frontend: Workout Detail view, inline edit/delete, reusable confirm dialog, Block History drill-in
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 07-04-PLAN.md — Frontend: "Manage this block" collapsible section with confirmation-gated restart controls
+
+**Cross-cutting constraints:**
+- All mutating frontend calls route through `apiWrite()` (write queue integration, Phase 4)
+- All destructive actions require `showConfirmDialog` confirmation before execution (D-10)
+- Any T1 set mutation must trigger `_recalculate_rep_maxes()` within the same transaction (D-11–D-13)
 
 ---
 

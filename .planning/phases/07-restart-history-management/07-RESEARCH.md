@@ -615,21 +615,24 @@ def update_rep_maxes(conn, workout_id, block_id, lift, t1_sets) -> list[dict]:
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Should `DELETE /api/v1/workouts/{id}` be in scope?**
    - What we know: The UI-SPEC copywriting table includes "delete workout" in error copy. The CONTEXT.md does not explicitly list a "delete workout" endpoint but D-06 says "every individual set record is independently deletable." Deleting all sets from a workout would leave an empty workout row.
    - What's unclear: Is deleting an entire workout (all sets at once) a planned capability for Phase 7, or is it emergent (delete all sets = de facto empty workout)?
    - Recommendation: Implement `DELETE /api/v1/workouts/{id}` as a convenience endpoint that deletes the workout row + all child set rows. The UI-SPEC error copy references "delete workout" suggesting it is intended.
+   - RESOLVED: Yes, `DELETE /api/v1/workouts/{id}` is in scope. Implemented in Plan 02 (API endpoint) and Plan 03 (frontend "Delete Workout" button in Workout Detail view, gated by showConfirmDialog per D-10).
 
 2. **Workout metadata in sets fetch response**
    - What we know: `GET /api/v1/workouts/{id}/sets` needs to return enough for the Workout Detail view title ("Week 3 — Squat Day").
    - What's unclear: Should the endpoint JOIN and return the workout row (week, day, lift, logged_at) alongside the sets, or does the frontend derive the title from data it already has (from the block history card)?
    - Recommendation: Include workout metadata in the response — safer than relying on JS state to carry it through navigation.
+   - RESOLVED: Workout metadata (week, day, lift, logged_at) is included in the `GET /api/v1/workouts/{id}/sets` response body. Implemented in Plan 02 Task 1 and consumed in Plan 03 Task 2.
 
 3. **`rewind_week` guard: minimum week boundary**
    - What we know: D-03 says rewind decrements `current_week` by 1. CONTEXT.md does not specify what happens if `current_week` is already 1.
    - Recommendation: Return HTTP 409 if `current_week <= 1` — same pattern as `advance_week`'s incomplete-week guard. The frontend "Rewind week" button should be hidden or disabled at week 1.
+   - RESOLVED: `rewind_week()` returns HTTP 409 with `{"error": "already at week 1", "code": "WEEK_BOUNDARY"}` when `current_week <= 1`. Frontend "Rewind week" button is disabled/hidden when `currentWeek <= 1`. Implemented in Plans 01 and 04.
 
 ---
 
