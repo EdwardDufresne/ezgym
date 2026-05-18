@@ -422,6 +422,11 @@
     #customize-exercises[open] > summary::before { content: '▾ '; }
     #customize-exercises[open] > summary { margin-bottom: var(--space-sm); }
 
+    #manage-block-details > summary::-webkit-details-marker { display: none; }
+    #manage-block-details > summary::before { content: '▸ '; }
+    #manage-block-details[open] > summary::before { content: '▾ '; }
+    #manage-block-details[open] > summary { margin-bottom: var(--space-sm); }
+
     .form-section-title {
       font-size: var(--font-size-label);
       font-weight: var(--font-weight-semibold);
@@ -1418,6 +1423,17 @@
           </table>
         </div>
       </div>
+      <div id="manage-block-section" style="margin-top:var(--space-xl);">
+        <hr style="border-color:var(--color-border); margin-bottom:var(--space-lg);">
+        <details id="manage-block-details">
+          <summary class="form-section-title" style="cursor:pointer; list-style:none; padding:var(--space-sm) 0;">Manage this block</summary>
+          <div style="display:flex; flex-direction:column; gap:var(--space-sm); margin-top:var(--space-md);">
+            <button id="btn-rewind-week" class="btn-secondary" style="min-height:44px;">Rewind week</button>
+            <button id="btn-restart-block" class="btn-secondary" style="min-height:44px;">Restart block</button>
+            <button id="btn-restart-cycle" class="btn-secondary" style="min-height:44px;">Restart full program</button>
+          </div>
+        </details>
+      </div>
       <div id="block-summary-footer" style="margin-top:var(--space-xl);display:none;">
         <button id="btn-start-new-block" class="btn-primary" style="min-height:44px;">Start new block</button>
       </div>
@@ -1434,6 +1450,20 @@
         <h2>Block History</h2>
       </div>
       <div id="block-history-list"></div>
+    </div>
+  </div>
+
+  <!-- Workout Detail View -->
+  <div id="view-workout-detail" class="view">
+    <div class="container">
+      <div class="back-row">
+        <button id="btn-workout-detail-back" class="btn-back">&#8592; Back</button>
+      </div>
+      <div class="block-history-header">
+        <h2 id="workout-detail-title"></h2>
+        <p class="block-summary-subtitle" id="workout-detail-date"></p>
+      </div>
+      <div id="workout-detail-sets"></div>
     </div>
   </div>
 
@@ -1485,6 +1515,18 @@
       <div class="modal-actions">
         <button id="btn-modal-confirm" class="btn-primary">Start Again</button>
         <button id="btn-modal-keep" class="btn-secondary">Keep Current Workout</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Reusable Confirmation Dialog (Phase 7 — restart, rewind, delete set, delete workout) -->
+  <dialog id="modal-confirm-action">
+    <div class="modal-content">
+      <h2 id="modal-confirm-title"></h2>
+      <p id="modal-confirm-body-text" style="color:var(--color-text-secondary);"></p>
+      <div class="modal-actions">
+        <button id="btn-modal-confirm-action" class="btn-primary"></button>
+        <button id="btn-modal-cancel-action" class="btn-secondary">Cancel</button>
       </div>
     </div>
   </dialog>
@@ -1736,7 +1778,7 @@
         const response = await fetch(url, {
           method,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+          body: body !== null && body !== undefined ? JSON.stringify(body) : undefined,
         });
         if (!response.ok) {
           let detail;
@@ -1906,7 +1948,7 @@
     /* ============================
        MODULE: Navigation
        ============================ */
-    const VIEWS = ['home', 'workout', 'settings', 'restart', 'pr-board', 'block-summary', 'block-history'];
+    const VIEWS = ['home', 'workout', 'settings', 'restart', 'pr-board', 'block-summary', 'block-history', 'workout-detail'];
 
     let pendingDay = null;
 
@@ -3354,7 +3396,11 @@
       return months[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
     }
 
+    let _summaryBlockId = null;
+    let _summaryCurrentWeek = null;
+
     async function showBlockSummary(blockId, fromCompletion) {
+      _summaryBlockId = blockId;
       document.getElementById('view-block-summary').classList.add('active');
       showView('block-summary');
 
@@ -3381,6 +3427,7 @@
       }
 
       const isCompleted = summary.completed_at != null;
+      _summaryCurrentWeek = summary.current_week;
 
       // Header
       if (isCompleted) {
@@ -3484,6 +3531,82 @@
     });
 
     /* ============================
+       MODULE: Manage Block (Plan 04)
+       ============================ */
+    document.getElementById('btn-rewind-week').addEventListener('click', () => {
+      if (!_summaryBlockId || !_summaryCurrentWeek) return;
+      const targetWeek = _summaryCurrentWeek - 1;
+      showConfirmDialog({
+        title: 'Rewind to previous week?',
+        body: 'Week ' + targetWeek + ' will become active again. Workouts already logged for week ' + targetWeek + ' are kept.',
+        confirmLabel: 'Rewind Week',
+        isDestructive: false,
+        onConfirm: async () => {
+          try {
+            const resp = await apiWrite('/api/v1/blocks/' + _summaryBlockId + '/rewind-week', 'PUT', null);
+            if (resp) {
+              await renderHome();
+              showView('home');
+              showToast('Rewound to week ' + targetWeek + '.', 'success');
+            } else {
+              showToast('Failed to rewind. Check connection and try again.');
+            }
+          } catch {
+            showToast('Failed to rewind. Check connection and try again.');
+          }
+        }
+      });
+    });
+
+    document.getElementById('btn-restart-block').addEventListener('click', () => {
+      if (!_summaryBlockId) return;
+      showConfirmDialog({
+        title: 'Restart this block?',
+        body: 'A new block will start at week 1 with your current training maxes. This block will be marked as abandoned — nothing is deleted.',
+        confirmLabel: 'Restart Block',
+        isDestructive: false,
+        onConfirm: async () => {
+          try {
+            const resp = await apiWrite('/api/v1/blocks/' + _summaryBlockId + '/restart', 'POST', null);
+            if (resp) {
+              await renderHome();
+              showView('home');
+              showToast('Block restarted. Starting week 1.', 'success');
+            } else {
+              showToast('Failed to restart. Check connection and try again.');
+            }
+          } catch {
+            showToast('Failed to restart. Check connection and try again.');
+          }
+        }
+      });
+    });
+
+    document.getElementById('btn-restart-cycle').addEventListener('click', () => {
+      if (!_summaryBlockId) return;
+      showConfirmDialog({
+        title: 'Restart full program?',
+        body: 'A new block will start at week 1 with your current training maxes. This block will be marked as abandoned — nothing is deleted.',
+        confirmLabel: 'Restart Program',
+        isDestructive: false,
+        onConfirm: async () => {
+          try {
+            const resp = await apiWrite('/api/v1/blocks/' + _summaryBlockId + '/restart', 'POST', null);
+            if (resp) {
+              await renderHome();
+              showView('home');
+              showToast('Block restarted. Starting week 1.', 'success');
+            } else {
+              showToast('Failed to restart. Check connection and try again.');
+            }
+          } catch {
+            showToast('Failed to restart. Check connection and try again.');
+          }
+        }
+      });
+    });
+
+    /* ============================
        MODULE: Block History View
        ============================ */
     function formatBlockRange(startedAt, completedAt) {
@@ -3505,6 +3628,248 @@
       return label + ': ' + (parts.length ? parts.join(' / ') + ' lbs' : '—');
     }
 
+    /* ============================
+       MODULE: Confirmation Dialog (Plan 03)
+       ============================ */
+    function showConfirmDialog({ title, body, confirmLabel, isDestructive, onConfirm }) {
+      document.getElementById('modal-confirm-title').textContent = title;
+      document.getElementById('modal-confirm-body-text').textContent = body;
+      const btn = document.getElementById('btn-modal-confirm-action');
+      btn.textContent = confirmLabel;
+      btn.className = isDestructive ? 'btn-destructive' : 'btn-primary';
+      btn.onclick = () => {
+        document.getElementById('modal-confirm-action').close();
+        onConfirm();
+      };
+      document.getElementById('btn-modal-cancel-action').onclick = () => {
+        document.getElementById('modal-confirm-action').close();
+      };
+      document.getElementById('modal-confirm-action').showModal();
+    }
+
+    /* ============================
+       MODULE: Workout Detail View (Plan 03)
+       ============================ */
+    document.getElementById('btn-workout-detail-back').addEventListener('click', () => {
+      showView('block-history');
+    });
+
+    async function openWorkoutDetail(workoutId) {
+      showView('workout-detail');
+      const setsEl = document.getElementById('workout-detail-sets');
+      const titleEl = document.getElementById('workout-detail-title');
+      const dateEl = document.getElementById('workout-detail-date');
+
+      setsEl.innerHTML = '<p style="color:var(--color-text-secondary);">Loading...</p>';
+      titleEl.textContent = '';
+      dateEl.textContent = '';
+
+      let data;
+      try {
+        data = await apiFetch('/api/v1/workouts/' + workoutId + '/sets');
+      } catch {
+        setsEl.innerHTML = '<p style="color:var(--color-text-secondary);">Couldn\'t load sets. Check your connection and try refreshing.</p>';
+        showToast("Couldn't load data. Check your connection and try refreshing.");
+        return;
+      }
+
+      const liftNames = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift', ohp: 'OHP' };
+      titleEl.textContent = 'Week ' + data.week + ' — ' + (liftNames[data.lift] || data.lift || '') + ' Day';
+
+      if (data.logged_at) {
+        const d = new Date(data.logged_at);
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        dateEl.textContent = months[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
+      }
+
+      setsEl.innerHTML = '';
+      let currentEditRow = null;
+
+      function renderSetRow(setData, type, displayNum) {
+        const row = document.createElement('div');
+        row.className = 'set-row';
+
+        const label = document.createElement('span');
+        label.className = 'set-label';
+        label.textContent = 'Set ' + displayNum;
+
+        const weightDisplay = document.createElement('span');
+        weightDisplay.textContent = (setData.weight != null ? setData.weight : '—') + ' lbs';
+
+        const repsDisplay = document.createElement('span');
+        repsDisplay.textContent = '× ' + (setData.reps_actual != null ? setData.reps_actual : '—');
+
+        const actionsDiv = document.createElement('div');
+        actionsDiv.style.cssText = 'display:flex; gap:var(--space-xs); margin-left:auto;';
+
+        if (type === 't1' || type === 't2a') {
+          const editBtn = document.createElement('button');
+          editBtn.className = 'btn-icon';
+          editBtn.setAttribute('aria-label', 'Edit set ' + displayNum);
+          editBtn.textContent = '✎';
+
+          editBtn.addEventListener('click', () => {
+            if (currentEditRow && currentEditRow !== row) {
+              currentEditRow._revert();
+            }
+            if (currentEditRow === row) return;
+            currentEditRow = row;
+
+            weightDisplay.style.display = 'none';
+            repsDisplay.style.display = 'none';
+            actionsDiv.style.display = 'none';
+
+            const wInput = document.createElement('input');
+            wInput.className = 'input-weight';
+            wInput.type = 'text';
+            wInput.inputMode = 'decimal';
+            wInput.value = setData.weight != null ? setData.weight : '';
+            wInput.style.cssText = 'width:70px;';
+
+            const rInput = document.createElement('input');
+            rInput.className = 'input-reps';
+            rInput.type = 'text';
+            rInput.inputMode = 'numeric';
+            rInput.value = setData.reps_actual != null ? setData.reps_actual : '';
+            rInput.style.cssText = 'width:50px;';
+
+            const saveBtn = document.createElement('button');
+            saveBtn.className = 'btn-primary';
+            saveBtn.style.cssText = 'min-height:44px; padding:var(--space-xs) var(--space-md);';
+            saveBtn.textContent = 'Save Set';
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.className = 'btn-secondary';
+            cancelBtn.style.cssText = 'min-height:44px; padding:var(--space-xs) var(--space-md);';
+            cancelBtn.textContent = 'Cancel';
+
+            row.appendChild(wInput);
+            row.appendChild(rInput);
+            row.appendChild(saveBtn);
+            row.appendChild(cancelBtn);
+
+            function revert() {
+              if (row.contains(wInput)) row.removeChild(wInput);
+              if (row.contains(rInput)) row.removeChild(rInput);
+              if (row.contains(saveBtn)) row.removeChild(saveBtn);
+              if (row.contains(cancelBtn)) row.removeChild(cancelBtn);
+              weightDisplay.style.display = '';
+              repsDisplay.style.display = '';
+              actionsDiv.style.display = '';
+              if (currentEditRow === row) currentEditRow = null;
+            }
+            row._revert = revert;
+
+            cancelBtn.addEventListener('click', revert);
+
+            saveBtn.addEventListener('click', async () => {
+              const newWeight = parseFloat(wInput.value);
+              const newReps = parseInt(rInput.value, 10);
+              if (!newWeight || !newReps || newWeight <= 0 || newReps <= 0) {
+                showToast('Invalid values. Please enter positive numbers.');
+                return;
+              }
+              try {
+                const resp = await apiWrite('/api/v1/sets/' + type + '/' + setData.id, 'PUT', { weight: newWeight, reps_actual: newReps });
+                if (resp) {
+                  setData.weight = newWeight;
+                  setData.reps_actual = newReps;
+                  weightDisplay.textContent = newWeight + ' lbs';
+                  repsDisplay.textContent = '× ' + newReps;
+                  revert();
+                  showToast('Set updated.', 'success');
+                } else {
+                  showToast('Failed to save. Check connection and try again.');
+                }
+              } catch {
+                showToast('Failed to save. Check connection and try again.');
+              }
+            });
+          });
+
+          actionsDiv.appendChild(editBtn);
+        }
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'btn-delete-set';
+        deleteBtn.setAttribute('aria-label', 'Delete set ' + displayNum);
+        deleteBtn.textContent = '✕';
+
+        deleteBtn.addEventListener('click', () => {
+          const weight = setData.weight != null ? setData.weight + ' lbs' : 'bodyweight';
+          const reps = setData.reps_actual != null ? setData.reps_actual : '?';
+          showConfirmDialog({
+            title: 'Delete this set?',
+            body: 'Set ' + displayNum + ': ' + weight + ' × ' + reps + ' reps will be removed. PRs will be recalculated.',
+            confirmLabel: 'Delete Set',
+            isDestructive: true,
+            onConfirm: async () => {
+              try {
+                const resp = await apiWrite('/api/v1/sets/' + type + '/' + setData.id, 'DELETE', null);
+                if (resp) {
+                  if (row.parentNode) row.parentNode.removeChild(row);
+                  showToast('Set deleted.', 'success');
+                } else {
+                  showToast('Failed to delete. Check connection and try again.');
+                }
+              } catch {
+                showToast('Failed to delete. Check connection and try again.');
+              }
+            }
+          });
+        });
+
+        actionsDiv.appendChild(deleteBtn);
+        row.appendChild(label);
+        row.appendChild(weightDisplay);
+        row.appendChild(repsDisplay);
+        row.appendChild(actionsDiv);
+        return row;
+      }
+
+      const allSets = [
+        ...data.t1_sets.map((s, i) => ({ ...s, _type: 't1', _num: s.set_number ?? (i + 1) })),
+        ...data.t2a_sets.map((s, i) => ({ ...s, _type: 't2a', _num: s.set_number ?? (i + 1) })),
+        ...data.t3_sets.map((s, i) => ({ ...s, _type: 't3', _num: s.set_number ?? (i + 1) })),
+      ];
+
+      if (allSets.length === 0) {
+        const empty = document.createElement('p');
+        empty.style.cssText = 'color:var(--color-text-secondary); padding:var(--space-md) 0;';
+        empty.textContent = 'No sets recorded for this workout.';
+        setsEl.appendChild(empty);
+      } else {
+        allSets.forEach(s => setsEl.appendChild(renderSetRow(s, s._type, s._num)));
+      }
+
+      const deleteWorkoutBtn = document.createElement('button');
+      deleteWorkoutBtn.className = 'btn-destructive';
+      deleteWorkoutBtn.style.cssText = 'width:100%; min-height:44px; margin-top:var(--space-xl);';
+      deleteWorkoutBtn.textContent = 'Delete Workout';
+      deleteWorkoutBtn.addEventListener('click', () => {
+        showConfirmDialog({
+          title: 'Delete this workout?',
+          body: 'This entire workout and all its sets will be permanently removed. PRs will be recalculated.',
+          confirmLabel: 'Delete Workout',
+          isDestructive: true,
+          onConfirm: async () => {
+            try {
+              const resp = await apiWrite('/api/v1/workouts/' + workoutId, 'DELETE', null);
+              if (resp) {
+                showToast('Workout deleted.', 'success');
+                openBlockHistory();
+              } else {
+                showToast('Failed to delete. Check connection and try again.');
+              }
+            } catch {
+              showToast('Failed to delete. Check connection and try again.');
+            }
+          }
+        });
+      });
+      setsEl.appendChild(deleteWorkoutBtn);
+    }
+
     async function openBlockHistory() {
       document.getElementById('view-block-history').classList.add('active');
       showView('block-history');
@@ -3521,44 +3886,87 @@
         return;
       }
 
-      // Filter to completed blocks only (newest first — API returns id desc)
-      const completed = Array.isArray(blocks) ? blocks.filter(b => b.completed_at != null) : [];
+      const visible = Array.isArray(blocks)
+        ? blocks.filter(b => b.status === 'completed' || b.status === 'abandoned')
+        : [];
 
-      if (completed.length === 0) {
+      if (visible.length === 0) {
         listEl.innerHTML =
           '<p class="block-history-empty">No completed blocks yet. Complete your first block to see history here.</p>';
         return;
       }
 
+      const liftNames = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift', ohp: 'OHP' };
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
       listEl.innerHTML = '';
-      completed.forEach(block => {
-        const card = document.createElement('div');
-        card.className = 'block-card';
+      for (const block of visible) {
+        const groupHeader = document.createElement('div');
+        groupHeader.style.cssText = 'padding:var(--space-sm) 0 var(--space-xs);';
 
-        const titleLine = document.createElement('p');
-        titleLine.className = 'block-card-title';
-        titleLine.textContent =
-          'Block ' + block.block_number + ' · ' +
-          formatBlockRange(block.started_at, block.completed_at);
-        card.appendChild(titleLine);
+        const headerTitle = document.createElement('p');
+        headerTitle.className = 'block-card-title';
+        headerTitle.style.cssText = 'cursor:default; margin-bottom:var(--space-xs);';
+        const blockDateRange = block.completed_at
+          ? formatBlockRange(block.started_at, block.completed_at)
+          : formatBlockDate(block.started_at);
+        headerTitle.textContent = 'Block ' + block.block_number + ' · ' + blockDateRange;
 
-        const startingLine = document.createElement('p');
-        startingLine.className = 'block-card-line';
-        startingLine.textContent = formatTMLine('Starting TMs', block.starting_tms);
-        card.appendChild(startingLine);
+        if (block.status === 'abandoned') {
+          const badge = document.createElement('span');
+          badge.className = 'badge-alltime';
+          badge.textContent = 'Abandoned';
+          headerTitle.appendChild(badge);
+        }
 
-        const finalLine = document.createElement('p');
-        finalLine.className = 'block-card-line';
-        finalLine.textContent = formatTMLine('Final 1RMs', block.final_1rms);
-        card.appendChild(finalLine);
+        groupHeader.appendChild(headerTitle);
+        listEl.appendChild(groupHeader);
 
-        card.addEventListener('click', () => {
-          // History-sourced — fromCompletion=false, no "Start new block" button
-          showBlockSummary(block.id, false);
-        });
+        let workouts = [];
+        try {
+          workouts = await apiFetch('/api/v1/blocks/' + block.id + '/workouts');
+        } catch {
+          const errMsg = document.createElement('p');
+          errMsg.style.cssText = 'color:var(--color-text-secondary); padding:var(--space-xs) 0 var(--space-md); font-size:var(--font-size-label);';
+          errMsg.textContent = "Couldn't load workouts.";
+          listEl.appendChild(errMsg);
+          continue;
+        }
 
-        listEl.appendChild(card);
-      });
+        if (!Array.isArray(workouts) || workouts.length === 0) {
+          const emptyMsg = document.createElement('p');
+          emptyMsg.style.cssText = 'color:var(--color-text-secondary); padding:var(--space-xs) 0 var(--space-md); font-size:var(--font-size-label);';
+          emptyMsg.textContent = 'No workouts logged.';
+          listEl.appendChild(emptyMsg);
+        } else {
+          workouts.forEach(workout => {
+            const card = document.createElement('div');
+            card.className = 'block-card';
+            card.setAttribute('role', 'button');
+            card.setAttribute('tabindex', '0');
+
+            const titleLine = document.createElement('p');
+            titleLine.className = 'block-card-title';
+            titleLine.textContent = 'Week ' + workout.week + ' — ' + (liftNames[workout.lift] || workout.lift) + ' Day';
+            card.appendChild(titleLine);
+
+            if (workout.logged_at) {
+              const dateLine = document.createElement('p');
+              dateLine.className = 'block-card-line';
+              const d = new Date(workout.logged_at);
+              dateLine.textContent = months[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
+              card.appendChild(dateLine);
+            }
+
+            card.addEventListener('click', () => openWorkoutDetail(workout.id));
+            listEl.appendChild(card);
+          });
+        }
+
+        const sep = document.createElement('hr');
+        sep.style.cssText = 'border-color:var(--color-border); margin:var(--space-md) 0;';
+        listEl.appendChild(sep);
+      }
     }
 
     document.getElementById('btn-block-history-back').addEventListener('click', () => {

@@ -140,6 +140,25 @@ class WorkoutCreate(BaseModel):
     t3_sets: list[dict] = []
 
 
+class BlockRestart(BaseModel):
+    """Request body for POST /api/v1/blocks/{id}/restart (D-01/D-04).
+
+    All eight TM fields required — the frontend pre-populates them from the
+    current block, so the user always sends explicit values rather than
+    inheriting silently from the abandoned block.
+    All values must be positive (structural guard — same rationale as T-1-12).
+    """
+
+    tm_squat: int = Field(gt=0)
+    tm_bench: int = Field(gt=0)
+    tm_deadlift: int = Field(gt=0)
+    tm_ohp: int = Field(gt=0)
+    t2a_tm_rdl: float = Field(gt=0)
+    t2a_tm_bss: float = Field(gt=0)
+    t2a_tm_db_bench: float = Field(gt=0)
+    t2a_tm_db_ohp: float = Field(gt=0)
+
+
 class Block2Transition(BaseModel):
     """Request body for PUT /api/v1/blocks/{id}/transition-to-block-2 (PROG-08/09).
 
@@ -361,18 +380,18 @@ def put_rewind_week(id: int) -> dict:
 
 
 @app.post(f"{API_PREFIX}/blocks/{{id}}/restart")
-def post_restart_block(id: int) -> dict:
+def post_restart_block(id: int, body: BlockRestart) -> dict:
     """D-01/D-04: Close the current block as 'abandoned' and open a new active block.
 
     Handles both 'Restart block' and 'Restart full program' (D-04 — same backend).
-    The new block inherits TMs from the abandoned block and starts at week 1.
-    Returns HTTP 404 if the block does not exist.
-    Returns the newly created block on success.
+    The new block starts at week 1 with the TMs from the request body. Exercise
+    selections carry forward from the abandoned block. Returns HTTP 404 if the
+    block does not exist. Returns the newly created block on success.
     """
     block = get_block(id)
     if block is None:
         raise HTTPException(status_code=404, detail="block not found")
-    return restart_block(id)
+    return restart_block(id, body.model_dump())
 
 
 @app.put(f"{API_PREFIX}/blocks/{{id}}/t2a-tms")
@@ -634,6 +653,28 @@ def get_block_summary(id: int) -> dict:
         "t1_progression": t1_progression,
         "t2a_progression": t2a_progression,
     }
+
+
+@app.get(f"{API_PREFIX}/blocks/{{id}}/workouts")
+def get_block_workouts(id: int) -> list:
+    """Return all workouts for a block, ordered by id descending (newest first).
+
+    Used by the Block History view to list individual workout day entries.
+    Each entry includes: id, week, day, lift, logged_at.
+    Returns HTTP 404 if block not found.
+    """
+    block = get_block(id)
+    if block is None:
+        raise HTTPException(status_code=404, detail="block not found")
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT id, week, day, lift, logged_at FROM workouts WHERE block_id = ? ORDER BY id DESC",
+            (id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
 
 
 # ---------------------------------------------------------------------------
