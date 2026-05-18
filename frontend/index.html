@@ -1943,7 +1943,7 @@
     /* ============================
        MODULE: Navigation
        ============================ */
-    const VIEWS = ['home', 'workout', 'settings', 'pr-board', 'block-summary', 'block-history', 'workout-detail'];
+    const VIEWS = ['home', 'workout', 'settings', 'pr-board', 'block-summary', 'block-history', 'workout-detail', 'restart'];
 
     let pendingDay = null;
 
@@ -1968,6 +1968,7 @@
 
       // Settings view: populate fields
       if (name === 'settings') renderSettings();
+      if (name === 'restart') renderRestartScreen();
     }
 
     /* ============================
@@ -4004,6 +4005,20 @@
       document.getElementById('settings-fab-toggle').checked = showFab === 'true';
       const autoStart = localStorage.getItem('autoStartTimer') ?? 'false';
       document.getElementById('settings-autostart-toggle').checked = autoStart === 'true';
+      document.getElementById('settings-danger-zone').style.display = appState.block ? 'block' : 'none';
+    }
+
+    function renderRestartScreen() {
+      if (!appState.block) { showView('home'); return; }
+      const b = appState.block;
+      document.getElementById('restart-tm-squat').value = b.tm_squat;
+      document.getElementById('restart-tm-bench').value = b.tm_bench;
+      document.getElementById('restart-tm-deadlift').value = b.tm_deadlift;
+      document.getElementById('restart-tm-ohp').value = b.tm_ohp;
+      document.getElementById('restart-t2a-rdl').value = b.t2a_tm_rdl;
+      document.getElementById('restart-t2a-bss').value = b.t2a_tm_bss;
+      document.getElementById('restart-t2a-db-bench').value = b.t2a_tm_db_bench;
+      document.getElementById('restart-t2a-db-ohp').value = b.t2a_tm_db_ohp;
     }
 
     document.getElementById('settings-fab-toggle').addEventListener('change', function() {
@@ -4026,6 +4041,73 @@
 
     document.getElementById('btn-settings-back').addEventListener('click', () => showView('home'));
     document.getElementById('btn-save-tms').addEventListener('click', handleSaveTMs);
+
+    /* ============================
+       MODULE: Restart Training Block
+       ============================ */
+    document.getElementById('btn-danger-restart').addEventListener('click', () => {
+      renderRestartScreen();
+      showView('restart');
+    });
+
+    document.getElementById('btn-restart-back').addEventListener('click', () => {
+      showView('settings');
+    });
+
+    document.getElementById('btn-restart-cancel-view').addEventListener('click', () => {
+      showView('settings');
+    });
+
+    document.getElementById('btn-restart-dialog-cancel').addEventListener('click', () => {
+      document.getElementById('dialog-restart-confirm').close();
+    });
+
+    document.getElementById('btn-restart-review').addEventListener('click', () => {
+      const vals = {
+        tm_squat: parseFloat(document.getElementById('restart-tm-squat').value),
+        tm_bench: parseFloat(document.getElementById('restart-tm-bench').value),
+        tm_deadlift: parseFloat(document.getElementById('restart-tm-deadlift').value),
+        tm_ohp: parseFloat(document.getElementById('restart-tm-ohp').value),
+        t2a_tm_rdl: parseFloat(document.getElementById('restart-t2a-rdl').value),
+        t2a_tm_bss: parseFloat(document.getElementById('restart-t2a-bss').value),
+        t2a_tm_db_bench: parseFloat(document.getElementById('restart-t2a-db-bench').value),
+        t2a_tm_db_ohp: parseFloat(document.getElementById('restart-t2a-db-ohp').value),
+      };
+      const allValid = Object.values(vals).every(v => !isNaN(v) && v > 0);
+      if (!allValid) {
+        showToast('All training maxes must be positive numbers.');
+        return;
+      }
+      const summary = `Squat: ${vals.tm_squat}, Bench: ${vals.tm_bench}, Deadlift: ${vals.tm_deadlift}, OHP: ${vals.tm_ohp}, RDL: ${vals.t2a_tm_rdl}, BSS: ${vals.t2a_tm_bss}, DB Bench: ${vals.t2a_tm_db_bench}, DB OHP: ${vals.t2a_tm_db_ohp}`;
+      document.getElementById('restart-confirm-summary').textContent = summary;
+      document.getElementById('dialog-restart-confirm').showModal();
+    });
+
+    document.getElementById('btn-restart-do-it').addEventListener('click', async () => {
+      if (!appState.block) return;
+      const vals = {
+        tm_squat: parseFloat(document.getElementById('restart-tm-squat').value),
+        tm_bench: parseFloat(document.getElementById('restart-tm-bench').value),
+        tm_deadlift: parseFloat(document.getElementById('restart-tm-deadlift').value),
+        tm_ohp: parseFloat(document.getElementById('restart-tm-ohp').value),
+        t2a_tm_rdl: parseFloat(document.getElementById('restart-t2a-rdl').value),
+        t2a_tm_bss: parseFloat(document.getElementById('restart-t2a-bss').value),
+        t2a_tm_db_bench: parseFloat(document.getElementById('restart-t2a-db-bench').value),
+        t2a_tm_db_ohp: parseFloat(document.getElementById('restart-t2a-db-ohp').value),
+      };
+      document.getElementById('dialog-restart-confirm').close();
+      try {
+        await apiFetch('/api/v1/blocks/' + appState.block.id + '/restart', {
+          method: 'POST',
+          body: JSON.stringify(vals),
+        });
+        await renderHome();
+        showView('home');
+        showToast('Block restarted. Starting week 1.', 'success');
+      } catch {
+        showToast('Restart failed. Check connection — restart requires online access.');
+      }
+    });
 
     /* ============================
        MODULE: PWA / Icons
