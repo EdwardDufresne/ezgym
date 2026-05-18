@@ -76,13 +76,13 @@ Plans:
 | 5. Workout UI Polish | — | 2/2 | Complete   | 2026-05-18 |
 | 6. Home Screen Dynamic Labels | — | 1/1 | Complete   | 2026-05-18 |
 | 7. Restart & History Management | — | 4/4 | Complete   | 2026-05-18 |
-| 8. Block Lifecycle Controls | — | 2/3 | In Progress|  |
+| 8. Block Lifecycle Controls | — | 3/3 | Complete   | 2026-05-18 |
 
 ### Phase 8: Block Lifecycle Controls
 
 **Goal:** Deliver the three remaining block lifecycle improvements validated by spikes 001–005 — a Restart Training Block flow (Settings Danger Zone entry → pre-populated TM form → confirm dialog → backend restart with new TMs), an advance-week auto-modal (fires after the 4th workout of a week, shows next-week T1/T2a preview, also accessible via Manage Block force path), and a per-section "+ Add set" button across T1 Drop Sets, T2a, and T3 sub-blocks (pre-fills from last logged set, stays anchored at bottom).
 **Requirements:** Spike findings skill (`.claude/skills/spike-findings-ezgym/`)
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 **Wave 1**
@@ -92,7 +92,7 @@ Plans:
 - [x] 08-02-PLAN.md — Advance-week auto-modal: dialog-advance-week HTML, T1/T2A client-side tables, openAdvanceWeekDialog(), auto-trigger after 4th workout, Manage Block button, apiWrite confirm
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 08-03-PLAN.md — Per-section "+ Add set": makeAddSetRow() factory, btn-add-set CSS, T3 sub-block containers, wired to Drop Sets + T2a + T3a + T3b
+- [x] 08-03-PLAN.md — Per-section "+ Add set": makeAddSetRow() factory, btn-add-set CSS, T3 sub-block containers, wired to Drop Sets + T2a + T3a + T3b
 
 ---
 
