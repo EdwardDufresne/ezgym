@@ -2271,7 +2271,16 @@
       deleteBtn.setAttribute('aria-label', 'Remove set');
       deleteBtn.textContent = '✕';
       deleteBtn.addEventListener('click', () => {
+        const parent = row.parentElement;
         row.remove();
+        if (parent) {
+          parent.querySelectorAll('.set-row').forEach((r, idx) => {
+            const lbl = r.querySelector('.set-label');
+            if (lbl && lbl.textContent.startsWith('Set ')) {
+              lbl.textContent = 'Set ' + (idx + 1);
+            }
+          });
+        }
         saveDraft();
       });
       row.appendChild(deleteBtn);
@@ -2607,7 +2616,7 @@
 
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'btn-delete-set';
-        deleteBtn.textContent = 'Remove';
+        deleteBtn.textContent = '✕';
         deleteBtn.setAttribute('aria-label', 'Remove set');
         deleteBtn.addEventListener('mousedown', e => e.preventDefault());
         deleteBtn.addEventListener('click', () => {
