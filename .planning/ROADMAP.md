@@ -78,7 +78,7 @@ Plans:
 | 7. Restart & History Management | — | 4/4 | Complete   | 2026-05-18 |
 | 8. Block Lifecycle Controls | — | 3/3 | Complete   | 2026-05-18 |
 | 9. T1 Work-Up Flow | — | 0/2 | Planned | — |
-| 10. Settings Program Blurb | — | 0/? | Planned | — |
+| 10. Settings Program Blurb | — | 0/1 | Planned | — |
 
 ### Phase 8: Block Lifecycle Controls
 
@@ -114,7 +114,11 @@ Plans:
 **Goal:** Add a program description section to the Settings screen — a brief summary of what Jacked & Tan 2.0 is and how the 12-week block structure works, so users have in-app reference without leaving the screen.
 **Depends on:** Independent (can run in parallel with Phase 9)
 **Requirements:** `.planning/phases/10-settings-program-blurb/10-CONTEXT.md`
-**Plans:** 0/? plans complete
+**Plans:** 1 plan
+
+Plans:
+**Wave 1**
+- [ ] 10-01-PLAN.md — Insert static "About J&T 2.0" settings-section into #view-settings (heading, 3 paragraphs, external program link)
 
 ---
 
