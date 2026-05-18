@@ -37,7 +37,7 @@ T1_TABLE: dict[int, dict] = {
     3:  {"find_rm":  6, "drop_set_basis": "tm",  "drop_set_pct": 0.80,  "reps_per_set": 4, "sets": 3, "last_set_amrap": True},
     4:  {"find_rm":  4, "drop_set_basis": "tm",  "drop_set_pct": 0.825, "reps_per_set": 3, "sets": 3, "last_set_amrap": True},
     5:  {"find_rm":  2, "drop_set_basis": "tm",  "drop_set_pct": 0.85,  "reps_per_set": 2, "sets": 4, "last_set_amrap": True},
-    6:  {"find_rm":  1, "drop_set_basis": None,  "drop_set_pct": None,  "reps_per_set": None, "sets": None, "last_set_amrap": False},
+    6:  {"find_rm": None, "drop_set_basis": None,  "drop_set_pct": None,  "reps_per_set": None, "sets": None, "last_set_amrap": False},
     7:  {"find_rm":  6, "drop_set_basis": "rm",  "drop_set_pct": 0.85,  "reps_per_set": 3, "sets": 5, "last_set_amrap": True},
     8:  {"find_rm":  4, "drop_set_basis": "rm",  "drop_set_pct": 0.85,  "reps_per_set": 2, "sets": 5, "last_set_amrap": True},
     9:  {"find_rm":  2, "drop_set_basis": "rm",  "drop_set_pct": 0.85,  "reps_per_set": 1, "sets": 5, "last_set_amrap": True},
@@ -343,21 +343,20 @@ def build_prescription(week: int, day: int, block: dict) -> dict:
 
     # --- T1 prescription ---
     t1 = get_t1_prescription(week)
-    t1["lift"] = lift
-    t1["t1_name"] = day_row["t1_name"]
-    t1["tm"] = t1_tm
-    t1["display_name"] = block.get(f"exercise_t1_{lift}", EXERCISE_DEFAULTS[f"t1_{lift}"])
-
-    # Warm-up sets: 40%, 55%, 70% of T1 TM, rounded to nearest 5 lbs
-    warmup_pcts = [0.40, 0.55, 0.70]
-    warmup_reps = [5, 3, 1]
-    t1["warmup"] = [
-        {
-            "weight": calculate_t2a_weight(t1_tm, pct, 5.0),
-            "reps": reps,
+    if t1["find_rm"] is None:
+        t1_payload = {
+            "skip": True,
+            "lift": lift,
+            "t1_name": day_row["t1_name"],
+            "tm": t1_tm,
+            "display_name": block.get(f"exercise_t1_{lift}", EXERCISE_DEFAULTS[f"t1_{lift}"]),
         }
-        for pct, reps in zip(warmup_pcts, warmup_reps)
-    ]
+    else:
+        t1["lift"] = lift
+        t1["t1_name"] = day_row["t1_name"]
+        t1["tm"] = t1_tm
+        t1["display_name"] = block.get(f"exercise_t1_{lift}", EXERCISE_DEFAULTS[f"t1_{lift}"])
+        t1_payload = t1
 
     # --- T2a prescription ---
     t2a_exercise = day_row["t2a_exercise"]
@@ -374,7 +373,7 @@ def build_prescription(week: int, day: int, block: dict) -> dict:
     t3["t3b"]["display_name"] = block.get(f"exercise_t3b_{lift}", EXERCISE_DEFAULTS[f"t3b_{lift}"])
 
     return {
-        "t1": t1,
+        "t1": t1_payload,
         "t2a": t2a,
         "t3a": t3["t3a"],
         "t3b": t3["t3b"],
