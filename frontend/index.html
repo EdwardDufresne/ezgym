@@ -574,6 +574,28 @@
       margin-top: var(--space-md);
     }
 
+    .btn-add-set {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      width: 100%;
+      min-height: 44px;
+      background: transparent;
+      color: var(--color-text-secondary);
+      border: 1px dashed var(--color-border);
+      border-radius: var(--radius-sm);
+      padding: var(--space-sm) var(--space-md);
+      margin-top: var(--space-sm);
+      font-size: 14px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-add-set:hover,
+    .btn-add-set:focus {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
     .rm-inputs {
       display: flex;
       gap: var(--space-sm);
@@ -2529,6 +2551,28 @@
       return row;
     }
 
+    function makeAddSetRow(contentEl, opts) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-add-set';
+      btn.textContent = '+ Add set';
+      btn.addEventListener('click', () => {
+        const setRows = contentEl.querySelectorAll('.set-row');
+        const lastRow = setRows[setRows.length - 1];
+        const lastWeight = lastRow?.querySelector('.input-weight')?.value ?? null;
+        const lastReps = lastRow?.querySelector('.input-reps')?.value ?? null;
+        const nextNum = setRows.length + 1;
+        const newRow = makeSetRow(nextNum, lastWeight, lastReps, opts);
+        contentEl.insertBefore(newRow, btn);
+        const focusEl = (opts.noWeight || opts.isNordic)
+          ? newRow.querySelector('.input-reps')
+          : newRow.querySelector('.input-weight');
+        focusEl?.focus();
+        saveDraft();
+      });
+      return btn;
+    }
+
     function renderWarmupSection(warmupSets) {
       const content = document.querySelector('#section-warmup .section-content');
       content.innerHTML = '';
@@ -2652,6 +2696,8 @@
         }
       }
 
+      content.appendChild(makeAddSetRow(content, {}));
+
       const markBtn = document.createElement('button');
       markBtn.className = 'btn-mark-complete';
       markBtn.dataset.section = 't2a';
@@ -2675,10 +2721,14 @@
 
       // T3A set count: use rep_target / mrs_count from t3b as reference; default 3 sets for T3
       const t3aSetCount = t3.t3a.mrs_count || t3.t3b && t3.t3b.mrs_count || 3;
+      const t3aContainer = document.createElement('div');
+      t3aContainer.className = 't3-subblock';
       for (let i = 0; i < t3aSetCount; i++) {
         const row = makeSetRow(i + 1, null, null, { isNordic: isNordic, setIndex: i + 1, noRpe: isNordic });
-        content.appendChild(row);
+        t3aContainer.appendChild(row);
       }
+      t3aContainer.appendChild(makeAddSetRow(t3aContainer, { isNordic: isNordic, noRpe: isNordic }));
+      content.appendChild(t3aContainer);
 
       // Superset divider
       const divider = document.createElement('div');
@@ -2693,10 +2743,14 @@
       content.appendChild(t3bHeader);
 
       const t3bSetCount = t3.t3b.mrs_count || 3;
+      const t3bContainer = document.createElement('div');
+      t3bContainer.className = 't3-subblock';
       for (let i = 0; i < t3bSetCount; i++) {
         const row = makeSetRow(i + 1, null, null, { noRpe: true });
-        content.appendChild(row);
+        t3bContainer.appendChild(row);
       }
+      t3bContainer.appendChild(makeAddSetRow(t3bContainer, { noRpe: true }));
+      content.appendChild(t3bContainer);
 
       const markBtn = document.createElement('button');
       markBtn.className = 'btn-mark-complete';
@@ -2929,6 +2983,7 @@
         markSectionComplete('section-drops', rows.length + ' sets complete');
       });
 
+      content.appendChild(makeAddSetRow(content, {}));
       content.appendChild(markBtn);
     }
 
