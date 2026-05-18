@@ -264,6 +264,10 @@
       font-size: var(--font-size-label);
       color: var(--color-text-secondary);
       margin-bottom: var(--space-xs);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
     }
 
     .tm-cell .tm-value {
@@ -285,9 +289,10 @@
       color: var(--color-text);
       min-height: 48px;
       width: 100%;
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      grid-template-rows: auto auto;
       align-items: center;
-      justify-content: space-between;
       padding: var(--space-sm) var(--space-md);
       font-size: var(--font-size-body);
       font-weight: var(--font-weight-semibold);
@@ -303,10 +308,36 @@
       border-color: var(--color-accent);
     }
 
+    .day-btn .day-number {
+      grid-column: 1;
+      grid-row: 1;
+      font-size: var(--font-size-body);
+      font-weight: var(--font-weight-semibold);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      text-align: left;
+    }
+
+    .day-btn .day-label {
+      grid-column: 1;
+      grid-row: 2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      text-align: left;
+    }
+
     .day-btn .checkmark {
+      grid-column: 2;
+      grid-row: 1 / 3;
+      align-self: center;
       color: var(--color-accent);
       font-size: 18px;
       display: none;
+      padding-left: var(--space-sm);
     }
 
     .day-btn.logged .checkmark {
@@ -1021,18 +1052,22 @@
 
       <div class="day-buttons">
         <button class="day-btn" data-day="1">
+          <span class="day-number"></span>
           <span class="day-label">Squat</span>
           <span class="checkmark">&#10003;</span>
         </button>
         <button class="day-btn" data-day="2">
+          <span class="day-number"></span>
           <span class="day-label">Bench</span>
           <span class="checkmark">&#10003;</span>
         </button>
         <button class="day-btn" data-day="3">
+          <span class="day-number"></span>
           <span class="day-label">Deadlift</span>
           <span class="checkmark">&#10003;</span>
         </button>
         <button class="day-btn" data-day="4">
+          <span class="day-number"></span>
           <span class="day-label">OHP</span>
           <span class="checkmark">&#10003;</span>
         </button>
@@ -1889,8 +1924,9 @@
       document.querySelector('.day-buttons').style.display = 'grid';
 
       // Update block/week display
+      const weekSuffix = (block.current_week === 6 || block.current_week === 12) ? ' (Rest Week)' : '';
       document.getElementById('block-week-display').textContent =
-        `Block ${block.block_number} — Week ${block.current_week}`;
+        `Block ${block.block_number} — Week ${block.current_week} of 12${weekSuffix}`;
 
       // Update TM grid values
       document.querySelector('#tm-squat .tm-value').textContent =
@@ -1910,10 +1946,18 @@
         4: block.exercise_t1_ohp      || 'OHP',
       };
 
-      // Update day buttons: label + completed state
+      // Update TM grid labels from block exercise selections (with fallbacks)
+      document.querySelector('#tm-squat .tm-label').textContent    = `${t1Labels[1]} TM`;
+      document.querySelector('#tm-bench .tm-label').textContent    = `${t1Labels[2]} TM`;
+      document.querySelector('#tm-deadlift .tm-label').textContent = `${t1Labels[3]} TM`;
+      document.querySelector('#tm-ohp .tm-label').textContent      = `${t1Labels[4]} TM`;
+
+      // Update day buttons: day number + label + completed state
       const completedDays = Array.isArray(block.completed_days) ? block.completed_days : [];
       document.querySelectorAll('.day-btn').forEach(btn => {
         const day = parseInt(btn.dataset.day, 10);
+        const dayNumberEl = btn.querySelector('.day-number');
+        if (dayNumberEl) dayNumberEl.textContent = `Day ${day}`;
         const labelEl = btn.querySelector('.day-label');
         if (labelEl && t1Labels[day]) labelEl.textContent = t1Labels[day];
         if (completedDays.includes(day)) {
@@ -1936,6 +1980,12 @@
       document.querySelector('#tm-bench .tm-value').textContent = '---';
       document.querySelector('#tm-deadlift .tm-value').textContent = '---';
       document.querySelector('#tm-ohp .tm-value').textContent = '---';
+
+      // Reset TM grid labels to fallback text
+      document.querySelector('#tm-squat .tm-label').textContent    = 'Squat TM';
+      document.querySelector('#tm-bench .tm-label').textContent    = 'Bench TM';
+      document.querySelector('#tm-deadlift .tm-label').textContent = 'Deadlift TM';
+      document.querySelector('#tm-ohp .tm-label').textContent      = 'OHP TM';
 
       // Reset block/week display
       document.getElementById('block-week-display').textContent = '---';
