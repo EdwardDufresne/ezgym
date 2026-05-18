@@ -76,17 +76,17 @@ Plans:
 | 5. Workout UI Polish | — | 2/2 | Complete   | 2026-05-18 |
 | 6. Home Screen Dynamic Labels | — | 1/1 | Complete   | 2026-05-18 |
 | 7. Restart & History Management | — | 4/4 | Complete   | 2026-05-18 |
-| 8. Block Lifecycle Controls | — | 0/3 | Pending | — |
+| 8. Block Lifecycle Controls | — | 1/3 | In Progress|  |
 
 ### Phase 8: Block Lifecycle Controls
 
 **Goal:** Deliver the three remaining block lifecycle improvements validated by spikes 001–005 — a Restart Training Block flow (Settings Danger Zone entry → pre-populated TM form → confirm dialog → backend restart with new TMs), an advance-week auto-modal (fires after the 4th workout of a week, shows next-week T1/T2a preview, also accessible via Manage Block force path), and a per-section "+ Add set" button across T1 Drop Sets, T2a, and T3 sub-blocks (pre-fills from last logged set, stays anchored at bottom).
 **Requirements:** Spike findings skill (`.claude/skills/spike-findings-ezgym/`)
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 08-01-PLAN.md — Restart Training Block flow: Danger Zone in Settings, view-restart DOM + 8-field form, dialog-restart-confirm, renderRestartScreen(), apiFetch restart
+- [x] 08-01-PLAN.md — Restart Training Block flow: Danger Zone in Settings, view-restart DOM + 8-field form, dialog-restart-confirm, renderRestartScreen(), apiFetch restart
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 08-02-PLAN.md — Advance-week auto-modal: dialog-advance-week HTML, T1/T2A client-side tables, openAdvanceWeekDialog(), auto-trigger after 4th workout, Manage Block button, apiWrite confirm
