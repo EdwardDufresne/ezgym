@@ -77,6 +77,8 @@ Plans:
 | 6. Home Screen Dynamic Labels | — | 1/1 | Complete   | 2026-05-18 |
 | 7. Restart & History Management | — | 4/4 | Complete   | 2026-05-18 |
 | 8. Block Lifecycle Controls | — | 3/3 | Complete   | 2026-05-18 |
+| 9. T1 Work-Up Flow | — | 0/? | Planned | — |
+| 10. Settings Program Blurb | — | 0/? | Planned | — |
 
 ### Phase 8: Block Lifecycle Controls
 
@@ -94,19 +96,23 @@ Plans:
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 08-03-PLAN.md — Per-section "+ Add set": makeAddSetRow() factory, btn-add-set CSS, T3 sub-block containers, wired to Drop Sets + T2a + T3a + T3b
 
+### Phase 9: T1 Work-Up Flow
+
+**Goal:** Replace the three-section T1 UI (Warm-Up / RM Attempt / Drop Sets) with two sections — a free-form "Work Up to NRM" section with a ★ star toggle to mark the RM attempt, and a Drop/Working Sets section that auto-calculates weight from the starred row. Fix T1_TABLE week 6 (`find_rm: None`) so week 6 suppresses all T1/T2a sections.
+**Depends on:** Phase 8 (Block Lifecycle Controls)
+**Requirements:** `.planning/phases/09-t1-work-up-flow/09-CONTEXT.md`
+**Reference:** `.claude/skills/spike-findings-ezgym/references/t1-work-up-flow.md`
+**Plans:** 0/? plans complete
+
+### Phase 10: Settings Program Blurb
+
+**Goal:** Add a program description section to the Settings screen — a brief summary of what Jacked & Tan 2.0 is and how the 12-week block structure works, so users have in-app reference without leaving the screen.
+**Depends on:** Independent (can run in parallel with Phase 9)
+**Requirements:** `.planning/phases/10-settings-program-blurb/10-CONTEXT.md`
+**Plans:** 0/? plans complete
+
 ---
 
 ## Backlog
 
-### Phase 999: T1 Work-Up Flow *(BACKLOG)*
-
-**Goal:** Replace the three-section T1 UI (Warm-Up / RM Attempt / Drop Sets) with two sections — a free-form "Work Up to NRM" section with a ★ star toggle to mark the RM attempt, and a Drop/Working Sets section that auto-calculates weight from the starred row. Fix T1_TABLE week 6 (`find_rm: None`) so week 6 suppresses all T1/T2a sections.
-**Source:** Spikes 001-work-up-rm-ux, 002-program-table-corrections, 003-drop-weight-rm-linkage (all VALIDATED)
-**Reference:** `.claude/skills/spike-findings-ezgym/references/t1-work-up-flow.md`
-**Context:** `.planning/phases/999-t1-work-up-flow/999-CONTEXT.md`
-
-### Phase 1000: Settings Program Blurb *(BACKLOG)*
-
-**Goal:** Add a program description section to the Settings screen — a brief summary of what Jacked & Tan 2.0 is and how the 12-week block structure works, so users have in-app reference without leaving the screen.
-**Source:** Spike 006-settings-program-blurb (prototype only, no verdict)
-**Context:** `.planning/phases/1000-settings-program-blurb/1000-CONTEXT.md`
+_(empty)_
