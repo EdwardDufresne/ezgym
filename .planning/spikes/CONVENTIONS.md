@@ -28,6 +28,9 @@ Patterns and stack choices established across spike sessions.
 - **Force-bypass query params**: `?force=true` on PUT endpoints bypasses non-security guards (e.g., 4-day completeness check) for explicit user override flows
 - **Next-week preview data**: T1 RM targets and T2a reps/pct are pure program constants (prescription.py) — derive them client-side from the same static tables, no extra API call needed
 
+- **Add-set row:** `makeAddSetRow(contentEl, opts)` creates a dashed-border button that `insertBefore(newRow, btn)` keeps anchored at bottom. Pre-fills last `.set-row`'s weight+reps. Focuses new row's weight input (or reps if noWeight). Does NOT apply to warmup (trailing empty row by prescription) or RM section. T3 sub-blocks use scoped add buttons — T3a scans rows before the divider, T3b scans rows after.
+- **Set renumbering:** `renumberSets(container)` rescans all `.set-row` children and updates `Set N` labels sequentially. Called after delete and after add (implicit via new row getting `rows.length + 1`).
+
 ## Tools & Libraries
 
 - No external JS libraries — vanilla only

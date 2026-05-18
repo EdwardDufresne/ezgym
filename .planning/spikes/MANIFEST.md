@@ -21,6 +21,6 @@ A dedicated screen to restart a training block/cycle with the ability to re-ente
 |---|------|------|-----------|---------|------|
 | 001 | restart-screen-ux | standard | Given an active block, when user needs to restart, then there's a discoverable entry with a pre-populated TM form that doesn't risk accidental triggering | VALIDATED ✓ | ux, navigation, forms |
 | 002 | restart-with-new-tms | standard | Given the restart screen sends new TM values, when processed, then new block at week 1 opens with new TMs, old block abandoned, home screen updated | VALIDATED ✓ | backend, api, integration |
-| 003 | add-set-row | standard | Given a workout section with existing sets, when user taps '+ Add set', then a new row appears pre-filled with last set's weight/reps, visually consistent with existing rows | PENDING | ux, workout, sets |
+| 003 | add-set-row | standard | Given a workout section with existing sets, when user taps '+ Add set', then a new row appears pre-filled with last set's weight/reps, visually consistent with existing rows | VALIDATED ✓ | ux, workout, sets |
 | 004 | advance-week-auto-modal | standard | Given all 4 workouts of a week are logged, when returning to home, then an advance-week dialog auto-appears with next-week RM/rep preview; same dialog reachable anytime via Manage Block | VALIDATED ✓ | ux, dialog, week-advance, prescription |
 | 005 | force-advance-api | standard | Given <4 days logged, when PUT /advance-week?force=true is called, then week advances without the completeness guard | VALIDATED ✓ | backend, api, week-advance, force |
