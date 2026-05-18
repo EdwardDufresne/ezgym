@@ -581,38 +581,6 @@
       border: 0;
     }
 
-    /* T3 embedded section timer */
-    .section-timer {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: var(--space-sm);
-      padding: var(--space-md);
-      margin-top: var(--space-md);
-      background: var(--color-surface);
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--color-border);
-    }
-
-    .section-timer-label {
-      font-size: var(--font-size-label);
-      color: var(--color-text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .section-timer-display {
-      font-size: 2rem;
-      font-weight: 700;
-      color: var(--color-text);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .section-timer-controls {
-      display: flex;
-      gap: var(--space-sm);
-    }
-
     /* ============================
        7. SETTINGS VIEW
        ============================ */
@@ -2303,7 +2271,16 @@
       deleteBtn.setAttribute('aria-label', 'Remove set');
       deleteBtn.textContent = '✕';
       deleteBtn.addEventListener('click', () => {
+        const parent = row.parentElement;
         row.remove();
+        if (parent) {
+          parent.querySelectorAll('.set-row').forEach((r, idx) => {
+            const lbl = r.querySelector('.set-label');
+            if (lbl && lbl.textContent.startsWith('Set ')) {
+              lbl.textContent = 'Set ' + (idx + 1);
+            }
+          });
+        }
         saveDraft();
       });
       row.appendChild(deleteBtn);
@@ -2480,54 +2457,6 @@
         content.appendChild(row);
       }
 
-      // T3 embedded rest timer
-      const timerContainer = document.createElement('div');
-      timerContainer.innerHTML =
-        '<div id="t3-timer" class="section-timer">' +
-          '<span class="section-timer-label">Rest Timer</span>' +
-          '<span id="t3-timer-display" class="section-timer-display">0:00</span>' +
-          '<div class="section-timer-controls">' +
-            '<button id="btn-t3-timer-start" class="btn-secondary">Start</button>' +
-            '<button id="btn-t3-timer-reset" class="btn-secondary">Reset</button>' +
-            '<button id="btn-t3-timer-preset-60" class="btn-secondary">1m</button>' +
-          '</div>' +
-        '</div>';
-      content.appendChild(timerContainer.firstElementChild);
-
-      // Wire T3 timer controls (re-attach on every render)
-      const btnT3Start = document.getElementById('btn-t3-timer-start');
-      const btnT3Reset = document.getElementById('btn-t3-timer-reset');
-      const btnT3Preset = document.getElementById('btn-t3-timer-preset-60');
-
-      if (btnT3Start) {
-        btnT3Start.addEventListener('click', () => {
-          if (t3Timer.running) {
-            t3Timer.pause();
-            btnT3Start.textContent = 'Start';
-          } else if (t3Timer.remaining > 0) {
-            t3Timer.resume();
-            btnT3Start.textContent = 'Pause';
-          } else {
-            t3Timer.start(60);
-            btnT3Start.textContent = 'Pause';
-          }
-        });
-      }
-      if (btnT3Reset) {
-        btnT3Reset.addEventListener('click', () => {
-          t3Timer.reset();
-          const disp = document.getElementById('t3-timer-display');
-          if (disp) disp.textContent = '0:00';
-          if (btnT3Start) btnT3Start.textContent = 'Start';
-        });
-      }
-      if (btnT3Preset) {
-        btnT3Preset.addEventListener('click', () => {
-          t3Timer.start(60);
-          if (btnT3Start) btnT3Start.textContent = 'Pause';
-        });
-      }
-
       const markBtn = document.createElement('button');
       markBtn.className = 'btn-mark-complete';
       markBtn.dataset.section = 't3';
@@ -2687,7 +2616,7 @@
 
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'btn-delete-set';
-        deleteBtn.textContent = 'Remove';
+        deleteBtn.textContent = '✕';
         deleteBtn.setAttribute('aria-label', 'Remove set');
         deleteBtn.addEventListener('mousedown', e => e.preventDefault());
         deleteBtn.addEventListener('click', () => {
@@ -3130,24 +3059,6 @@
         }
       }, 5_000);
     }
-
-    // T3 embedded section timer (separate from globalTimer)
-    function updateT3TimerDisplay(seconds) {
-      const el = document.getElementById('t3-timer-display');
-      if (el) {
-        const m = Math.floor(seconds / 60).toString().padStart(2, '0');
-        const s = (seconds % 60).toString().padStart(2, '0');
-        el.textContent = m + ':' + s;
-      }
-    }
-
-    function onT3TimerComplete() {
-      const el = document.getElementById('t3-timer-display');
-      if (el) el.textContent = '✓';
-      navigator.vibrate && navigator.vibrate([100, 50, 100]);
-    }
-
-    const t3Timer = createTimer(updateT3TimerDisplay, onT3TimerComplete);
 
     /* ============================
        MODULE: PR Board View
