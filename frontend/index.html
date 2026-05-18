@@ -1296,65 +1296,7 @@
         </div>
       </div>
       <button id="btn-save-tms" class="btn-primary" style="width:100%; min-height:48px;">Save TM</button>
-      <div id="settings-danger-zone" class="settings-section" style="border:1px solid var(--color-destructive); border-radius:var(--radius-md); padding:var(--space-md); display:none;">
-        <h3 style="color:var(--color-destructive);">Danger Zone</h3>
-        <p class="rm-reference">Starting a new block will abandon this one. Your workout history is preserved.</p>
-        <button id="btn-danger-restart" class="btn-secondary" style="min-height:44px; width:100%;">Restart Training Block</button>
-      </div>
 
-    </div>
-  </div>
-
-  <!-- Restart Training Block View -->
-  <div id="view-restart" class="view">
-    <div class="container">
-      <div class="back-row">
-        <button id="btn-restart-back" class="btn-back">&#8592; Back</button>
-      </div>
-      <div class="settings-header">
-        <h2>Restart Training Block</h2>
-      </div>
-      <p class="rm-reference" style="margin-bottom:var(--space-md);">Starting a new block will abandon this one. Your workout history is preserved.</p>
-      <div class="settings-section">
-        <h3 class="form-section-title">T1 Training Maxes</h3>
-        <div class="settings-row">
-          <label class="settings-label">Squat</label>
-          <input type="number" inputmode="decimal" min="1" id="restart-tm-squat" class="settings-input" placeholder="lbs">
-        </div>
-        <div class="settings-row">
-          <label class="settings-label">Bench</label>
-          <input type="number" inputmode="decimal" min="1" id="restart-tm-bench" class="settings-input" placeholder="lbs">
-        </div>
-        <div class="settings-row">
-          <label class="settings-label">Deadlift</label>
-          <input type="number" inputmode="decimal" min="1" id="restart-tm-deadlift" class="settings-input" placeholder="lbs">
-        </div>
-        <div class="settings-row">
-          <label class="settings-label">OHP</label>
-          <input type="number" inputmode="decimal" min="1" id="restart-tm-ohp" class="settings-input" placeholder="lbs">
-        </div>
-      </div>
-      <div class="settings-section">
-        <h3 class="form-section-title">T2a Starting Weights</h3>
-        <div class="settings-row">
-          <label class="settings-label">RDL</label>
-          <input type="number" inputmode="decimal" min="1" id="restart-t2a-rdl" class="settings-input" placeholder="lbs">
-        </div>
-        <div class="settings-row">
-          <label class="settings-label">BSS</label>
-          <input type="number" inputmode="decimal" min="1" id="restart-t2a-bss" class="settings-input" placeholder="lbs">
-        </div>
-        <div class="settings-row">
-          <label class="settings-label">DB Bench</label>
-          <input type="number" inputmode="decimal" min="1" id="restart-t2a-db-bench" class="settings-input" placeholder="lbs">
-        </div>
-        <div class="settings-row">
-          <label class="settings-label">DB OHP</label>
-          <input type="number" inputmode="decimal" min="1" id="restart-t2a-db-ohp" class="settings-input" placeholder="lbs">
-        </div>
-      </div>
-      <button id="btn-restart-review" class="btn-destructive" style="width:100%; min-height:48px; margin-top:var(--space-md);">Restart Block at Week 1</button>
-      <button id="btn-restart-cancel-view" class="btn-secondary" style="width:100%; min-height:44px; margin-top:var(--space-sm);">Cancel</button>
     </div>
   </div>
 
@@ -1553,18 +1495,6 @@
       <div class="modal-actions">
         <button id="btn-modal-confirm-action" class="btn-primary"></button>
         <button id="btn-modal-cancel-action" class="btn-secondary">Cancel</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Restart Training Block Confirm Dialog -->
-  <dialog id="dialog-restart-confirm" style="max-width:min(360px,90vw); padding:var(--space-lg);">
-    <div class="modal-content">
-      <h2>Restart Training Block?</h2>
-      <p id="restart-confirm-summary" style="color:var(--color-text-secondary); font-size:14px;"></p>
-      <div class="modal-actions">
-        <button id="btn-restart-do-it" class="btn-destructive" style="min-height:48px;">Restart Block</button>
-        <button id="btn-restart-dialog-cancel" class="btn-secondary">Cancel</button>
       </div>
     </div>
   </dialog>
@@ -1997,7 +1927,7 @@
     /* ============================
        MODULE: Navigation
        ============================ */
-    const VIEWS = ['home', 'workout', 'settings', 'pr-board', 'block-summary', 'block-history', 'workout-detail', 'restart'];
+    const VIEWS = ['home', 'workout', 'settings', 'pr-board', 'block-summary', 'block-history', 'workout-detail'];
 
     let pendingDay = null;
 
@@ -2022,7 +1952,6 @@
 
       // Settings view: populate fields
       if (name === 'settings') renderSettings();
-      if (name === 'restart') renderRestartScreen();
     }
 
     /* ============================
@@ -4182,20 +4111,6 @@
       document.getElementById('settings-fab-toggle').checked = showFab === 'true';
       const autoStart = localStorage.getItem('autoStartTimer') ?? 'false';
       document.getElementById('settings-autostart-toggle').checked = autoStart === 'true';
-      document.getElementById('settings-danger-zone').style.display = appState.block ? 'block' : 'none';
-    }
-
-    function renderRestartScreen() {
-      if (!appState.block) { showView('home'); return; }
-      const b = appState.block;
-      document.getElementById('restart-tm-squat').value = b.tm_squat;
-      document.getElementById('restart-tm-bench').value = b.tm_bench;
-      document.getElementById('restart-tm-deadlift').value = b.tm_deadlift;
-      document.getElementById('restart-tm-ohp').value = b.tm_ohp;
-      document.getElementById('restart-t2a-rdl').value = b.t2a_tm_rdl;
-      document.getElementById('restart-t2a-bss').value = b.t2a_tm_bss;
-      document.getElementById('restart-t2a-db-bench').value = b.t2a_tm_db_bench;
-      document.getElementById('restart-t2a-db-ohp').value = b.t2a_tm_db_ohp;
     }
 
     document.getElementById('settings-fab-toggle').addEventListener('change', function() {
@@ -4218,73 +4133,6 @@
 
     document.getElementById('btn-settings-back').addEventListener('click', () => showView('home'));
     document.getElementById('btn-save-tms').addEventListener('click', handleSaveTMs);
-
-    /* ============================
-       MODULE: Restart Training Block
-       ============================ */
-    document.getElementById('btn-danger-restart').addEventListener('click', () => {
-      renderRestartScreen();
-      showView('restart');
-    });
-
-    document.getElementById('btn-restart-back').addEventListener('click', () => {
-      showView('settings');
-    });
-
-    document.getElementById('btn-restart-cancel-view').addEventListener('click', () => {
-      showView('settings');
-    });
-
-    document.getElementById('btn-restart-dialog-cancel').addEventListener('click', () => {
-      document.getElementById('dialog-restart-confirm').close();
-    });
-
-    document.getElementById('btn-restart-review').addEventListener('click', () => {
-      const vals = {
-        tm_squat: parseFloat(document.getElementById('restart-tm-squat').value),
-        tm_bench: parseFloat(document.getElementById('restart-tm-bench').value),
-        tm_deadlift: parseFloat(document.getElementById('restart-tm-deadlift').value),
-        tm_ohp: parseFloat(document.getElementById('restart-tm-ohp').value),
-        t2a_tm_rdl: parseFloat(document.getElementById('restart-t2a-rdl').value),
-        t2a_tm_bss: parseFloat(document.getElementById('restart-t2a-bss').value),
-        t2a_tm_db_bench: parseFloat(document.getElementById('restart-t2a-db-bench').value),
-        t2a_tm_db_ohp: parseFloat(document.getElementById('restart-t2a-db-ohp').value),
-      };
-      const allValid = Object.values(vals).every(v => !isNaN(v) && v > 0);
-      if (!allValid) {
-        showToast('All training maxes must be positive numbers.');
-        return;
-      }
-      const summary = `Squat: ${vals.tm_squat}, Bench: ${vals.tm_bench}, Deadlift: ${vals.tm_deadlift}, OHP: ${vals.tm_ohp}, RDL: ${vals.t2a_tm_rdl}, BSS: ${vals.t2a_tm_bss}, DB Bench: ${vals.t2a_tm_db_bench}, DB OHP: ${vals.t2a_tm_db_ohp}`;
-      document.getElementById('restart-confirm-summary').textContent = summary;
-      document.getElementById('dialog-restart-confirm').showModal();
-    });
-
-    document.getElementById('btn-restart-do-it').addEventListener('click', async () => {
-      if (!appState.block) return;
-      const vals = {
-        tm_squat: parseFloat(document.getElementById('restart-tm-squat').value),
-        tm_bench: parseFloat(document.getElementById('restart-tm-bench').value),
-        tm_deadlift: parseFloat(document.getElementById('restart-tm-deadlift').value),
-        tm_ohp: parseFloat(document.getElementById('restart-tm-ohp').value),
-        t2a_tm_rdl: parseFloat(document.getElementById('restart-t2a-rdl').value),
-        t2a_tm_bss: parseFloat(document.getElementById('restart-t2a-bss').value),
-        t2a_tm_db_bench: parseFloat(document.getElementById('restart-t2a-db-bench').value),
-        t2a_tm_db_ohp: parseFloat(document.getElementById('restart-t2a-db-ohp').value),
-      };
-      document.getElementById('dialog-restart-confirm').close();
-      try {
-        await apiFetch('/api/v1/blocks/' + appState.block.id + '/restart', {
-          method: 'POST',
-          body: JSON.stringify(vals),
-        });
-        await renderHome();
-        showView('home');
-        showToast('Block restarted. Starting week 1.', 'success');
-      } catch {
-        showToast('Restart failed. Check connection — restart requires online access.');
-      }
-    });
 
     /* ============================
        MODULE: PWA / Icons
