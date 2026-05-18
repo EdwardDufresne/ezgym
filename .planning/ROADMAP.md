@@ -47,16 +47,16 @@ Plans:
 
 Plans:
 **Wave 1**
-- [ ] 07-01-PLAN.md — Backend: rewind-week + restart-block endpoints, abandoned block status
+- [x] 07-01-PLAN.md — Backend: rewind-week + restart-block endpoints, abandoned block status
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 07-02-PLAN.md — Backend: set edit/delete + delete-workout endpoints, PR recalculation helper
+- [x] 07-02-PLAN.md — Backend: set edit/delete + delete-workout endpoints, PR recalculation helper
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 07-03-PLAN.md — Frontend: Workout Detail view, inline edit/delete, reusable confirm dialog, Block History drill-in
+- [x] 07-03-PLAN.md — Frontend: Workout Detail view, inline edit/delete, reusable confirm dialog, Block History drill-in
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 07-04-PLAN.md — Frontend: "Manage this block" collapsible section with confirmation-gated restart controls
+- [x] 07-04-PLAN.md — Frontend: "Manage this block" collapsible section with confirmation-gated restart controls
 
 **Cross-cutting constraints:**
 - All mutating frontend calls route through `apiWrite()` (write queue integration, Phase 4)
@@ -75,7 +75,7 @@ Plans:
 | 4. Data Resilience & Offline | v1.0 | 3/3 | ✅ Complete | 2026-05-17 |
 | 5. Workout UI Polish | — | 2/2 | Complete   | 2026-05-18 |
 | 6. Home Screen Dynamic Labels | — | 1/1 | Complete   | 2026-05-18 |
-| 7. Restart & History Management | — | 0/4 | Planned    | —          |
+| 7. Restart & History Management | — | 4/4 | Complete   | 2026-05-18 |
 
 ---
 
