@@ -34,10 +34,22 @@ Plans:
 
 **Goal:** Make the home screen reflect the block's real configuration — two-line day buttons ("Day N" above the lift name), dynamic TM grid labels from block exercise data, a "Week N of 12" header, and an inline "(Rest Week)" callout on weeks 6 and 12.
 **Requirements:** CONTEXT.md decisions D-01–D-10
-**Plans:** 1 plan
+**Plans:** 1/1 plans complete
 
 Plans:
-- [ ] 06-01-PLAN.md — Day-number HTML/CSS, dynamic TM labels, week-of-12 header, rest week callout, empty-state resets
+- [x] 06-01-PLAN.md — Day-number HTML/CSS, dynamic TM labels, week-of-12 header, rest week callout, empty-state resets
+
+### Phase 7: Restart & History Management
+
+**Goal:** Deliver three restart controls (week rewind, block restart, full-cycle restart) and a full per-set history management system (drill-in Workout Detail view with inline edit/delete, confirmation dialogs on all destructive actions). History is always preserved — restarts close/duplicate blocks as `abandoned`, never delete data. Any T1 set mutation triggers PR recalculation from remaining history.
+**Requirements:** CONTEXT.md decisions D-01–D-16
+**Plans:** 4 plans
+
+Plans:
+- [ ] 07-01-PLAN.md — Backend: rewind-week + restart-block endpoints, abandoned block status
+- [ ] 07-02-PLAN.md — Backend: set edit/delete + delete-workout endpoints, PR recalculation helper
+- [ ] 07-03-PLAN.md — Frontend: Workout Detail view, inline edit/delete, reusable confirm dialog, Block History drill-in
+- [ ] 07-04-PLAN.md — Frontend: "Manage this block" collapsible section with confirmation-gated restart controls
 
 ---
 
@@ -50,22 +62,11 @@ Plans:
 | 3. PR Tracking & History | v1.0 | 3/3 | ✅ Complete | 2026-05-16 |
 | 4. Data Resilience & Offline | v1.0 | 3/3 | ✅ Complete | 2026-05-17 |
 | 5. Workout UI Polish | — | 2/2 | Complete   | 2026-05-18 |
-| 6. Home Screen Dynamic Labels | — | 0/1 | 📋 Planned | — |
+| 6. Home Screen Dynamic Labels | — | 1/1 | Complete   | 2026-05-18 |
+| 7. Restart & History Management | — | 0/4 | Planned    | —          |
 
 ---
 
 ## Backlog
 
-### Phase 999.3: Cycle/Block/Week Restart & History Management (BACKLOG)
-
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
-**Plans:** 0 plans
-
-Ideas captured:
-- Restart a block, week, or full 12-week cycle — all accumulated history preserved (not deleted)
-- Delete individual history entries
-- Edit existing history entries
-
-Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+_(empty — Phase 999.3 promoted to Phase 7)_
