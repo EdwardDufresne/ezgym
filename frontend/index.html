@@ -401,8 +401,25 @@
       width: 100%;
     }
 
-    .form-group input[list] {
+    .form-group select {
       width: 100%;
+      min-height: var(--tap-target-min);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      color: var(--color-text-primary);
+      font-size: var(--font-size-body);
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23888' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right var(--space-md) center;
+      cursor: pointer;
+    }
+
+    .exercise-custom-input {
+      margin-top: var(--space-xs);
     }
 
     #customize-exercises > summary {
@@ -2228,11 +2245,11 @@
       btn.disabled = true;
       btn.textContent = 'Creating...';
 
-      // Collect exercise selections (any input with data-slot attribute)
+      // Collect exercise selections from combo-select fields (select + optional custom input)
       const exerciseSelections = {};
-      document.querySelectorAll('#exercise-selects-container [data-slot]').forEach(input => {
-        const val = input.value.trim();
-        if (val) exerciseSelections[`exercise_${input.dataset.slot}`] = val;
+      document.querySelectorAll('#exercise-selects-container select[data-slot]').forEach(sel => {
+        const val = getExerciseFieldValue(sel);
+        if (val) exerciseSelections[`exercise_${sel.dataset.slot}`] = val;
       });
 
       try {
@@ -2274,49 +2291,72 @@
       t3c_deadlift: 'Deadlift Day — T3C',  t3c_ohp:      'OHP Day — T3C',
     };
 
+    // Returns the resolved exercise value from a combo-select field (select + custom input).
+    function getExerciseFieldValue(select) {
+      if (select.value === '__custom__') {
+        return select.closest('.form-group').querySelector('.exercise-custom-input').value.trim();
+      }
+      return select.value;
+    }
+
+    // Builds a .form-group with a <select> (predefined options + "Custom…") and a hidden
+    // text input that appears when the user picks "Custom…". data-slot lives on the select.
+    function makeExerciseField(slot, exercises, currentValue, idPrefix) {
+      const group = document.createElement('div');
+      group.className = 'form-group';
+
+      const label = document.createElement('label');
+      label.htmlFor = idPrefix + slot;
+      label.textContent = EXERCISE_SLOT_LABELS[slot] || slot;
+      group.appendChild(label);
+
+      const isCustom = currentValue && !exercises.includes(currentValue);
+      const effectiveValue = isCustom ? '__custom__' : (currentValue || exercises[0] || '');
+
+      const select = document.createElement('select');
+      select.id = idPrefix + slot;
+      select.dataset.slot = slot;
+      exercises.forEach(ex => {
+        const opt = document.createElement('option');
+        opt.value = ex;
+        opt.textContent = ex;
+        if (ex === effectiveValue) opt.selected = true;
+        select.appendChild(opt);
+      });
+      const customOpt = document.createElement('option');
+      customOpt.value = '__custom__';
+      customOpt.textContent = 'Custom…';
+      if (isCustom) customOpt.selected = true;
+      select.appendChild(customOpt);
+      group.appendChild(select);
+
+      const customInput = document.createElement('input');
+      customInput.type = 'text';
+      customInput.className = 'exercise-custom-input';
+      customInput.placeholder = 'Enter exercise name';
+      customInput.autocomplete = 'off';
+      customInput.style.display = isCustom ? '' : 'none';
+      if (isCustom) customInput.value = currentValue;
+      group.appendChild(customInput);
+
+      select.addEventListener('change', () => {
+        customInput.style.display = select.value === '__custom__' ? '' : 'none';
+        if (select.value === '__custom__') customInput.focus();
+      });
+
+      return group;
+    }
+
     async function loadExerciseOptions() {
       const container = document.getElementById('exercise-selects-container');
       try {
         const options = await getExerciseOptions();
         container.innerHTML = '';
-        // Datalists (one per slot, referenced by inputs)
-        const datalistContainer = document.createElement('div');
-        datalistContainer.style.display = 'none';
-        container.appendChild(datalistContainer);
 
         for (const [slot, exercises] of Object.entries(options)) {
           // Skip T3C slots in the block creation form — T3C is in-workout add-only (D-13).
-          // T3C appears in the Edit Exercises form only when already configured on the block.
           if (slot.startsWith('t3c_')) continue;
-
-          const dl = document.createElement('datalist');
-          dl.id = `dl-${slot}`;
-          exercises.forEach(ex => {
-            const opt = document.createElement('option');
-            opt.value = ex;
-            dl.appendChild(opt);
-          });
-          datalistContainer.appendChild(dl);
-
-          const group = document.createElement('div');
-          group.className = 'form-group';
-
-          const label = document.createElement('label');
-          label.htmlFor = `exercise-${slot}`;
-          label.textContent = EXERCISE_SLOT_LABELS[slot] || slot;
-          group.appendChild(label);
-
-          const input = document.createElement('input');
-          input.type = 'text';
-          input.id = `exercise-${slot}`;
-          input.dataset.slot = slot;
-          input.setAttribute('list', `dl-${slot}`);
-          input.value = exercises[0] || '';
-          input.placeholder = exercises[0] || '';
-          input.autocomplete = 'off';
-          group.appendChild(input);
-
-          container.appendChild(group);
+          container.appendChild(makeExerciseField(slot, exercises, exercises[0] || '', 'exercise-'));
         }
       } catch (err) {
         container.innerHTML = '<p style="color:var(--color-text-secondary);font-size:var(--font-size-label)">Could not load options — defaults will be used.</p>';
@@ -4158,83 +4198,28 @@
 
       container.innerHTML = '';
 
-      // Hidden datalist container (same pattern as loadExerciseOptions)
-      const dlContainer = document.createElement('div');
-      dlContainer.style.display = 'none';
-      container.appendChild(dlContainer);
-
       // Day groups per UI-SPEC §8 (D-19): each day shows T1, T2a, T2b, T3A, T3B, T3C (if configured)
-      // T3C slots in EXERCISE_SLOT_LABELS are used here; they are absent from the block creation
-      // form because loadExerciseOptions() skips t3c_* keys (Option B — see filter above).
       const dayGroups = [
-        {
-          label: 'Squat Day',
-          slots: ['t1_squat', 't2a_rdl', 't2b_squat', 't3a_squat', 't3b_squat'],
-          day: 'squat',
-        },
-        {
-          label: 'Bench Day',
-          slots: ['t1_bench', 't2a_db_bench', 't2b_bench', 't3a_bench', 't3b_bench'],
-          day: 'bench',
-        },
-        {
-          label: 'Deadlift Day',
-          slots: ['t1_deadlift', 't2a_bss', 't2b_deadlift', 't3a_deadlift', 't3b_deadlift'],
-          day: 'deadlift',
-        },
-        {
-          label: 'OHP Day',
-          slots: ['t1_ohp', 't2a_db_ohp', 't2b_ohp', 't3a_ohp', 't3b_ohp'],
-          day: 'ohp',
-        },
+        { label: 'Squat Day',    slots: ['t1_squat',    't2a_rdl',      't2b_squat',    't3a_squat',    't3b_squat'],    day: 'squat' },
+        { label: 'Bench Day',    slots: ['t1_bench',    't2a_db_bench', 't2b_bench',    't3a_bench',    't3b_bench'],    day: 'bench' },
+        { label: 'Deadlift Day', slots: ['t1_deadlift', 't2a_bss',      't2b_deadlift', 't3a_deadlift', 't3b_deadlift'], day: 'deadlift' },
+        { label: 'OHP Day',      slots: ['t1_ohp',      't2a_db_ohp',   't2b_ohp',      't3a_ohp',      't3b_ohp'],      day: 'ohp' },
       ];
 
-      for (const group of dayGroups) {
-        // Day group header
+      for (const dayGroup of dayGroups) {
         const header = document.createElement('p');
         header.className = 'form-section-title';
-        header.textContent = group.label;
+        header.textContent = dayGroup.label;
         container.appendChild(header);
 
-        // Determine if T3C is configured for this day (non-null block column)
-        const t3cCol = 'exercise_t3c_' + group.day;
-        const slotsForDay = group.slots.slice(); // copy
-        if (blockData[t3cCol]) {
-          slotsForDay.push('t3c_' + group.day);
-        }
+        // Include T3C slot only when already configured on the block (D-19)
+        const slotsForDay = dayGroup.slots.slice();
+        if (blockData['exercise_t3c_' + dayGroup.day]) slotsForDay.push('t3c_' + dayGroup.day);
 
         for (const slot of slotsForDay) {
-          // Datalist for this slot
-          const dl = document.createElement('datalist');
-          dl.id = 'edit-dl-' + slot;
-          (options[slot] || []).forEach(ex => {
-            const opt = document.createElement('option');
-            opt.value = ex;
-            dl.appendChild(opt);
-          });
-          dlContainer.appendChild(dl);
-
-          const group2 = document.createElement('div');
-          group2.className = 'form-group';
-
-          const label = document.createElement('label');
-          label.htmlFor = 'edit-exercise-' + slot;
-          label.textContent = EXERCISE_SLOT_LABELS[slot] || slot;
-          group2.appendChild(label);
-
-          const input = document.createElement('input');
-          input.type = 'text';
-          input.id = 'edit-exercise-' + slot;
-          input.dataset.slot = slot;
-          input.setAttribute('list', 'edit-dl-' + slot);
-          // Pre-populate from current block exercise column (D-19)
-          input.value = blockData['exercise_' + slot] || '';
-          input.placeholder = (options[slot] && options[slot][0]) ? options[slot][0] : '';
-          input.autocomplete = 'off';
-          input.style.minHeight = 'var(--tap-target-min)';
-          group2.appendChild(input);
-
-          container.appendChild(group2);
+          const currentValue = blockData['exercise_' + slot] || '';
+          const field = makeExerciseField(slot, options[slot] || [], currentValue, 'edit-exercise-');
+          container.appendChild(field);
         }
       }
 
@@ -4244,12 +4229,11 @@
         saveBtn.onclick = async () => {
           saveBtn.disabled = true;
           saveBtn.textContent = 'Saving...';
-          // Collect non-empty exercise inputs by data-slot attribute (T-13-09: keys from
-          // renderEditExercisesSection slots only — never from raw user input)
+          // Collect values from combo-select fields (T-13-09: slot keys from allowlist only)
           const updates = {};
-          container.querySelectorAll('input[data-slot]').forEach(inp => {
-            const val = inp.value.trim();
-            if (val) updates['exercise_' + inp.dataset.slot] = val;
+          container.querySelectorAll('select[data-slot]').forEach(sel => {
+            const val = getExerciseFieldValue(sel);
+            if (val) updates['exercise_' + sel.dataset.slot] = val;
           });
           try {
             const resp = await apiWrite('/api/v1/blocks/' + blockId + '/exercises', 'PUT', updates);
