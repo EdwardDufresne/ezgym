@@ -1236,6 +1236,24 @@
           <div class="section-content"></div>
         </details>
 
+        <details id="section-t2b" class="workout-section">
+          <summary class="section-header">
+            <span class="section-title" id="t2b-title">T2b — Work Up to RM</span>
+            <span class="section-summary" id="t2b-summary"></span>
+            <span class="section-chevron">&#9662;</span>
+          </summary>
+          <div class="section-content" id="t2b-content"></div>
+        </details>
+
+        <details id="section-t2b-working" class="workout-section">
+          <summary class="section-header">
+            <span class="section-title">T2b Working Sets</span>
+            <span class="section-summary"></span>
+            <span class="section-chevron">&#9662;</span>
+          </summary>
+          <div class="section-content"></div>
+        </details>
+
         <details id="section-t3" class="workout-section">
           <summary class="section-header">
             <span class="section-title">T3 Superset</span>
@@ -1547,6 +1565,7 @@
        MODULE: State
        ============================ */
     let workUpSets = [];
+    let t2bWorkUpSets = [];   // T2b analog of workUpSets — module-level state (Finding 6)
 
     const appState = {
       block: null,
@@ -2344,8 +2363,10 @@
           liftName: t1DisplayName,
           t1: { workUpSets: [], dropSets: [] },
           t2a: { exercise: prescription.t2a.exercise, weight: prescription.t2a.weight, sets: [] },
+          t2b: { workUpSets: [], workingSets: [] },
           t3a: { exercise: prescription.t3a.exercise, sets: [] },
           t3b: { exercise: prescription.t3b.exercise, sets: [] },
+          t3c: { added: false, exercise: null, savedToBlock: false, sets: [] },
           notes: '',
           timerState: { remaining: 0, running: false, endTime: null }
         };
@@ -2379,6 +2400,17 @@
         document.getElementById('section-t2a').style.display = 'none';
       }
 
+      // Render T2b if prescription has t2b and it is not a rest week (D-05/D-07)
+      if (prescription.t2b && !prescription.t2b.skip) {
+        document.getElementById('section-t2b').style.display = '';
+        document.getElementById('section-t2b-working').style.display = '';
+        t2bWorkUpSets = [{ weight: null, reps: null, isRM: false }];
+        renderT2bSection(prescription.t2b);
+      } else {
+        document.getElementById('section-t2b').style.display = 'none';
+        document.getElementById('section-t2b-working').style.display = 'none';
+      }
+
       // Render T3 only if not a rest week
       const isT3Rest = (prescription.t3a && prescription.t3a.rest === true) ||
                        (prescription.t3b && prescription.t3b.rest === true);
@@ -2390,7 +2422,7 @@
       }
 
       // Open only work-up section, close all others
-      const sectionIds = ['section-work-up', 'section-drops', 'section-t2a', 'section-t3', 'section-notes'];
+      const sectionIds = ['section-work-up', 'section-drops', 'section-t2a', 'section-t2b', 'section-t2b-working', 'section-t3', 'section-notes'];
       sectionIds.forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -2666,6 +2698,168 @@
       }
     }
 
+    /* ============================
+       T2b Work-Up Section — Phase 13 (013-03)
+       Mirrors makeWorkUpRow/renderWorkUpSection but for T2b slot.
+       Working sets section uses RM weight directly (no percentage calc — D-03/D-10).
+       ============================ */
+    function makeT2bWorkUpRow(idx, set) {
+      const row = document.createElement('div');
+      row.className = 'set-row' + (set.isRM ? ' is-rm-attempt' : '');
+
+      const setLabel = document.createElement('span');
+      setLabel.className = 'set-label';
+      setLabel.textContent = 'Set ' + (idx + 1);
+      row.appendChild(setLabel);
+
+      const weightInput = document.createElement('input');
+      weightInput.type = 'text';
+      weightInput.inputMode = 'decimal';
+      weightInput.className = 'input-weight';
+      weightInput.placeholder = 'lbs';
+      if (set.weight !== null && set.weight !== undefined) weightInput.value = set.weight;
+      row.appendChild(weightInput);
+
+      const repsInput = document.createElement('input');
+      repsInput.type = 'text';
+      repsInput.inputMode = 'numeric';
+      repsInput.className = 'input-reps';
+      repsInput.placeholder = 'reps';
+      if (set.reps !== null && set.reps !== undefined) repsInput.value = set.reps;
+      row.appendChild(repsInput);
+
+      [weightInput, repsInput].forEach(inp => {
+        inp.addEventListener('change', () => {
+          t2bWorkUpSets[idx].weight = weightInput.value;
+          t2bWorkUpSets[idx].reps = repsInput.value;
+          updateT2bWorkingSection();
+          saveDraft();
+        });
+        inp.addEventListener('blur', () => {
+          t2bWorkUpSets[idx].weight = weightInput.value;
+          t2bWorkUpSets[idx].reps = repsInput.value;
+          updateT2bWorkingSection();
+          saveDraft();
+        });
+      });
+
+      const starBtn = document.createElement('button');
+      starBtn.className = 'btn-star' + (set.isRM ? ' active' : '');
+      starBtn.setAttribute('aria-label', 'Mark as RM attempt');
+      starBtn.setAttribute('aria-pressed', set.isRM ? 'true' : 'false');
+      starBtn.textContent = '★';
+      starBtn.addEventListener('click', () => {
+        const wasRM = t2bWorkUpSets[idx].isRM;
+        t2bWorkUpSets.forEach(s => s.isRM = false);
+        if (!wasRM) t2bWorkUpSets[idx].isRM = true;
+        renderT2bSection(appState.prescription.t2b);
+        updateT2bWorkingSection();
+        saveDraft();
+      });
+      row.appendChild(starBtn);
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'btn-delete-set';
+      deleteBtn.setAttribute('aria-label', 'Delete set ' + (idx + 1));
+      deleteBtn.textContent = '✕';
+      deleteBtn.addEventListener('click', () => {
+        // Critical Pitfall 3: use showConfirmDialog (NOT showConfirmModal) — Finding 20
+        showConfirmDialog({
+          title: 'Remove set?',
+          body: 'This set will be deleted.',
+          confirmLabel: 'Remove',
+          isDestructive: true,
+          onConfirm: () => {
+            t2bWorkUpSets.splice(idx, 1);
+            renderT2bSection(appState.prescription.t2b);
+            updateT2bWorkingSection();
+            saveDraft();
+          }
+        });
+      });
+      row.appendChild(deleteBtn);
+
+      return row;
+    }
+
+    function renderT2bSection(t2b) {
+      const t2bEl = document.getElementById('section-t2b');
+      const workingEl = document.getElementById('section-t2b-working');
+      if (!t2b || t2b.skip) {
+        t2bEl.style.display = 'none';
+        workingEl.style.display = 'none';
+        return;
+      }
+      t2bEl.style.display = '';
+      const titleEl = document.getElementById('t2b-title');
+      // Reuse .rm-pill CSS class (existing — no new CSS needed, D-08)
+      titleEl.innerHTML = 'T2b — Work Up to ' + t2b.find_rm + 'RM' +
+        (t2b.find_rm === 1 ? ' <span class="rm-pill">1RM TEST</span>' : '');
+
+      const content = document.querySelector('#section-t2b .section-content');
+      content.innerHTML = '';
+      t2bWorkUpSets.forEach((set, idx) => content.appendChild(makeT2bWorkUpRow(idx, set)));
+
+      const addBtn = document.createElement('button');
+      addBtn.className = 'btn-add-set';
+      addBtn.textContent = '+ Add set';
+      addBtn.addEventListener('click', () => {
+        const last = t2bWorkUpSets[t2bWorkUpSets.length - 1];
+        t2bWorkUpSets.push({ weight: last?.weight ?? null, reps: last?.reps ?? null, isRM: false });
+        renderT2bSection(appState.prescription.t2b);
+        updateT2bWorkingSection();
+        saveDraft();
+      });
+      content.appendChild(addBtn);
+
+      const markBtn = document.createElement('button');
+      markBtn.className = 'btn-mark-complete';
+      markBtn.dataset.section = 't2b';
+      markBtn.textContent = 'Mark Complete';
+      markBtn.addEventListener('mousedown', e => e.preventDefault());
+      content.appendChild(markBtn);
+
+      // Week 12 (1RM test): no working sets section (D-05); always hide section-t2b-working
+      if (t2b.find_rm === 1) {
+        workingEl.style.display = 'none';
+      } else {
+        updateT2bWorkingSection();
+      }
+    }
+
+    function updateT2bWorkingSection() {
+      // Updates #section-t2b-working based on T2b star state.
+      // LOCKED (display:'none') when no star or no weight — allows markSectionComplete() to skip it (Pitfall 6).
+      // UNLOCKED (display:'') when star is set with weight — renders 3 working set rows at RM weight (D-10).
+      const t2b = appState.prescription ? appState.prescription.t2b : null;
+      if (!t2b || t2b.skip || t2b.find_rm === 1) return;
+      const starredSet = t2bWorkUpSets.find(s => s.isRM);
+      const section = document.getElementById('section-t2b-working');
+      const content = section.querySelector('.section-content');
+      if (!starredSet || !starredSet.weight || !parseFloat(starredSet.weight)) {
+        // Locked state: hide entire section so markSectionComplete() skips it naturally
+        section.style.display = 'none';
+        content.innerHTML = '';
+        return;
+      }
+      // Unlocked state: show section and render 3 working sets at RM weight
+      const rmWeight = parseFloat(starredSet.weight);
+      section.style.display = '';
+      content.innerHTML = '';
+
+      for (let i = 1; i <= 3; i++) {
+        const row = makeSetRow(i, rmWeight, null, {});
+        content.appendChild(row);
+      }
+
+      const markBtn = document.createElement('button');
+      markBtn.className = 'btn-mark-complete';
+      markBtn.dataset.section = 't2b-working';
+      markBtn.textContent = 'Mark Complete';
+      markBtn.addEventListener('mousedown', e => e.preventDefault());
+      content.appendChild(markBtn);
+    }
+
     function renderT2aSection(t2a) {
       const content = document.querySelector('#section-t2a .section-content');
       content.innerHTML = '';
@@ -2823,6 +3017,8 @@
         'section-work-up',
         'section-drops',
         'section-t2a',
+        'section-t2b',          // T2b work-up section (D-07)
+        'section-t2b-working',  // T2b working sets section — skipped when display='none' (locked state, Pitfall 6)
         'section-t3',
         'section-notes'
       ];
