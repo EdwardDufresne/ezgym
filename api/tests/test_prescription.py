@@ -100,10 +100,10 @@ class TestCalculateT2aWeight:
 # Active weeks only (weeks 6 and 12 are rest — pct=None, tested separately)
 _T2A_ACTIVE_WEEKS = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11]
 
-# T2a percentage table from requirements.md (both blocks use same table)
+# T2a percentage table from Lefever JT2.0 (Block 1 weeks 1–5, Block 2 weeks 7–11)
 _T2A_PCT = {
     1: 0.50,  2: 0.60,  3: 0.70,  4: 0.75,  5: 0.80,
-    7: 0.50,  8: 0.60,  9: 0.70, 10: 0.75, 11: 0.80,
+    7: 0.70,  8: 0.75,  9: 0.80, 10: 0.825, 11: 0.85,
 }
 
 
@@ -169,6 +169,51 @@ class TestT2aWeightAllMovementsAllWeeks:
         assert result.get("rest") is True, (
             f"exercise={exercise} week={week}: expected rest marker"
         )
+
+
+# ===========================================================================
+# T2a table reference — all 12 weeks
+# ===========================================================================
+
+# Authoritative T2a table from Lefever JT2.0 blog post
+# https://swoleateveryheight.blogspot.com/2016/07/jacked-tan-20.html
+_T2A_TABLE_REF = {
+    #  week: (reps, pct, sets)
+    1:  (10, 0.50,  4),
+    2:  (8,  0.60,  4),
+    3:  (6,  0.70,  4),
+    4:  (4,  0.75,  5),
+    5:  (2,  0.80,  7),
+    6:  (None, None, None),
+    7:  (6,  0.70,  5),
+    8:  (5,  0.75,  5),
+    9:  (4,  0.80,  5),
+    10: (3,  0.825, 6),
+    11: (2,  0.85,  7),
+    12: (None, None, None),
+}
+
+
+class TestT2aPrescriptionAll12Weeks:
+    """Parametrized over weeks 1–12. Asserts T2A_TABLE values directly against Lefever JT2.0 source (independent of calculation logic). Catches table regressions that circular tests cannot detect."""
+
+    @pytest.mark.parametrize("week", range(1, 13))
+    def test_reps(self, week):
+        expected = _T2A_TABLE_REF[week][0]
+        actual = p.T2A_TABLE[week]["reps"]
+        assert actual == expected, f"week {week}: reps expected {expected}, got {actual}"
+
+    @pytest.mark.parametrize("week", range(1, 13))
+    def test_pct(self, week):
+        expected = _T2A_TABLE_REF[week][1]
+        actual = p.T2A_TABLE[week]["pct"]
+        assert actual == expected, f"week {week}: pct expected {expected}, got {actual}"
+
+    @pytest.mark.parametrize("week", range(1, 13))
+    def test_sets(self, week):
+        expected = _T2A_TABLE_REF[week][2]
+        actual = p.T2A_TABLE[week]["sets"]
+        assert actual == expected, f"week {week}: sets expected {expected}, got {actual}"
 
 
 # ===========================================================================
