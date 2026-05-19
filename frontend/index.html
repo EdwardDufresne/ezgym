@@ -2704,6 +2704,19 @@
       content.appendChild(markBtn);
     }
 
+    function applyGhostRepBehavior(input, defaultValue) {
+      input.addEventListener('focus', () => {
+        if (input.value === String(defaultValue)) {
+          input.value = '';
+        }
+      });
+      input.addEventListener('blur', () => {
+        if (input.value.trim() === '') {
+          input.value = defaultValue;
+        }
+      });
+    }
+
     function renderT3Section(t3) {
       const content = document.querySelector('#section-t3 .section-content');
       content.innerHTML = '';
@@ -2719,10 +2732,15 @@
 
       // T3A set count: use rep_target / mrs_count from t3b as reference; default 3 sets for T3
       const t3aSetCount = t3.t3a.mrs_count || t3.t3b && t3.t3b.mrs_count || 3;
+      const t3aRepTarget = isNordic ? null : (t3.t3a.rep_target ?? null);
       const t3aContainer = document.createElement('div');
       t3aContainer.className = 't3-subblock';
       for (let i = 0; i < t3aSetCount; i++) {
-        const row = makeSetRow(i + 1, null, null, { isNordic: isNordic, setIndex: i + 1, noRpe: isNordic });
+        const row = makeSetRow(i + 1, null, t3aRepTarget, { isNordic: isNordic, setIndex: i + 1, noRpe: isNordic });
+        if (!isNordic && t3aRepTarget !== null) {
+          const repsInput = row.querySelector('.input-reps');
+          if (repsInput) applyGhostRepBehavior(repsInput, t3aRepTarget);
+        }
         t3aContainer.appendChild(row);
       }
       t3aContainer.appendChild(makeAddSetRow(t3aContainer, { isNordic: isNordic, noRpe: isNordic }));
@@ -2741,10 +2759,15 @@
       content.appendChild(t3bHeader);
 
       const t3bSetCount = t3.t3b.mrs_count || 3;
+      const t3bRepTarget = t3.t3b.rep_target ?? null;
       const t3bContainer = document.createElement('div');
       t3bContainer.className = 't3-subblock';
       for (let i = 0; i < t3bSetCount; i++) {
-        const row = makeSetRow(i + 1, null, null, { noRpe: true });
+        const row = makeSetRow(i + 1, null, t3bRepTarget, { noRpe: true });
+        if (t3bRepTarget !== null) {
+          const repsInput = row.querySelector('.input-reps');
+          if (repsInput) applyGhostRepBehavior(repsInput, t3bRepTarget);
+        }
         t3bContainer.appendChild(row);
       }
       t3bContainer.appendChild(makeAddSetRow(t3bContainer, { noRpe: true }));
