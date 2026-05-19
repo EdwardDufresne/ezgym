@@ -1,10 +1,11 @@
 ---
 phase: 13
 slug: mid-program-supplemental-lift-customization
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: 2026-05-19
+reviewed_at: "2026-05-19T00:00:00Z"
 ---
 
 # Phase 13 — UI Design Contract
@@ -94,6 +95,22 @@ All colors via CSS custom properties. Source: existing `:root` block. Dark theme
 
 ---
 
+## Visual Hierarchy
+
+**Primary interaction focal point — T2b surface:** The T2b section header (`#section-t2b summary.section-header`) and specifically the star-toggle button (`.btn-star`) within each work-up row is the primary interaction for the new T2b surface. The star is the gate for working-set unlock; it must be visually distinct (amber `#F59E0B` when active) and reachable without scrolling past the section header.
+
+**Accessibility declarations for new interactive elements:**
+
+| Element | `aria-label` value |
+|---------|-------------------|
+| `.btn-star` (inactive) | `"Mark as RM attempt"` |
+| `.btn-star.active` | `"Mark as RM attempt"` (same label; `aria-pressed="true"` communicates state) |
+| `.btn-delete-set` on row N | `"Delete set N"` (N = 1-indexed set number) |
+
+Use `aria-pressed` on `.btn-star` to convey toggle state to assistive technology.
+
+---
+
 ## Component Inventory
 
 All components below are reused from existing patterns — no new component shapes.
@@ -141,12 +158,14 @@ Columns: set-number | weight input | reps input | star button | delete button
 - Class: `btn-star` / `btn-star active` (when RM-designated)
 - Active color: `#F59E0B`
 - Size: 36×36px (existing)
+- `aria-label="Mark as RM attempt"` on all states; `aria-pressed="true"` when active
 - Behavior: toggle; only one starred row allowed at a time; triggers working-set render
 
 **Delete button (✕):**
 - Class: `btn-delete-set`
 - Color: `--color-destructive`
 - Min-height: 44px
+- `aria-label="Delete set N"` (N = 1-indexed set number)
 - Triggers `showConfirmModal()` — no inline delete without confirmation
 
 **RM attempt row state:**
@@ -175,6 +194,7 @@ Source: D-10, D-12.
 Reuses existing `.rm-pill` class verbatim. No new CSS needed.
 
 ```css
+/* existing — unchanged */
 .rm-pill {
   display: inline-block;
   font-size: 0.65rem;      /* ~10px */
@@ -233,7 +253,7 @@ Source: D-13, D-15.
     <button class="btn-t3c-once"   style="flex:1; min-height:44px;">Just this once</button>
     <button class="btn-t3c-save"   style="flex:1; min-height:44px; background:var(--color-accent); color:white; font-weight:600;">Save for future</button>
   </div>
-  <button class="btn-t3c-cancel" style="width:100%; margin-top:var(--space-sm); min-height:44px; color:var(--color-text-secondary); background:none; border:none;">Cancel</button>
+  <button class="btn-t3c-cancel" style="width:100%; margin-top:var(--space-sm); min-height:44px; color:var(--color-text-secondary); background:none; border:none;">Discard</button>
 ```
 
 **Day label substitution:** "Squat Day" / "Bench Day" / "Deadlift Day" / "OHP Day" based on active workout's `lift` value.
@@ -243,7 +263,7 @@ Source: D-13, D-15.
 **Button behavior:**
 - "Just this once" → dismiss modal, render T3C section inline for this workout only, do not persist exercise name to block record. Source: D-16.
 - "Save for future" → call `PUT /api/v1/blocks/{id}/exercises` with `{ exercise_t3c_{day}: name }`, then render T3C section inline. Source: D-16, D-21.
-- "Cancel" → dismiss modal, no action.
+- "Discard" → dismiss modal, no action.
 
 **Backdrop:** `position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:200; display:flex; align-items:center; justify-content:center; padding:var(--space-md)`
 
@@ -349,7 +369,9 @@ Source: D-09, D-10, D-12, t1-work-up-flow.md §4.
 ### Delete Row — Confirmation Required
 
 - Always invoke `showConfirmModal('Remove set N?', 'Remove', callback)` — never inline delete
-- Modal: centered, `max-width: 320px`, `background: var(--color-surface)`, destructive confirm button (`background: var(--color-destructive); color: white`)
+- Modal confirm button label: `Remove` (destructive background: `background: var(--color-destructive); color: white`)
+- Modal cancel button label: `Keep set` — dismisses modal without deleting the row
+- Modal: centered, `max-width: 320px`, `background: var(--color-surface)`
 - If deleted row was starred: clear working sets section (lock state until user stars a new row)
 
 Source: D-11, t1-work-up-flow.md §5.
@@ -376,7 +398,7 @@ Source: D-11, t1-work-up-flow.md §5.
 | T3C modal day question | `Save for future [Squat Day / Bench Day / Deadlift Day / OHP Day] workouts?` |
 | T3C modal primary CTA | `Save for future` |
 | T3C modal secondary CTA | `Just this once` |
-| T3C modal cancel | `Cancel` |
+| T3C modal cancel | `Discard` |
 | Edit Exercises collapsible summary | `Edit Exercises` |
 | Save exercises CTA | `Save exercises` |
 | Save exercises saving state | `Saving...` |
@@ -384,7 +406,7 @@ Source: D-11, t1-work-up-flow.md §5.
 | Save exercises error toast | `Failed to save exercises. Try again.` |
 | Delete set modal message | `Remove set N?` (N = 1-indexed set number) |
 | Delete set confirm button | `Remove` |
-| Delete set cancel button | `Cancel` |
+| Delete set cancel button | `Keep set` |
 | T3C section title (inline) | `T3C — [Exercise Name]` |
 
 **Empty states:**
@@ -396,7 +418,7 @@ Source: D-11, t1-work-up-flow.md §5.
 - Edit Exercises save failure: error toast (described above)
 
 **Destructive actions:**
-- Delete work-up set row: `showConfirmModal('Remove set N?', 'Remove', callback)` — confirm label `Remove`, destructive background on confirm button
+- Delete work-up set row: `showConfirmModal('Remove set N?', 'Remove', callback)` — confirm label `Remove`, destructive background on confirm button; cancel label `Keep set`
 
 ---
 
@@ -436,11 +458,11 @@ No third-party component registries. No shadcn. No npm packages introduced in th
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
+- [x] Dimension 1 Copywriting: FLAG (non-blocking — "Remove" confirm lacks noun; modal message provides context)
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: FLAG (non-blocking — rm-pill padding 2px/6px annotated as existing/unchanged)
+- [x] Dimension 6 Registry Safety: PASS
 
-**Approval:** pending
+**Approval:** approved 2026-05-19
