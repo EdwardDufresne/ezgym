@@ -5,9 +5,9 @@
 A self-hosted Progressive Web App for tracking workouts on Cody Lefever's Jacked & Tan 2.0 (GZCL) strength training program, adapted for a home garage gym setup. Single user. Data persisted server-side in SQLite. Works identically across devices (desktop, mobile, PWA install). Offline-resilient: service worker + write queue + draft recovery ensure no data loss under poor connectivity.
 
 The program spans 12 weeks across two 6-week blocks. Each block contains 4 training days per week (squat, bench, deadlift, OHP), each with:
-- **T1**: Main lift with rep-max attempts and drop sets (TM-based Block 1, RM-based Block 2)
-- **T2a**: Secondary movement with per-movement training max and TM-based percentages
-- **T3A/B**: Accessory work with max-rep-set structure
+- **T1**: Main lift with free-form work-up sets (bar to RM attempt, starred to mark RM), then drop/working sets (TM-based Block 1, RM-based Block 2). Week 6 is a full T1/T2a skip (rest week).
+- **T2a**: Secondary movement with per-movement training max and TM-based percentages (distinct Block 1 and Block 2 progressions per Lefever source)
+- **T3A/B**: Accessory work with max-rep-set structure; rep targets pre-filled as ghost values from prescription
 
 **Source:** https://swoleateveryheight.blogspot.com/2016/07/jacked-tan-20.html
 
@@ -17,21 +17,12 @@ The program spans 12 weeks across two 6-week blocks. Each block contains 4 train
 
 User logs sets, app calculates prescribed weights, tracks PRs automatically. Works offline if server unavailable. Resumes seamlessly when reconnected.
 
-## Current Milestone: v1.1 Program Scheme Alignment
+## Current State (post-v1.1 — all phases complete, 2026-05-19)
 
-**Goal:** Audit the app's prescription tables against the original Lefever JT2.0 source and fix any mismatches in rep targets, set counts, and weight percentages.
-
-**Target features:**
-- T2a audit & fix — set counts, rep targets, and weight percentages per week vs. the blog post source
-- T3 audit & fix — verify T3A/B max-rep set counts per week
-- T1 drop set audit & fix — verify T1_TABLE drop set counts per week
-
-## Current State (post-v1.0 — Phases 5–10 complete, 2026-05-19)
-
-- **Codebase:** ~6,760 LOC (Python FastAPI API + vanilla JS/HTML frontend)
-- **Tests:** 93-function pytest suite (endpoints + prescription logic)
+- **Codebase:** ~6,823 LOC (Python FastAPI API + vanilla JS/HTML frontend)
+- **Tests:** 233 parametrized pytest cases (endpoints + prescription logic, full week-by-week table coverage)
 - **Hosting:** EZServer (home) → VPS Traefik → lift.dufresne.fun
-- **Status:** v1.0 shipped; phases 5–10 delivered workout UI polish, dynamic home screen, restart/history management, block lifecycle controls, T1 work-up flow redesign, and settings program blurb
+- **Status:** v1.1 shipped; all prescription tables Lefever-verified with regression test suites
 
 ## Context
 
@@ -81,19 +72,18 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 - ✓ Block history and PR board screens — v1.0
 - ✓ Settings screen with TM editing — v1.0
 
-### Validated (post-v1.0)
+### Validated (v1.1)
 
 - ✓ Timer consolidation — T3 embedded timer removed, per-set [✓] complete button with auto-start FAB, delete buttons standardized — Phase 5
 - ✓ Home screen dynamic day labels — two-line day buttons, dynamic TM labels, Week N of 12 header, rest-week callout — Phase 6
 - ✓ Cycle/block/week restart with history preserved — week rewind, block restart, full-cycle restart; per-set edit/delete with PR recalculation — Phase 7
 - ✓ Block lifecycle controls — Restart Training Block flow (new TMs), advance-week auto-modal, per-section + Add Set button — Phase 8
-
-### Active (v1.1 — Program Scheme Alignment)
-
-- [ ] Audit T2a set counts, rep targets, and weight percentages against Lefever source — v1.1
-- [ ] Audit T3A/B max-rep set counts per week against Lefever source — v1.1
-- [ ] Audit T1_TABLE drop set counts per week against Lefever source — v1.1
-- [ ] Fix any prescription.py mismatches and update tests — v1.1
+- ✓ T1 Work-Up Flow — free-form work-up section with star-RM toggle replaces 3-section UI; week 6 T1/T2a full skip — Phase 9
+- ✓ Settings program blurb — About J&T 2.0 static section with program description and Lefever source link — Phase 10
+- ✓ T2a prescription accuracy — T2A_TABLE Block 2 weeks 7–11 corrected to Lefever Block 2 values; parametrized regression tests — Phase 11
+- ✓ T3 prescription accuracy — T3A/B set counts verified correct; ghost-value rep pre-fill in workout UI — Phase 11
+- ✓ T1 drop set accuracy — T1_TABLE drop set counts verified correct; parametrized regression tests — Phase 12
+- ✓ All prescription tables locked in regression test suites (233 tests) — Phases 11–12
 
 ### Active (v2.0 candidates)
 
@@ -102,6 +92,7 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 - [ ] Data exports (CSV, JSON)
 - [ ] Exercise swap UI (personalize lift selection per day)
 - [ ] Settings: save T1 Training Max during active block (PUT endpoint)
+- [ ] Mid-program supplemental lift customization (T3 extra lifts + T2b slot)
 
 ### Out of Scope
 
@@ -109,12 +100,13 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 - Push notifications — polling-based offline detection is sufficient
 - Export/backup UI — SQLite file directly accessible on server
 - 5th training day — JT2.0 is 4-day
+- T2b — user's program uses one T2 lift (T2a); T2b deferred to supplemental lift milestone
 
 ## Key Decisions
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Vertical MVP structure | Solo builder, shipping working feature faster | All 4 phases independently shippable and used ✓ Good |
+| Vertical MVP structure | Solo builder, shipping working feature faster | All 4 v1.0 phases independently shippable and used ✓ Good |
 | No build step (vanilla JS) | Simpler deployment, faster iteration, lower dependency count | Single `index.html`, no CI/CD needed ✓ Good |
 | SQLite + no ORM | Personal use (no concurrency), simple data model | Direct Python stdlib sqlite3, no migrations ✓ Good |
 | Offline-first in v1 | Garage gym = poor connectivity | Write queue + draft recovery built in, not deferred ✓ Good |
@@ -124,6 +116,11 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 | Write queue + health polling | Reliable reconnect detection | 10s poll via /api/v1/health — simple and sufficient ✓ Good |
 | JWT auth deferred | Traefik Basic Auth covers single-user case | No auth code in app; revisit if multi-user added — Pending |
 | Settings "Save TM" informational | No PUT TM endpoint during active block | Minor UX gap; TMs updated via Block 1→2 transition flow ⚠️ Revisit |
+| Star toggle for RM attempt | Simpler than a separate section; any row can be the RM | Works well in practice; drop section updates live as star moves ✓ Good |
+| `set_type: 'work_up'` for pre-RM sets | Preserves historical 'warmup'/'rm_attempt' in DB; clean migration path | No migration needed; old data reads correctly ✓ Good |
+| `VALID_SET_TYPES` allowlist in API | Input validation at system boundary | Prevents injection of arbitrary set_type values ✓ Good |
+| Parametrized table reference dicts | Circular tests can't catch table errors; reference dict catches them | `_T2A_TABLE_REF`, `_T1_SETS_REF` pattern locks in correctness ✓ Good |
+| Client-side T1/T2A table constants | Advance-week preview needs local calculation | Must be kept in sync with prescription.py manually — ⚠️ Revisit if tables change |
 
 ## Evolution
 
@@ -138,4 +135,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-*Last updated: 2026-05-18 after phases 5–10; v1.1 milestone started 2026-05-18*
+*Last updated: 2026-05-19 after v1.1 milestone — Program Scheme Alignment complete*

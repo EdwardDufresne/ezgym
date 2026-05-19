@@ -41,3 +41,49 @@ None. All 81 v1 requirements implemented. Minor accepted gaps:
 
 - `.planning/milestones/v1.0-ROADMAP.md` — Full phase details and milestone summary
 - `.planning/milestones/v1.0-REQUIREMENTS.md` — All 81 requirements marked complete with phase references
+
+---
+
+## v1.1 Program Scheme Alignment — Shipped 2026-05-19
+
+**Phases:** 5–12 | **Plans:** 16 | **Commits:** 99
+**Timeline:** 2026-05-17 → 2026-05-19 (2 days)
+**Git range:** 8eb75b2 → 74843eb
+**LOC shipped:** ~6,823 (Python FastAPI + vanilla HTML/JS)
+
+### Delivered
+
+Completed two development tracks: (1) UX and lifecycle improvements across Phases 5–10 — timer consolidation, dynamic home screen, full restart/history management with PR recalculation, block lifecycle controls (restart flow, advance-week modal, + Add Set), T1 work-up flow redesign with starred RM, and Settings program blurb; (2) prescription accuracy audit in Phases 11–12 — corrected T2A_TABLE Block 2 weeks 7–11, verified T3 and T1 drop set counts, and locked all three tables in parametrized regression test classes. All 7 v1.1 requirements satisfied; 233 tests passing.
+
+### Key Accomplishments
+
+1. **T1 Work-Up Flow redesign (Phase 9)** — Replaced 3-section T1 UI (Warm-Up / RM Attempt / Drop Sets) with a single free-form "Work Up to NRM" section with ★ star toggle to identify the RM attempt; drop section auto-calculates weight from starred row; Week 6 T1 skip implemented (`find_rm: None` sentinel)
+2. **Restart & History Management (Phase 7)** — Week rewind, block restart, and full-cycle restart with all history preserved (abandoned status); Workout Detail view with per-set inline edit/delete and PR recalculation on any T1 set mutation
+3. **Block Lifecycle Controls (Phase 8)** — Restart Training Block flow (Settings Danger Zone → TM form → confirm), advance-week auto-modal with next-week preview (auto-fires after 4th workout + chains from PR dismiss), per-section + Add Set button across all sub-blocks
+4. **Prescription accuracy audit + regression tests (Phases 11–12)** — Fixed T2A_TABLE Block 2 (weeks 7–11 were mirroring Block 1); verified T3 and T1 drop set counts correct; added `TestT2aPrescriptionAll12Weeks` and `TestT1SetsAllActiveWeeks` parametrized classes — any future table regression fails a named week-specific test
+5. **Home Screen Dynamic Labels (Phase 6)** — Two-line day buttons, dynamic TM grid labels, Week N of 12 header, rest-week inline callout
+
+### Stats
+
+| Metric | Value |
+|--------|-------|
+| Phases | 8 (5–12) |
+| Plans | 16 |
+| Commits | 99 |
+| Files changed | 97 |
+| Lines added | ~17,952 |
+| Lines removed | ~821 |
+| Source LOC | ~6,823 |
+| Test count | 233 |
+| Timeline | 2 days |
+
+### Known Gaps at Close
+
+- Settings "Save TM" button informational only during active block (no PUT endpoint; TMs updated via Block 1→2 transition)
+- PWA icons remain canvas-generated 1×1 placeholders
+- Client-side T1_TABLE/T2A_TABLE constants in `frontend/index.html` must be kept in sync with `prescription.py` manually
+
+### Archive
+
+- `.planning/milestones/v1.1-ROADMAP.md` — Full phase details and milestone summary
+- `.planning/milestones/v1.1-REQUIREMENTS.md` — All 7 v1.1 requirements marked complete with phase references

@@ -2,53 +2,57 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Program Scheme Alignment
-status: executing
-last_updated: "2026-05-19T14:28:07.896Z"
-last_activity: 2026-05-19 -- Phase 12 complete (12-01 done; 233 tests passing)
+status: complete
+last_updated: "2026-05-19"
+last_activity: 2026-05-19 -- v1.1 milestone archived (all 16/16 plans done, 233 tests passing)
 progress:
-  total_phases: 9
-  completed_phases: 8
+  total_phases: 12
+  completed_phases: 12
   total_plans: 16
   completed_plans: 16
-  percent: 89
+  percent: 100
 ---
 
 # JT2.0 Tracker — Project State
 
 ## Current Status
 
-**Phase:** v1.0 MVP — ALL PHASES COMPLETE (archived 2026-05-17)
+**Milestone:** v1.1 Program Scheme Alignment — ✅ COMPLETE (archived 2026-05-19)
 
 **Milestones:**
 
 - [x] Project context defined (PROJECT.md)
-- [x] v1 requirements scoped (REQUIREMENTS.md — archived to milestones/)
-- [x] Roadmap created (ROADMAP.md)
+- [x] v1.0 requirements scoped + archived
+- [x] v1.0 Roadmap created + archived
 - [x] Phase 1 execution — Prescription Engine complete
 - [x] Phase 2 execution — Workout Logging UI
 - [x] Phase 3 execution — PR Tracking & History
 - [x] Phase 4 execution — Data Resilience & Offline
-- [x] v1.0 milestone archived
+- [x] v1.0 milestone archived (2026-05-17)
+- [x] Phase 5–10 execution — UX & lifecycle improvements
+- [x] Phase 11 execution — T2a & T3 Prescription Audit
+- [x] Phase 12 execution — T1 Drop Set Count Audit
+- [x] v1.1 milestone archived (2026-05-19)
 
-**Progress:** [█████████░] 93%
+**Progress:** [████████████] 100%
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-05-17)
+See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 12 — t1-drop-set-count-audit
+**Current focus:** Planning next milestone (v2.0 candidates)
 
 ## Key Artifacts
 
 | Artifact | Status | Last Updated |
 |----------|--------|--------------|
-| PROJECT.md | ✓ Updated (v1.0) | 2026-05-17 |
-| ROADMAP.md | ✓ Collapsed to milestone view | 2026-05-17 |
-| MILESTONES.md | ✓ Created | 2026-05-17 |
-| REQUIREMENTS.md | ✗ Archived → milestones/ | 2026-05-17 |
-| milestones/v1.0-ROADMAP.md | ✓ Created | 2026-05-17 |
-| milestones/v1.0-REQUIREMENTS.md | ✓ Created | 2026-05-17 |
+| PROJECT.md | ✓ Updated (v1.1) | 2026-05-19 |
+| ROADMAP.md | ✓ Collapsed to milestone view | 2026-05-19 |
+| MILESTONES.md | ✓ v1.1 entry added | 2026-05-19 |
+| REQUIREMENTS.md | ✗ Archived → milestones/ | 2026-05-19 |
+| milestones/v1.1-ROADMAP.md | ✓ Created | 2026-05-19 |
+| milestones/v1.1-REQUIREMENTS.md | ✓ Created | 2026-05-19 |
 
 ## Environment
 
@@ -68,15 +72,6 @@ See: `.planning/PROJECT.md` (updated 2026-05-17)
 - Quality gates: Research, Plan Check
 - Verifier: Disabled (solo builder)
 
-## v1.0 Output Summary
-
-| Phase | Plans | Key Output |
-|-------|-------|-----------|
-| Phase 1 — Prescription Engine | 5 | FastAPI + SQLite schema + prescription logic + 213 tests |
-| Phase 2 — Workout Logging UI | 4 | Vanilla JS SPA + docker-compose + nginx + PWA manifest |
-| Phase 3 — PR Tracking & History | 3 | PR board + block summary + block history + rep-maxes endpoints |
-| Phase 4 — Data Resilience & Offline | 3 | Service worker + write queue + draft recovery modal |
-
 ## Decisions (Persistent)
 
 - JWT auth deferred; Traefik Basic Auth covers single-user case
@@ -84,18 +79,14 @@ See: `.planning/PROJECT.md` (updated 2026-05-17)
 - Service worker does NOT cache API responses (data freshness handled by app)
 - Banker's rounding verified against Lefever's program tables (banker's tie cases)
 - Settings "Save TM" informational only — PUT TM endpoint not built during active block
+- `set_type: 'work_up'` for pre-RM sets; historical 'warmup'/'rm_attempt' preserved
+- Parametrized reference dict pattern for prescription table regression testing
+- Client-side T1/T2A table constants in frontend must be kept in sync with prescription.py
 
 ## Next Steps
 
-1. Phase 12 — T1 Drop Set Count Audit (independent — different table)
+1. Run `/gsd:new-milestone` to start v2.0 planning cycle
 
 ---
 
-*Last updated: 2026-05-18 — Phase 11 planned*
-
-## Current Position
-
-Phase: 12 (t1-drop-set-count-audit) — EXECUTING
-Plan: 1 of 1
-Status: Executing Phase 12
-Last activity: 2026-05-19 -- Phase 12 execution started
+*Last updated: 2026-05-19 — v1.1 milestone archived*
