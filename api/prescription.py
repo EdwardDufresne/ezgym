@@ -49,25 +49,25 @@ T1_TABLE: dict[int, dict] = {
 
 # ---------------------------------------------------------------------------
 # T2a Prescription Table
-# Source: requirements.md lines 109-120 (T2a TM percentage table)
+# Source: Lefever JT2.0 blog post — https://swoleateveryheight.blogspot.com/2016/07/jacked-tan-20.html
 # Cross-checked against RESEARCH.md Pattern 2 T2A_PRESCRIPTION
 #
 # Keys: reps, pct, sets
 # Weeks 6 and 12 are rest weeks: pct is None.
-# Both blocks use the same percentage table; TMs are updated at Block 1→2 transition.
+# Block 2 (weeks 7–11) uses a distinct higher-intensity progression from Block 1.
 # ---------------------------------------------------------------------------
 T2A_TABLE: dict[int, dict] = {
-    1:  {"reps": 10, "pct": 0.50, "sets": 4},
-    2:  {"reps":  8, "pct": 0.60, "sets": 4},
-    3:  {"reps":  6, "pct": 0.70, "sets": 4},
-    4:  {"reps":  4, "pct": 0.75, "sets": 5},
-    5:  {"reps":  2, "pct": 0.80, "sets": 7},
+    1:  {"reps": 10, "pct": 0.50,  "sets": 4},
+    2:  {"reps":  8, "pct": 0.60,  "sets": 4},
+    3:  {"reps":  6, "pct": 0.70,  "sets": 4},
+    4:  {"reps":  4, "pct": 0.75,  "sets": 5},
+    5:  {"reps":  2, "pct": 0.80,  "sets": 7},
     6:  {"reps": None, "pct": None, "sets": None},   # Rest week
-    7:  {"reps": 10, "pct": 0.50, "sets": 4},
-    8:  {"reps":  8, "pct": 0.60, "sets": 4},
-    9:  {"reps":  6, "pct": 0.70, "sets": 4},
-    10: {"reps":  4, "pct": 0.75, "sets": 5},
-    11: {"reps":  2, "pct": 0.80, "sets": 7},
+    7:  {"reps":  6, "pct": 0.70,  "sets": 5},
+    8:  {"reps":  5, "pct": 0.75,  "sets": 5},
+    9:  {"reps":  4, "pct": 0.80,  "sets": 5},
+    10: {"reps":  3, "pct": 0.825, "sets": 6},
+    11: {"reps":  2, "pct": 0.85,  "sets": 7},
     12: {"reps": None, "pct": None, "sets": None},   # Rest week
 }
 
