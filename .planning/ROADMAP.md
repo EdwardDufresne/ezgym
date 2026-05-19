@@ -77,7 +77,7 @@ Plans:
 | 6. Home Screen Dynamic Labels | — | 1/1 | Complete   | 2026-05-18 |
 | 7. Restart & History Management | — | 4/4 | Complete   | 2026-05-18 |
 | 8. Block Lifecycle Controls | — | 3/3 | Complete   | 2026-05-18 |
-| 9. T1 Work-Up Flow | — | 0/2 | Planned | — |
+| 9. T1 Work-Up Flow | — | 2/2 | Complete   | 2026-05-18 |
 | 10. Settings Program Blurb | — | 1/1 | Complete   | 2026-05-19 |
 
 ### Phase 8: Block Lifecycle Controls
@@ -106,8 +106,8 @@ Plans:
 
 Plans:
 **Wave 1** *(both plans are parallel — different files)*
-- [ ] 09-01-PLAN.md — Backend: T1_TABLE week 6 find_rm→None, build_prescription() skip guard, remove warmup assembly, update tests
-- [ ] 09-02-PLAN.md — Frontend: Replace #section-warmup/#section-rm with #section-work-up, makeWorkUpRow(), renderWorkUpSection(), updateDropSection(), payload assembly, T1_TABLE null
+- [x] 09-01-PLAN.md — Backend: T1_TABLE week 6 find_rm→None, build_prescription() skip guard, remove warmup assembly, update tests
+- [x] 09-02-PLAN.md — Frontend: Replace #section-warmup/#section-rm with #section-work-up, makeWorkUpRow(), renderWorkUpSection(), updateDropSection(), payload assembly, T1_TABLE null
 
 ### Phase 10: Settings Program Blurb
 
