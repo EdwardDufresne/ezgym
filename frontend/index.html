@@ -2369,10 +2369,14 @@
         'Week ' + appState.block.current_week + ' — ' + t1Label;
 
       // Render each section
-      workUpSets = [];
+      workUpSets = [{ weight: null, reps: null, isRM: false }];
       renderWorkUpSection(prescription.t1);
 
-      renderT2aSection(prescription.t2a);
+      if (prescription.t2a && !prescription.t2a.rest) {
+        renderT2aSection(prescription.t2a);
+      } else {
+        document.getElementById('section-t2a').style.display = 'none';
+      }
 
       // Render T3 only if not a rest week
       const isT3Rest = (prescription.t3a && prescription.t3a.rest === true) ||
