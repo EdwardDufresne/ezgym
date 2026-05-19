@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Program Scheme Alignment
-status: planning
-last_updated: "2026-05-19T04:47:00.674Z"
-last_activity: 2026-05-19
+status: Defining requirements
+last_updated: "2026-05-19T05:23:05.339Z"
+last_activity: 2026-05-19 — Milestone v1.1 started
 progress:
-  total_phases: 0
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  total_phases: 8
+  completed_phases: 6
+  total_plans: 13
+  completed_plans: 13
+  percent: 75
 ---
 
 # JT2.0 Tracker — Project State
