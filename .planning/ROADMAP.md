@@ -4,6 +4,7 @@
 
 - ✅ **v1.0 MVP** — Phases 1–4 (shipped 2026-05-17)
 - ✅ **v1.1 Program Scheme Alignment** — Phases 5–12 (shipped 2026-05-19)
+- 🔄 **v1.2 Supplemental Lift Customization** — Phases 13+ (in progress)
 
 ---
 
@@ -37,6 +38,10 @@ Full details: `.planning/milestones/v1.1-ROADMAP.md`
 
 </details>
 
+### v1.2 Supplemental Lift Customization (Phase 13+)
+
+- [ ] Phase 13: Mid-program supplemental lift customization (0 plans)
+
 ---
 
 ## Progress
@@ -55,16 +60,10 @@ Full details: `.planning/milestones/v1.1-ROADMAP.md`
 | 10. Settings Program Blurb | v1.1 | 1/1 | ✅ Complete | 2026-05-19 |
 | 11. T2a & T3 Prescription Audit | v1.1 | 2/2 | ✅ Complete | 2026-05-19 |
 | 12. T1 Drop Set Count Audit | v1.1 | 1/1 | ✅ Complete | 2026-05-19 |
+| 13. Mid-program Supplemental Lift Customization | v1.2 | 0/? | 🔄 Planning | — |
 
 ---
 
 ## Backlog
 
-### Phase 999.1: Mid-program supplemental lift customization — additional T3 lifts and T2b slot (BACKLOG)
-
-**Goal:** Allow users to add supplemental lifts mid-program: (1) extra T3 lifts scoped to a single day or the remainder of the program, and (2) a T2b slot; when a T2b is added, rename the existing T2 to "T2a" visually as an identifier throughout the workout screen.
-**Requirements:** TBD
-**Plans:** 0 plans
-
-Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+_(empty)_
