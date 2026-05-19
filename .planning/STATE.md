@@ -3,8 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Program Scheme Alignment
 status: complete
-last_updated: "2026-05-19"
-last_activity: 2026-05-19 -- v1.1 milestone archived (all 16/16 plans done, 233 tests passing)
+last_updated: "2026-05-19T16:42:04.053Z"
 progress:
   total_phases: 12
   completed_phases: 12
