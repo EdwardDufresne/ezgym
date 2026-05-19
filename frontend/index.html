@@ -1423,6 +1423,14 @@
       </div>
       <div id="manage-block-section" style="margin-top:var(--space-xl);">
         <hr style="border-color:var(--color-border); margin-bottom:var(--space-lg);">
+        <!-- Edit Exercises collapsible (D-18, D-19) — inserted before manage-block-details -->
+        <details id="edit-exercises-details" style="margin-bottom:var(--space-md);">
+          <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">Edit Exercises</summary>
+          <div id="edit-exercises-container">
+            <p style="color:var(--color-text-secondary);font-size:var(--font-size-label);">Loading...</p>
+          </div>
+          <button id="btn-save-exercises" class="btn-primary" style="width:100%; min-height:44px; margin-top:var(--space-md);">Save exercises</button>
+        </details>
         <details id="manage-block-details">
           <summary class="form-section-title" style="cursor:pointer; list-style:none; padding:var(--space-sm) 0;">Manage this block</summary>
           <div style="display:flex; flex-direction:column; gap:var(--space-sm); margin-top:var(--space-md);">
@@ -2253,10 +2261,17 @@
       t1_deadlift:  'Deadlift Day — T1',   t1_ohp:       'OHP Day — T1',
       t2a_rdl:      'Squat Day — T2',      t2a_bss:      'Deadlift Day — T2',
       t2a_db_bench: 'Bench Day — T2',      t2a_db_ohp:   'OHP Day — T2',
+      // T2b slots (shown in block creation form via loadExerciseOptions and in Edit Exercises)
+      t2b_squat:    'Squat Day — T2b',     t2b_bench:    'Bench Day — T2b',
+      t2b_deadlift: 'Deadlift Day — T2b',  t2b_ohp:      'OHP Day — T2b',
       t3a_squat:    'Squat Day — T3A',     t3b_squat:    'Squat Day — T3B',
       t3a_bench:    'Bench Day — T3A',     t3b_bench:    'Bench Day — T3B',
       t3a_deadlift: 'Deadlift Day — T3A',  t3b_deadlift: 'Deadlift Day — T3B',
       t3a_ohp:      'OHP Day — T3A',       t3b_ohp:      'OHP Day — T3B',
+      // T3C slots — used by renderEditExercisesSection only (NOT shown in block creation form
+      // per D-13; loadExerciseOptions() skips t3c_* keys explicitly below)
+      t3c_squat:    'Squat Day — T3C',     t3c_bench:    'Bench Day — T3C',
+      t3c_deadlift: 'Deadlift Day — T3C',  t3c_ohp:      'OHP Day — T3C',
     };
 
     async function loadExerciseOptions() {
@@ -2270,6 +2285,10 @@
         container.appendChild(datalistContainer);
 
         for (const [slot, exercises] of Object.entries(options)) {
+          // Skip T3C slots in the block creation form — T3C is in-workout add-only (D-13).
+          // T3C appears in the Edit Exercises form only when already configured on the block.
+          if (slot.startsWith('t3c_')) continue;
+
           const dl = document.createElement('datalist');
           dl.id = `dl-${slot}`;
           exercises.forEach(ex => {
@@ -4100,6 +4119,12 @@
       } else {
         footerEl.style.display = 'none';
       }
+
+      // Render Edit Exercises collapsible with current block data (D-18, D-19)
+      // appState.block is always set when showBlockSummary is called from btn-view-progress
+      if (appState.block && appState.block.id === blockId) {
+        renderEditExercisesSection(blockId, appState.block);
+      }
     }
 
     document.getElementById('btn-block-summary-back').addEventListener('click', () => {
@@ -4112,6 +4137,136 @@
       showView('home');
       renderHome();
     });
+
+    /* ============================
+       Edit Exercises Section (D-18 through D-22)
+       Renders the "Edit Exercises" collapsible in the Manage Block screen.
+       Groups slots by day. T3C slots shown only when already configured on the block.
+       Wires the Save exercises button to PUT /api/v1/blocks/{id}/exercises.
+       ============================ */
+    async function renderEditExercisesSection(blockId, blockData) {
+      const container = document.getElementById('edit-exercises-container');
+      if (!container) return;
+
+      let options;
+      try {
+        options = await getExerciseOptions();
+      } catch {
+        container.innerHTML = '<p style="color:var(--color-text-secondary);font-size:var(--font-size-label);">Could not load exercise options.</p>';
+        return;
+      }
+
+      container.innerHTML = '';
+
+      // Hidden datalist container (same pattern as loadExerciseOptions)
+      const dlContainer = document.createElement('div');
+      dlContainer.style.display = 'none';
+      container.appendChild(dlContainer);
+
+      // Day groups per UI-SPEC §8 (D-19): each day shows T1, T2a, T2b, T3A, T3B, T3C (if configured)
+      // T3C slots in EXERCISE_SLOT_LABELS are used here; they are absent from the block creation
+      // form because loadExerciseOptions() skips t3c_* keys (Option B — see filter above).
+      const dayGroups = [
+        {
+          label: 'Squat Day',
+          slots: ['t1_squat', 't2a_rdl', 't2b_squat', 't3a_squat', 't3b_squat'],
+          day: 'squat',
+        },
+        {
+          label: 'Bench Day',
+          slots: ['t1_bench', 't2a_db_bench', 't2b_bench', 't3a_bench', 't3b_bench'],
+          day: 'bench',
+        },
+        {
+          label: 'Deadlift Day',
+          slots: ['t1_deadlift', 't2a_bss', 't2b_deadlift', 't3a_deadlift', 't3b_deadlift'],
+          day: 'deadlift',
+        },
+        {
+          label: 'OHP Day',
+          slots: ['t1_ohp', 't2a_db_ohp', 't2b_ohp', 't3a_ohp', 't3b_ohp'],
+          day: 'ohp',
+        },
+      ];
+
+      for (const group of dayGroups) {
+        // Day group header
+        const header = document.createElement('p');
+        header.className = 'form-section-title';
+        header.textContent = group.label;
+        container.appendChild(header);
+
+        // Determine if T3C is configured for this day (non-null block column)
+        const t3cCol = 'exercise_t3c_' + group.day;
+        const slotsForDay = group.slots.slice(); // copy
+        if (blockData[t3cCol]) {
+          slotsForDay.push('t3c_' + group.day);
+        }
+
+        for (const slot of slotsForDay) {
+          // Datalist for this slot
+          const dl = document.createElement('datalist');
+          dl.id = 'edit-dl-' + slot;
+          (options[slot] || []).forEach(ex => {
+            const opt = document.createElement('option');
+            opt.value = ex;
+            dl.appendChild(opt);
+          });
+          dlContainer.appendChild(dl);
+
+          const group2 = document.createElement('div');
+          group2.className = 'form-group';
+
+          const label = document.createElement('label');
+          label.htmlFor = 'edit-exercise-' + slot;
+          label.textContent = EXERCISE_SLOT_LABELS[slot] || slot;
+          group2.appendChild(label);
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.id = 'edit-exercise-' + slot;
+          input.dataset.slot = slot;
+          input.setAttribute('list', 'edit-dl-' + slot);
+          // Pre-populate from current block exercise column (D-19)
+          input.value = blockData['exercise_' + slot] || '';
+          input.placeholder = (options[slot] && options[slot][0]) ? options[slot][0] : '';
+          input.autocomplete = 'off';
+          input.style.minHeight = 'var(--tap-target-min)';
+          group2.appendChild(input);
+
+          container.appendChild(group2);
+        }
+      }
+
+      // Wire Save exercises button — shows Saving... state while in flight (D-20, UI-SPEC §8)
+      const saveBtn = document.getElementById('btn-save-exercises');
+      if (saveBtn) {
+        saveBtn.onclick = async () => {
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Saving...';
+          // Collect non-empty exercise inputs by data-slot attribute (T-13-09: keys from
+          // renderEditExercisesSection slots only — never from raw user input)
+          const updates = {};
+          container.querySelectorAll('input[data-slot]').forEach(inp => {
+            const val = inp.value.trim();
+            if (val) updates['exercise_' + inp.dataset.slot] = val;
+          });
+          try {
+            const resp = await apiWrite('/api/v1/blocks/' + blockId + '/exercises', 'PUT', updates);
+            if (resp) {
+              const updatedBlock = await resp.json();
+              Object.assign(appState.block, updatedBlock);
+            }
+            showToast('Exercises saved', 'success');
+          } catch {
+            showToast('Failed to save exercises. Try again.', 'error');
+          } finally {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save exercises';
+          }
+        };
+      }
+    }
 
     /* ============================
        MODULE: Manage Block (Plan 04)
