@@ -2501,17 +2501,25 @@
       deleteBtn.setAttribute('aria-label', 'Remove set');
       deleteBtn.textContent = '✕';
       deleteBtn.addEventListener('click', () => {
-        const parent = row.parentElement;
-        row.remove();
-        if (parent) {
-          parent.querySelectorAll('.set-row').forEach((r, idx) => {
-            const lbl = r.querySelector('.set-label');
-            if (lbl && lbl.textContent.startsWith('Set ')) {
-              lbl.textContent = 'Set ' + (idx + 1);
+        showConfirmDialog({
+          title: 'Remove set?',
+          body: 'This set will be deleted.',
+          confirmLabel: 'Remove',
+          isDestructive: true,
+          onConfirm: () => {
+            const parent = row.parentElement;
+            row.remove();
+            if (parent) {
+              parent.querySelectorAll('.set-row').forEach((r, idx) => {
+                const lbl = r.querySelector('.set-label');
+                if (lbl && lbl.textContent.startsWith('Set ')) {
+                  lbl.textContent = 'Set ' + (idx + 1);
+                }
+              });
             }
-          });
-        }
-        saveDraft();
+            saveDraft();
+          }
+        });
       });
       row.appendChild(deleteBtn);
 
@@ -2911,14 +2919,21 @@
         deleteBtn.setAttribute('aria-label', 'Remove set');
         deleteBtn.addEventListener('mousedown', e => e.preventDefault());
         deleteBtn.addEventListener('click', () => {
-          row.remove();
-          // Update remaining set labels
-          const rows = content.querySelectorAll('.set-row');
-          rows.forEach((r, idx) => {
-            const lbl = r.querySelector('.set-label');
-            if (lbl) lbl.textContent = 'Set ' + (idx + 1);
+          showConfirmDialog({
+            title: 'Remove set?',
+            body: 'This set will be deleted.',
+            confirmLabel: 'Remove',
+            isDestructive: true,
+            onConfirm: () => {
+              row.remove();
+              const rows = content.querySelectorAll('.set-row');
+              rows.forEach((r, idx) => {
+                const lbl = r.querySelector('.set-label');
+                if (lbl) lbl.textContent = 'Set ' + (idx + 1);
+              });
+              saveDraft();
+            }
           });
-          saveDraft();
         });
         row.appendChild(deleteBtn);
 
