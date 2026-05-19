@@ -677,19 +677,20 @@ async function renderEditExercisesSection(blockId, blockData) {
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **T2b RM PR tracking lift dimension**
+1. **T2b RM PR tracking lift dimension** (RESOLVED: Accept current behavior)
+
    - What we know: `update_rep_maxes()` stores PRs under `lift` (the T1 lift name). T2b RM attempts land in `t1_sets`.
    - What's unclear: Should T2b PRs be recorded as a separate "exercise" dimension (e.g., "rdl 12RM") or is tracking under the T1 lift name (e.g., "squat 12RM") acceptable?
    - Recommendation: Accept current behavior for Phase 13 simplicity. Phase 14 could add per-exercise PR tracking if needed.
 
-2. **T2b exercise default — empty string or require set-before-workout-start**
+2. **T2b exercise default — empty string or require set-before-workout-start** (RESOLVED: empty string + placeholder)
    - What we know: D-04 says no TM needed; no default exercises specified in CONTEXT.md.
    - What's unclear: Should the app show a warning or block workout start if `exercise_t2b_{lift}` is empty?
    - Recommendation: Use empty string default. Show placeholder "e.g. Bulgarian split squat" in the datalist input. Do NOT block workout start — empty exercise name is acceptable (sets are still logged).
 
-3. **T2b set numbering in `t1_sets`**
+3. **T2b set numbering in `t1_sets`** (RESOLVED: restart from 1)
    - What we know: Both T1 and T2b rows go into `t1_sets`. `set_number` is used for display.
    - What's unclear: Should T2b set numbering restart from 1, or continue from T1's last set number?
    - Recommendation: Restart from 1 for T2b. Set numbers are display-only within a section; there is no uniqueness constraint on `(workout_id, set_number)` in `t1_sets`.

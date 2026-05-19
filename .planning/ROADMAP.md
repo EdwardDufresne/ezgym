@@ -46,10 +46,23 @@ Full details: `.planning/milestones/v1.1-ROADMAP.md`
 **Plans:** 4 plans
 
 Plans:
+
+**Wave 1**
 - [ ] 013-01-PLAN.md — DB schema + T2B_TABLE + build_prescription() extension
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 013-02-PLAN.md — blocks.py/main.py: create_block, restart_block, update_exercises, PUT endpoint
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 013-03-PLAN.md — Frontend: T2b workout section + T3C inline add flow
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 013-04-PLAN.md — Frontend: Edit Exercises (Manage Block) + T2b block creation slots
+
+**Cross-cutting constraints:**
+- All 8 new exercise columns (`exercise_t2b_*` ×4, `exercise_t3c_*` ×4) must be in `_EXERCISE_COLUMNS`, `schema.sql`, `create_block()`, and `restart_block()` simultaneously (Plans 01–02)
+- Both `sectionOrder` arrays in `markSectionComplete()` and `renderWorkout()` must be updated together (Plan 03)
+- `section-t2b-working` uses `display:none` for locked state so `markSectionComplete()` skip logic works correctly (Plan 03)
 
 ---
 

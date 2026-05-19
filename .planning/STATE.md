@@ -1,15 +1,15 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.1
-milestone_name: Program Scheme Alignment
-status: complete
+milestone: v1.2
+milestone_name: Supplemental Lift Customization
+status: in_progress
 last_updated: "2026-05-19T16:42:04.053Z"
 progress:
-  total_phases: 12
+  total_phases: 13
   completed_phases: 12
   total_plans: 16
   completed_plans: 16
-  percent: 100
+  percent: 92
 ---
 
 # JT2.0 Tracker — Project State
@@ -40,7 +40,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Planning next milestone (v2.0 candidates)
+**Current focus:** v1.2 — Phase 13 planned (4 plans, ready to execute)
 
 ## Key Artifacts
 
@@ -84,7 +84,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 ## Next Steps
 
-1. Run `/gsd:new-milestone` to start v2.0 planning cycle
+1. Run `/gsd:execute-phase 13` to execute Phase 13 (4 plans, 4 waves)
 
 ---
 
