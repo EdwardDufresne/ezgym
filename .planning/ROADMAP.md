@@ -152,7 +152,7 @@ Plans:
 
 Plans:
 **Wave 1**
-- [ ] 12-01-PLAN.md — Add Lefever-sourced _T1_SETS_REF dict + TestT1SetsAllActiveWeeks parametrized class (test-only; no prescription.py edits)
+- [x] 12-01-PLAN.md — Add Lefever-sourced _T1_SETS_REF dict + TestT1SetsAllActiveWeeks parametrized class (test-only; no prescription.py edits)
 
 ---
 
