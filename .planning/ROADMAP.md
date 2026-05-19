@@ -148,7 +148,11 @@ Plans:
   1. T1_TABLE `sets` field for every active week (1–5, 7–11) matches the drop/working set count in the Lefever blog post
   2. The pytest suite includes a parametrized test asserting the `sets` value for each active week individually — a wrong count fails a named, week-specific test case
   3. All existing tests still pass after changes
-**Plans**: TBD
+**Plans:** 1 plan
+
+Plans:
+**Wave 1**
+- [ ] 12-01-PLAN.md — Add Lefever-sourced _T1_SETS_REF dict + TestT1SetsAllActiveWeeks parametrized class (test-only; no prescription.py edits)
 
 ---
 
