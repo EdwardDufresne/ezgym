@@ -1,0 +1,64 @@
+# JT2.0 Tracker — Requirements (v1.1)
+
+## Milestone v1.1: Program Scheme Alignment
+
+**Goal:** Audit the app's prescription tables against the original Lefever JT2.0 source and fix any mismatches in rep targets, set counts, and weight percentages.
+
+**Source of truth:** https://swoleateveryheight.blogspot.com/2016/07/jacked-tan-20.html
+
+---
+
+## Requirements
+
+### Prescription Accuracy — T2a (single T2 lift, no T2b)
+
+- [ ] **PRESC-01**: T2a weekly prescription shows correct set counts for each of weeks 1–12 per Lefever source
+- [ ] **PRESC-02**: T2a weekly prescription shows correct rep targets for each of weeks 1–12 per Lefever source
+- [ ] **PRESC-03**: T2a weekly prescription shows correct weight percentages for each of weeks 1–12 per Lefever source
+
+### Prescription Accuracy — T3
+
+- [ ] **PRESC-04**: T3A set count per session is correct across all weeks per Lefever source
+- [ ] **PRESC-05**: T3B set count per session is correct across all weeks per Lefever source
+
+### Prescription Accuracy — T1 Drop Sets
+
+- [ ] **PRESC-06**: T1 drop/working set count per week matches Lefever source for weeks 1–12
+
+### Test Coverage
+
+- [ ] **TEST-01**: Each corrected prescription table backed by parametrized tests verifying week-by-week values
+
+---
+
+## Out of Scope
+
+- T2b — user's program variant uses one T2 lift only (T2a); T2b not applicable
+- T1 work-up rows — addressed in Phase 9 (T1 Work-Up Flow)
+- Week 6 T1 skip — already fixed in Phase 9 (T1_TABLE find_rm → None)
+- Weight tracking, graphs, data exports — future milestone candidates
+- Settings: save T1 TM during active block — future milestone candidate
+
+---
+
+## Future Requirements
+
+- Weight tracking (body weight, plate combinations)
+- Graphs/charts/reports (strength curves, volume progression)
+- Data exports (CSV, JSON)
+- Exercise swap UI (personalize lift selection per day)
+- Settings: save T1 Training Max during active block
+
+---
+
+## Traceability
+
+| Requirement | Phase |
+|-------------|-------|
+| PRESC-01 | TBD |
+| PRESC-02 | TBD |
+| PRESC-03 | TBD |
+| PRESC-04 | TBD |
+| PRESC-05 | TBD |
+| PRESC-06 | TBD |
+| TEST-01   | TBD |
