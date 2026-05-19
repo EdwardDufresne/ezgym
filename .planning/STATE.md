@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Program Scheme Alignment
 status: executing
-last_updated: "2026-05-19T13:30:27.270Z"
-last_activity: 2026-05-18 — Phase 11 planned (research complete, plans verified)
+last_updated: "2026-05-19T00:00:00.000Z"
+last_activity: 2026-05-19 — Phase 11 executed (T2a table corrected, T3 rep pre-fill UX added, 223 tests passing)
 progress:
   total_phases: 8
-  completed_phases: 6
+  completed_phases: 7
   total_plans: 15
-  completed_plans: 14
-  percent: 75
+  completed_plans: 16
+  percent: 87
 ---
 
 # JT2.0 Tracker — Project State
@@ -37,7 +37,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-05-17)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 11 — T2a & T3 Prescription Audit
+**Current focus:** Phase 12 — T1 Drop Set Count Audit
 
 ## Key Artifacts
 
@@ -87,8 +87,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-17)
 
 ## Next Steps
 
-1. `/gsd:execute-phase 11` — execute T2a & T3 Prescription Audit (Phase 11)
-2. Phase 12 — T1 Drop Set Count Audit (depends on Phase 11 or independent)
+1. Phase 12 — T1 Drop Set Count Audit (independent — different table)
 
 ---
 
@@ -97,6 +96,6 @@ See: `.planning/PROJECT.md` (updated 2026-05-17)
 ## Current Position
 
 Phase: 11 — T2a & T3 Prescription Audit
-Plan: Ready to execute (2 plans, Wave 1)
-Status: Ready to execute
-Last activity: 2026-05-18 — Phase 11 planned (research complete, plans verified)
+Plan: 2/2 complete
+Status: Complete — 2026-05-19
+Last activity: 2026-05-19 — Phase 11 executed (T2a table corrected, T3 rep pre-fill UX added, 223 tests passing)
