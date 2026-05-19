@@ -17,12 +17,21 @@ The program spans 12 weeks across two 6-week blocks. Each block contains 4 train
 
 User logs sets, app calculates prescribed weights, tracks PRs automatically. Works offline if server unavailable. Resumes seamlessly when reconnected.
 
-## Current State (v1.0 — Shipped 2026-05-17)
+## Current Milestone: v1.1 Program Scheme Alignment
 
-- **Codebase:** ~5,490 LOC (Python FastAPI API + vanilla JS/HTML frontend)
-- **Tests:** 219-test pytest suite (all Phase 1-3 endpoints + PR logic)
+**Goal:** Audit the app's prescription tables against the original Lefever JT2.0 source and fix any mismatches in rep targets, set counts, and weight percentages.
+
+**Target features:**
+- T2a audit & fix — set counts, rep targets, and weight percentages per week vs. the blog post source
+- T3 audit & fix — verify T3A/B max-rep set counts per week
+- T1 drop set audit & fix — verify T1_TABLE drop set counts per week
+
+## Current State (post-v1.0 — Phases 5–10 complete, 2026-05-19)
+
+- **Codebase:** ~6,760 LOC (Python FastAPI API + vanilla JS/HTML frontend)
+- **Tests:** 93-function pytest suite (endpoints + prescription logic)
 - **Hosting:** EZServer (home) → VPS Traefik → lift.dufresne.fun
-- **Status:** Full MVP shipped — all 4 phases complete
+- **Status:** v1.0 shipped; phases 5–10 delivered workout UI polish, dynamic home screen, restart/history management, block lifecycle controls, T1 work-up flow redesign, and settings program blurb
 
 ## Context
 
@@ -72,15 +81,26 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 - ✓ Block history and PR board screens — v1.0
 - ✓ Settings screen with TM editing — v1.0
 
+### Validated (post-v1.0)
+
+- ✓ Timer consolidation — T3 embedded timer removed, per-set [✓] complete button with auto-start FAB, delete buttons standardized — Phase 5
+- ✓ Home screen dynamic day labels — two-line day buttons, dynamic TM labels, Week N of 12 header, rest-week callout — Phase 6
+- ✓ Cycle/block/week restart with history preserved — week rewind, block restart, full-cycle restart; per-set edit/delete with PR recalculation — Phase 7
+- ✓ Block lifecycle controls — Restart Training Block flow (new TMs), advance-week auto-modal, per-section + Add Set button — Phase 8
+
+### Active (v1.1 — Program Scheme Alignment)
+
+- [ ] Audit T2a set counts, rep targets, and weight percentages against Lefever source — v1.1
+- [ ] Audit T3A/B max-rep set counts per week against Lefever source — v1.1
+- [ ] Audit T1_TABLE drop set counts per week against Lefever source — v1.1
+- [ ] Fix any prescription.py mismatches and update tests — v1.1
+
 ### Active (v2.0 candidates)
 
 - [ ] Weight tracking (body weight, plate combinations)
 - [ ] Graphs/charts/reports (strength curves, volume progression)
 - [ ] Data exports (CSV, JSON)
 - [ ] Exercise swap UI (personalize lift selection per day)
-- [ ] Cycle/block/week restart with history preserved
-- [ ] Home screen dynamic day labels (Day 1 - Squat, etc.)
-- [ ] Timer consolidation (remove T3 embedded timer, auto-start FAB after set)
 - [ ] Settings: save T1 Training Max during active block (PUT endpoint)
 
 ### Out of Scope
@@ -118,4 +138,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-*Last updated: 2026-05-17 after v1.0 milestone*
+*Last updated: 2026-05-18 after phases 5–10; v1.1 milestone started 2026-05-18*
