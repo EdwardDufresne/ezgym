@@ -2644,7 +2644,8 @@
       addBtn.className = 'btn-add-set';
       addBtn.textContent = '+ Add set';
       addBtn.addEventListener('click', () => {
-        workUpSets.push({ weight: null, reps: null, isRM: false });
+        const last = workUpSets[workUpSets.length - 1];
+        workUpSets.push({ weight: last?.weight ?? null, reps: last?.reps ?? null, isRM: false });
         renderWorkUpSection(appState.prescription.t1);
         updateDropSection();
         saveDraft();
