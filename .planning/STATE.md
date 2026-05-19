@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Supplemental Lift Customization
 status: in_progress
-last_updated: "2026-05-19T16:42:04.053Z"
+last_updated: "2026-05-19T20:46:40.764Z"
 progress:
-  total_phases: 13
-  completed_phases: 12
-  total_plans: 16
-  completed_plans: 16
-  percent: 92
+  total_phases: 1
+  completed_phases: 0
+  total_plans: 4
+  completed_plans: 2
+  percent: 25
 ---
 
 # JT2.0 Tracker — Project State
@@ -40,7 +40,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** v1.2 — Phase 13 planned (4 plans, ready to execute)
+**Current focus:** Phase 13 — mid-program-supplemental-lift-customization
 
 ## Key Artifacts
 
@@ -81,11 +81,14 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - `set_type: 'work_up'` for pre-RM sets; historical 'warmup'/'rm_attempt' preserved
 - Parametrized reference dict pattern for prescription table regression testing
 - Client-side T1/T2A table constants in frontend must be kept in sync with prescription.py
+- T2b columns default to empty string; T3C columns default to NULL — distinguishes unconfigured from empty
+- EXERCISE_DEFAULTS uses 'if v' guard to skip T3C empty-list slots (prevents KeyError)
+- T2B_TABLE uses find_rm-only keys (no TM, no drop-set keys) — working sets at RM weight per D-04
 
 ## Next Steps
 
-1. Run `/gsd:execute-phase 13` to execute Phase 13 (4 plans, 4 waves)
+1. Execute Phase 13 Plan 02 — extend blocks.py/main.py for T2b/T3C column support
 
 ---
 
-*Last updated: 2026-05-19 — v1.1 milestone archived*
+*Last updated: 2026-05-19 — Phase 13 Plan 01 complete (DB + prescription foundation)*
