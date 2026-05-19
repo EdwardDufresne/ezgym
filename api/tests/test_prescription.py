@@ -217,6 +217,40 @@ class TestT2aPrescriptionAll12Weeks:
 
 
 # ===========================================================================
+# T1 drop set count reference — active weeks
+# ===========================================================================
+
+# Authoritative T1 drop set count column from Lefever JT2.0 blog post
+# https://swoleateveryheight.blogspot.com/2016/07/jacked-tan-20.html
+# Covers the T1 drop set count column. Active weeks only — weeks 6 and 12 (rest weeks) are excluded.
+# Sets interpretation: Option A ("3+" = 3 sets total, last is AMRAP).
+_T1_SETS_REF: dict[int, int] = {
+    1: 3,
+    2: 3,
+    3: 3,
+    4: 3,
+    5: 4,
+    7: 5,
+    8: 5,
+    9: 5,
+    10: 3,
+    11: 3,
+}
+
+
+class TestT1SetsAllActiveWeeks:
+    """Parametrized over active weeks 1-5 and 7-11. Asserts T1_TABLE["sets"] directly
+    against Lefever JT2.0 source values. Catches set-count regressions independent of
+    the requirements.md-sourced _T1_TABLE_REF tests."""
+
+    @pytest.mark.parametrize("week", sorted(_T1_SETS_REF))
+    def test_sets(self, week):
+        expected = _T1_SETS_REF[week]
+        actual = p.T1_TABLE[week]["sets"]
+        assert actual == expected, f"week {week}: sets expected {expected}, got {actual}"
+
+
+# ===========================================================================
 # T1 prescription — all 12 weeks
 # ===========================================================================
 
