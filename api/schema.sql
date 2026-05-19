@@ -33,7 +33,17 @@ CREATE TABLE IF NOT EXISTS blocks (
     exercise_t3a_deadlift  TEXT NOT NULL DEFAULT 'Cable lat raise',
     exercise_t3b_deadlift  TEXT NOT NULL DEFAULT 'DB curl',
     exercise_t3a_ohp       TEXT NOT NULL DEFAULT 'Face pull',
-    exercise_t3b_ohp       TEXT NOT NULL DEFAULT 'Sissy squat'
+    exercise_t3b_ohp       TEXT NOT NULL DEFAULT 'Sissy squat',
+    -- T2b: empty string default — no predefined exercise, user sets at block creation (D-06)
+    exercise_t2b_squat     TEXT NOT NULL DEFAULT '',
+    exercise_t2b_bench     TEXT NOT NULL DEFAULT '',
+    exercise_t2b_deadlift  TEXT NOT NULL DEFAULT '',
+    exercise_t2b_ohp       TEXT NOT NULL DEFAULT '',
+    -- T3C: NULL default — absent until user adds in-workout (D-13, D-17)
+    exercise_t3c_squat     TEXT DEFAULT NULL,
+    exercise_t3c_bench     TEXT DEFAULT NULL,
+    exercise_t3c_deadlift  TEXT DEFAULT NULL,
+    exercise_t3c_ohp       TEXT DEFAULT NULL
 );
 
 CREATE TABLE IF NOT EXISTS workouts (
