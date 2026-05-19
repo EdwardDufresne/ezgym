@@ -79,6 +79,8 @@ Plans:
 | 8. Block Lifecycle Controls | — | 3/3 | Complete   | 2026-05-18 |
 | 9. T1 Work-Up Flow | — | 2/2 | Complete   | 2026-05-18 |
 | 10. Settings Program Blurb | — | 1/1 | Complete   | 2026-05-19 |
+| 11. T2a & T3 Prescription Audit | v1.1 | 0/1 | Not started | - |
+| 12. T1 Drop Set Count Audit | v1.1 | 0/1 | Not started | - |
 
 ### Phase 8: Block Lifecycle Controls
 
@@ -119,6 +121,29 @@ Plans:
 Plans:
 **Wave 1**
 - [x] 10-01-PLAN.md — Insert static "About J&T 2.0" settings-section into #view-settings (heading, 3 paragraphs, external program link)
+
+## Phase Details
+
+### Phase 11: T2a & T3 Prescription Audit
+**Goal:** Every T2a and T3 set count, rep target, and weight percentage in prescription.py matches the Lefever JT2.0 source, verified by parametrized tests
+**Depends on:** Phase 10 (codebase at current state)
+**Requirements:** PRESC-01, PRESC-02, PRESC-03, PRESC-04, PRESC-05, TEST-01 (partial — T2a and T3 tables)
+**Success Criteria** (what must be TRUE):
+  1. T2A_TABLE in prescription.py has the correct set count, rep target, and weight percentage for each of weeks 1–12 (non-rest weeks) as read from the Lefever blog post
+  2. T3_TABLE in prescription.py has the correct mrs_count for T3A and T3B for every active week as read from the Lefever blog post
+  3. The pytest suite includes parametrized tests that assert every week's T2a (sets, reps, pct) and T3 (mrs_count) values individually — any future table regression fails a named test
+  4. All existing tests still pass after changes
+**Plans**: TBD
+
+### Phase 12: T1 Drop Set Count Audit
+**Goal:** T1_TABLE drop set counts per week in prescription.py match the Lefever JT2.0 source, verified by a parametrized test covering all active weeks
+**Depends on:** Phase 11 (or independent — different table)
+**Requirements:** PRESC-06, TEST-01 (completion — T1 drop set count column)
+**Success Criteria** (what must be TRUE):
+  1. T1_TABLE `sets` field for every active week (1–5, 7–11) matches the drop/working set count in the Lefever blog post
+  2. The pytest suite includes a parametrized test asserting the `sets` value for each active week individually — a wrong count fails a named, week-specific test case
+  3. All existing tests still pass after changes
+**Plans**: TBD
 
 ---
 

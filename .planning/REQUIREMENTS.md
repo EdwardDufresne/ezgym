@@ -53,12 +53,12 @@
 
 ## Traceability
 
-| Requirement | Phase |
-|-------------|-------|
-| PRESC-01 | TBD |
-| PRESC-02 | TBD |
-| PRESC-03 | TBD |
-| PRESC-04 | TBD |
-| PRESC-05 | TBD |
-| PRESC-06 | TBD |
-| TEST-01   | TBD |
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| PRESC-01 | Phase 11 | Pending |
+| PRESC-02 | Phase 11 | Pending |
+| PRESC-03 | Phase 11 | Pending |
+| PRESC-04 | Phase 11 | Pending |
+| PRESC-05 | Phase 11 | Pending |
+| PRESC-06 | Phase 12 | Pending |
+| TEST-01   | Phase 11 + Phase 12 | Pending |
