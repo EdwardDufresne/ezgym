@@ -154,4 +154,11 @@ Plans:
 
 ## Backlog
 
-_(empty)_
+### Phase 999.1: Mid-program supplemental lift customization — additional T3 lifts and T2b slot (BACKLOG)
+
+**Goal:** Allow users to add supplemental lifts mid-program: (1) extra T3 lifts scoped to a single day or the remainder of the program, and (2) a T2b slot; when a T2b is added, rename the existing T2 to "T2a" visually as an identifier throughout the workout screen.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
