@@ -57,9 +57,12 @@ def create_block(tms: dict) -> dict:
                 exercise_t3a_squat, exercise_t3b_squat,
                 exercise_t3a_bench, exercise_t3b_bench,
                 exercise_t3a_deadlift, exercise_t3b_deadlift,
-                exercise_t3a_ohp, exercise_t3b_ohp
+                exercise_t3a_ohp, exercise_t3b_ohp,
+                exercise_t2b_squat, exercise_t2b_bench, exercise_t2b_deadlift, exercise_t2b_ohp,
+                exercise_t3c_squat, exercise_t3c_bench, exercise_t3c_deadlift, exercise_t3c_ohp
             ) VALUES (?, NULL, 1, 1, NULL, 'active', ?, ?, ?, ?, ?, ?, ?, ?,
-                      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                      ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 started_at,
@@ -87,6 +90,14 @@ def create_block(tms: dict) -> dict:
                 tms.get("exercise_t3b_deadlift", "DB curl"),
                 tms.get("exercise_t3a_ohp",      "Face pull"),
                 tms.get("exercise_t3b_ohp",      "Sissy squat"),
+                tms.get("exercise_t2b_squat",    ""),
+                tms.get("exercise_t2b_bench",    ""),
+                tms.get("exercise_t2b_deadlift", ""),
+                tms.get("exercise_t2b_ohp",      ""),
+                tms.get("exercise_t3c_squat",    None),
+                tms.get("exercise_t3c_bench",    None),
+                tms.get("exercise_t3c_deadlift", None),
+                tms.get("exercise_t3c_ohp",      None),
             ),
         )
         conn.commit()
@@ -339,9 +350,12 @@ def restart_block(block_id: int, tms: dict) -> dict:
                 exercise_t3a_squat, exercise_t3b_squat,
                 exercise_t3a_bench, exercise_t3b_bench,
                 exercise_t3a_deadlift, exercise_t3b_deadlift,
-                exercise_t3a_ohp, exercise_t3b_ohp
+                exercise_t3a_ohp, exercise_t3b_ohp,
+                exercise_t2b_squat, exercise_t2b_bench, exercise_t2b_deadlift, exercise_t2b_ohp,
+                exercise_t3c_squat, exercise_t3c_bench, exercise_t3c_deadlift, exercise_t3c_ohp
             ) VALUES (?, NULL, 1, 1, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?,
-                      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                      ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 started_at,
@@ -370,6 +384,14 @@ def restart_block(block_id: int, tms: dict) -> dict:
                 old["exercise_t3b_deadlift"],
                 old["exercise_t3a_ohp"],
                 old["exercise_t3b_ohp"],
+                old.get("exercise_t2b_squat",    ""),
+                old.get("exercise_t2b_bench",    ""),
+                old.get("exercise_t2b_deadlift", ""),
+                old.get("exercise_t2b_ohp",      ""),
+                old.get("exercise_t3c_squat"),
+                old.get("exercise_t3c_bench"),
+                old.get("exercise_t3c_deadlift"),
+                old.get("exercise_t3c_ohp"),
             ),
         )
         new_id = cursor.lastrowid
@@ -485,6 +507,44 @@ def update_t2a_tms(block_id: int, t2a_tms: dict) -> dict:
                 t2a_tms["t2a_tm_db_ohp"],
                 block_id,
             ),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT * FROM blocks WHERE id = ?", (block_id,)
+        ).fetchone()
+        return row_to_dict(row)
+    finally:
+        conn.close()
+
+
+def update_exercises(block_id: int, exercises: dict) -> dict:
+    """Update exercise selection columns on a block row (D-21).
+
+    Partial update — only columns present in exercises dict are updated.
+    Column names validated against db._EXERCISE_COLUMNS allowlist before
+    building the SET clause — never interpolated from raw user input (A5, T-13-03).
+
+    Args:
+        block_id: The block's primary key.
+        exercises: dict of {column_name: value} for exercise columns to update.
+                   Keys not in the allowlist are silently ignored.
+
+    Returns:
+        The updated block as a dict.
+    """
+    if not exercises:
+        return get_block(block_id)
+    allowed_cols = {col for col, _ in db._EXERCISE_COLUMNS}
+    updates = {k: v for k, v in exercises.items() if k in allowed_cols}
+    if not updates:
+        return get_block(block_id)
+    set_clause = ", ".join(f"{col} = ?" for col in updates)
+    params = list(updates.values()) + [block_id]
+    conn = db.get_connection()
+    try:
+        conn.execute(
+            f"UPDATE blocks SET {set_clause} WHERE id = ?",  # noqa: S608 — col names from allowlist, never from user input
+            params,
         )
         conn.commit()
         row = conn.execute(
