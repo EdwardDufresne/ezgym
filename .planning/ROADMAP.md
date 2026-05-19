@@ -40,7 +40,16 @@ Full details: `.planning/milestones/v1.1-ROADMAP.md`
 
 ### v1.2 Supplemental Lift Customization (Phase 13+)
 
-- [ ] Phase 13: Mid-program supplemental lift customization (0 plans)
+### Phase 13: Mid-Program Supplemental Lift Customization
+
+**Goal:** Add T2b (second secondary lift) and T3C (optional third accessory slot) to the workout system, plus mid-block exercise swapping via the Manage Block screen.
+**Plans:** 4 plans
+
+Plans:
+- [ ] 013-01-PLAN.md — DB schema + T2B_TABLE + build_prescription() extension
+- [ ] 013-02-PLAN.md — blocks.py/main.py: create_block, restart_block, update_exercises, PUT endpoint
+- [ ] 013-03-PLAN.md — Frontend: T2b workout section + T3C inline add flow
+- [ ] 013-04-PLAN.md — Frontend: Edit Exercises (Manage Block) + T2b block creation slots
 
 ---
 
@@ -60,7 +69,7 @@ Full details: `.planning/milestones/v1.1-ROADMAP.md`
 | 10. Settings Program Blurb | v1.1 | 1/1 | ✅ Complete | 2026-05-19 |
 | 11. T2a & T3 Prescription Audit | v1.1 | 2/2 | ✅ Complete | 2026-05-19 |
 | 12. T1 Drop Set Count Audit | v1.1 | 1/1 | ✅ Complete | 2026-05-19 |
-| 13. Mid-program Supplemental Lift Customization | v1.2 | 0/? | 🔄 Planning | — |
+| 13. Mid-program Supplemental Lift Customization | v1.2 | 0/4 | 🔄 In Progress | — |
 
 ---
 
