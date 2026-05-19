@@ -79,7 +79,7 @@ Plans:
 | 8. Block Lifecycle Controls | — | 3/3 | Complete   | 2026-05-18 |
 | 9. T1 Work-Up Flow | — | 2/2 | Complete   | 2026-05-18 |
 | 10. Settings Program Blurb | — | 1/1 | Complete   | 2026-05-19 |
-| 11. T2a & T3 Prescription Audit | v1.1 | 0/1 | Not started | - |
+| 11. T2a & T3 Prescription Audit | v1.1 | 0/2 | Not started | - |
 | 12. T1 Drop Set Count Audit | v1.1 | 0/1 | Not started | - |
 
 ### Phase 8: Block Lifecycle Controls
@@ -133,7 +133,12 @@ Plans:
   2. T3_TABLE in prescription.py has the correct mrs_count for T3A and T3B for every active week as read from the Lefever blog post
   3. The pytest suite includes parametrized tests that assert every week's T2a (sets, reps, pct) and T3 (mrs_count) values individually — any future table regression fails a named test
   4. All existing tests still pass after changes
-**Plans**: TBD
+**Plans:** 2 plans
+
+Plans:
+**Wave 1** *(both plans are parallel — different files)*
+- [ ] 11-01-PLAN.md — Backend: correct T2A_TABLE weeks 7–11 to Lefever Block 2 values; update _T2A_PCT; add _T2A_TABLE_REF + TestT2aPrescriptionAll12Weeks
+- [ ] 11-02-PLAN.md — Frontend: applyGhostRepBehavior helper; wire T3A/T3B rep pre-fill in renderT3Section
 
 ### Phase 12: T1 Drop Set Count Audit
 **Goal:** T1_TABLE drop set counts per week in prescription.py match the Lefever JT2.0 source, verified by a parametrized test covering all active weeks
