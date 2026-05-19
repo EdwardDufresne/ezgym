@@ -3,12 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Supplemental Lift Customization
 status: in_progress
-last_updated: "2026-05-19T20:51:25.504Z"
+last_updated: "2026-05-19T20:57:53.700Z"
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 2
+  completed_plans: 3
+  current_plan: "013-04"
   percent: 0
 ---
 
@@ -84,11 +85,14 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - T2b columns default to empty string; T3C columns default to NULL — distinguishes unconfigured from empty
 - EXERCISE_DEFAULTS uses 'if v' guard to skip T3C empty-list slots (prevents KeyError)
 - T2B_TABLE uses find_rm-only keys (no TM, no drop-set keys) — working sets at RM weight per D-04
+- updateT2bWorkingSection hides section-t2b-working (display=none) in locked state — enables markSectionComplete skip-when-hidden behavior
+- T3C save-future API call is non-fatal; T3C renders for current workout even if PUT fails
+- T3C sets use set_type='rm' in payload (same as T3A/T3B; Pitfall 7)
 
 ## Next Steps
 
-1. Execute Phase 13 Plan 02 — extend blocks.py/main.py for T2b/T3C column support
+1. Execute Phase 13 Plan 04 — Manage Block "Edit Exercises" collapsible + T2b block-creation form slots
 
 ---
 
-*Last updated: 2026-05-19 — Phase 13 Plan 01 complete (DB + prescription foundation)*
+*Last updated: 2026-05-19 — Phase 13 Plan 03 complete (frontend T2b workout section + T3C inline add flow)*
