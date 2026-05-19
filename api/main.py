@@ -44,6 +44,7 @@ from blocks import (
     restart_block,
     rewind_week,
     transition_to_block_2,
+    update_exercises,
     update_t2a_tms,
 )
 from db import get_connection, init_db
@@ -108,6 +109,12 @@ class BlockCreate(BaseModel):
     exercise_t3b_deadlift:  str = "DB curl"
     exercise_t3a_ohp:       str = "Face pull"
     exercise_t3b_ohp:       str = "Sissy squat"
+    # T2b exercise slots — empty string default (user sets at block creation, D-06)
+    exercise_t2b_squat:     str = ""
+    exercise_t2b_bench:     str = ""
+    exercise_t2b_deadlift:  str = ""
+    exercise_t2b_ohp:       str = ""
+    # T3C is NOT included here — T3C is workout-time add-only per D-13
 
 
 class T2aTmUpdate(BaseModel):
@@ -120,6 +127,40 @@ class T2aTmUpdate(BaseModel):
     t2a_tm_bss: float = Field(gt=0)
     t2a_tm_db_bench: float = Field(gt=0)
     t2a_tm_db_ohp: float = Field(gt=0)
+
+
+class ExerciseUpdate(BaseModel):
+    """Request body for PUT /api/v1/blocks/{id}/exercises (D-21).
+
+    All fields optional — only non-None fields are updated (partial update).
+    Covers all 24 exercise slots: T1 x4, T2a x4, T2b x4, T3A x4, T3B x4, T3C x4.
+    T3C slots are included so "Save for future" path can persist them (D-16).
+    """
+
+    exercise_t1_squat:      Optional[str] = None
+    exercise_t1_bench:      Optional[str] = None
+    exercise_t1_deadlift:   Optional[str] = None
+    exercise_t1_ohp:        Optional[str] = None
+    exercise_t2a_rdl:       Optional[str] = None
+    exercise_t2a_bss:       Optional[str] = None
+    exercise_t2a_db_bench:  Optional[str] = None
+    exercise_t2a_db_ohp:    Optional[str] = None
+    exercise_t2b_squat:     Optional[str] = None
+    exercise_t2b_bench:     Optional[str] = None
+    exercise_t2b_deadlift:  Optional[str] = None
+    exercise_t2b_ohp:       Optional[str] = None
+    exercise_t3a_squat:     Optional[str] = None
+    exercise_t3a_bench:     Optional[str] = None
+    exercise_t3a_deadlift:  Optional[str] = None
+    exercise_t3a_ohp:       Optional[str] = None
+    exercise_t3b_squat:     Optional[str] = None
+    exercise_t3b_bench:     Optional[str] = None
+    exercise_t3b_deadlift:  Optional[str] = None
+    exercise_t3b_ohp:       Optional[str] = None
+    exercise_t3c_squat:     Optional[str] = None
+    exercise_t3c_bench:     Optional[str] = None
+    exercise_t3c_deadlift:  Optional[str] = None
+    exercise_t3c_ohp:       Optional[str] = None
 
 
 class WorkoutCreate(BaseModel):
@@ -246,6 +287,11 @@ def _save_custom_exercises(body: BlockCreate) -> None:
         "t3b_deadlift": body.exercise_t3b_deadlift,
         "t3a_ohp":      body.exercise_t3a_ohp,
         "t3b_ohp":      body.exercise_t3b_ohp,
+        # T2b slots — persist custom exercises entered at block creation (Pitfall 5)
+        "t2b_squat":    body.exercise_t2b_squat,
+        "t2b_bench":    body.exercise_t2b_bench,
+        "t2b_deadlift": body.exercise_t2b_deadlift,
+        "t2b_ohp":      body.exercise_t2b_ohp,
     }
     now = datetime.now(timezone.utc).isoformat()
     conn = get_connection()
@@ -408,6 +454,45 @@ def put_t2a_tms(id: int, body: T2aTmUpdate) -> dict:
     if block is None:
         raise HTTPException(status_code=404, detail="block not found")
     return update_t2a_tms(id, body.model_dump())
+
+
+@app.put(f"{API_PREFIX}/blocks/{{id}}/exercises")
+def put_exercises(id: int, body: ExerciseUpdate) -> dict:
+    """D-21: Update exercise selections on an active block (mid-block swap).
+
+    Partial update — only non-None fields in the request body are written to the
+    block row. Forward-only semantics per D-22: sets already logged under old
+    exercise names are not touched.
+
+    Also persists non-empty T3C exercise names to the custom_exercises table so
+    they appear in future datalist suggestions (Research Pitfall 5, D-16).
+
+    Returns the updated block dict.
+    """
+    block = get_block(id)
+    if block is None:
+        raise HTTPException(status_code=404, detail="block not found")
+    # Filter None values — only update provided fields
+    updates = {k: v for k, v in body.model_dump().items() if v is not None}
+    # Persist T3C exercise names to custom_exercises for future datalist suggestions (D-16)
+    t3c_keys = [k for k in updates if k.startswith("exercise_t3c_")]
+    if t3c_keys:
+        now = datetime.now(timezone.utc).isoformat()
+        conn = get_connection()
+        try:
+            for key in t3c_keys:
+                name = updates[key]
+                if name:
+                    # Derive tier_key: "exercise_t3c_squat" → "t3c_squat"
+                    tier_key = key.removeprefix("exercise_")
+                    conn.execute(
+                        "INSERT OR IGNORE INTO custom_exercises (slot, name, created_at) VALUES (?, ?, ?)",
+                        (tier_key, name, now),
+                    )
+            conn.commit()
+        finally:
+            conn.close()
+    return update_exercises(id, updates)
 
 
 # ---------------------------------------------------------------------------
