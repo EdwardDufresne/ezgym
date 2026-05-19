@@ -479,17 +479,19 @@ const row = makeSetRow(i + 1, null, null, { noRpe: true });
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **requirements.md Block 2 claim — should requirements.md be corrected?**
    - What we know: requirements.md lines 103–120 says "both waves use same percentages" and shows only Block 1 values
    - What's unclear: Whether requirements.md should be updated to reflect the corrected Block 2 values after prescription.py is fixed
    - Recommendation: Update requirements.md as part of this phase to keep docs consistent. Not a blocker for code changes.
+   - RESOLVED: Not a blocker — docs update is optional and deferred to the planner's discretion.
 
 2. **Spike artifact `sources/002-program-table-corrections/` — scope was T1 only**
    - What we know: Spike 002 only audited T1_TABLE against user spec; did not audit T2a from Lefever
    - What's unclear: Whether any prior spike work addressed T2a Block 2
    - Recommendation: No prior spike validates T2a Block 2 values. This research is the first audit against the actual blog source.
+   - RESOLVED: No prior spike covered T2a Block 2; this research is the first direct audit against the Lefever blog.
 
 ---
 
