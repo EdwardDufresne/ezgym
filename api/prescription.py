@@ -73,6 +73,31 @@ T2A_TABLE: dict[int, dict] = {
 
 
 # ---------------------------------------------------------------------------
+# T2b Prescription Table
+# Source: CONTEXT.md D-02 (week-by-week RM targets)
+#
+# Keys: find_rm only — no TM, no drop sets (D-04).
+# After finding the RM weight, user does 3 AMRAP working sets at that same weight (D-03).
+# Weeks 6 and 11: rest — suppress T2b section entirely (D-05).
+# Week 12: 1RM test — work-up section only, no working sets (D-05).
+# ---------------------------------------------------------------------------
+T2B_TABLE: dict[int, dict] = {
+    1:  {"find_rm": 15},
+    2:  {"find_rm": 12},
+    3:  {"find_rm": 10},
+    4:  {"find_rm":  8},
+    5:  {"find_rm":  6},
+    6:  {"find_rm": None},   # Rest week — suppress T2b entirely (D-05)
+    7:  {"find_rm": 12},
+    8:  {"find_rm": 10},
+    9:  {"find_rm":  8},
+    10: {"find_rm":  6},
+    11: {"find_rm": None},   # Rest week — suppress T2b entirely (D-05)
+    12: {"find_rm":  1},     # 1RM test — work-up only, no working sets (D-05)
+}
+
+
+# ---------------------------------------------------------------------------
 # T3 Prescription Table
 # Source: requirements.md lines 151-164 (T3 prescription by week)
 # Cross-checked against RESEARCH.md Pattern 2 T3_PRESCRIPTION
@@ -170,9 +195,20 @@ EXERCISE_OPTIONS: dict[str, list[str]] = {
     "t3b_deadlift":  ["DB curl", "Hammer curl", "Cable curl", "Barbell curl"],
     "t3a_ohp":       ["Face pull", "DB rear delt fly", "Band pull-apart"],
     "t3b_ohp":       ["Sissy squat", "Slow eccentric squat", "Spanish squat"],
+    # T2b slots: 3 curated alternatives per day (D-06); user can also type freely
+    "t2b_squat":    ["Bulgarian split squat", "Barbell back squat", "Front squat"],
+    "t2b_bench":    ["Incline DB press", "DB floor press", "Cable fly"],
+    "t2b_deadlift": ["Romanian deadlift", "Single-leg RDL", "Good mornings"],
+    "t2b_ohp":      ["DB OHP seated", "Arnold press", "Cable lateral raise"],
+    # T3C slots: no predefined options — user enters exercise name freely (D-13, D-17)
+    "t3c_squat":    [],
+    "t3c_bench":    [],
+    "t3c_deadlift": [],
+    "t3c_ohp":      [],
 }
 
-EXERCISE_DEFAULTS: dict[str, str] = {k: v[0] for k, v in EXERCISE_OPTIONS.items()}
+# Guard against empty lists (T3C slots have no predefined options) — skip those keys.
+EXERCISE_DEFAULTS: dict[str, str] = {k: v[0] for k, v in EXERCISE_OPTIONS.items() if v}
 
 
 # ---------------------------------------------------------------------------
@@ -372,9 +408,28 @@ def build_prescription(week: int, day: int, block: dict) -> dict:
     t3["t3a"]["display_name"] = block.get(f"exercise_t3a_{lift}", EXERCISE_DEFAULTS[f"t3a_{lift}"])
     t3["t3b"]["display_name"] = block.get(f"exercise_t3b_{lift}", EXERCISE_DEFAULTS[f"t3b_{lift}"])
 
+    # --- T2b prescription (D-02 through D-12) ---
+    t2b_row = T2B_TABLE[week]
+    t2b_find_rm = t2b_row["find_rm"]
+    t2b_exercise_col = f"exercise_t2b_{lift}"
+    if t2b_find_rm is None:
+        t2b_payload = {"skip": True}
+    else:
+        t2b_payload = {
+            "find_rm": t2b_find_rm,
+            "exercise": t2b_exercise_col,
+            "display_name": block.get(t2b_exercise_col, ""),
+        }
+
+    # --- T3C lookup (no new prescription table — reuses T3_TABLE per D-14) ---
+    t3c_exercise_col = f"exercise_t3c_{lift}"
+    t3c_name = block.get(t3c_exercise_col)   # None if column is NULL (not configured)
+
     return {
         "t1": t1_payload,
         "t2a": t2a,
         "t3a": t3["t3a"],
         "t3b": t3["t3b"],
+        "t2b": t2b_payload,       # NEW — suppressed on rest weeks (D-05)
+        "t3c_exercise": t3c_name, # NEW — None if no T3C configured for this day (D-13)
     }
