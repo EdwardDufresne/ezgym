@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Program Scheme Alignment
 status: executing
-last_updated: "2026-05-19T00:00:00.000Z"
-last_activity: 2026-05-19 — Phase 11 executed (T2a table corrected, T3 rep pre-fill UX added, 223 tests passing)
+last_updated: "2026-05-19T14:20:39.602Z"
+last_activity: 2026-05-19 -- Phase 12 planning complete
 progress:
-  total_phases: 8
+  total_phases: 9
   completed_phases: 7
-  total_plans: 15
-  completed_plans: 16
-  percent: 87
+  total_plans: 16
+  completed_plans: 15
+  percent: 78
 ---
 
 # JT2.0 Tracker — Project State
@@ -97,5 +97,5 @@ See: `.planning/PROJECT.md` (updated 2026-05-17)
 
 Phase: 11 — T2a & T3 Prescription Audit
 Plan: 2/2 complete
-Status: Complete — 2026-05-19
-Last activity: 2026-05-19 — Phase 11 executed (T2a table corrected, T3 rep pre-fill UX added, 223 tests passing)
+Status: Ready to execute
+Last activity: 2026-05-19 -- Phase 12 planning complete
