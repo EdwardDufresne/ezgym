@@ -1550,6 +1550,25 @@
     </div>
   </dialog>
 
+  <!-- T3C Add Exercise Modal — Phase 13 (013-03) -->
+  <dialog id="modal-t3c-add" style="max-width:min(360px,90vw);padding:var(--space-lg);">
+    <div class="modal-content">
+      <p style="font-weight:600;text-align:center;margin-bottom:var(--space-md);">Add T3C Exercise</p>
+      <div class="form-group">
+        <label for="t3c-exercise-input">Exercise name</label>
+        <input type="text" id="t3c-exercise-input" list="dl-t3c-day" autocomplete="off"
+               placeholder="e.g. Cable crunch" style="min-height:44px;">
+        <datalist id="dl-t3c-day"></datalist>
+      </div>
+      <p id="t3c-day-question" style="font-size:var(--font-size-label);color:var(--color-text-secondary);margin-bottom:var(--space-md);">Save for future workouts?</p>
+      <div style="display:flex;gap:var(--space-sm);margin-bottom:var(--space-sm);">
+        <button id="btn-t3c-just-once" style="flex:1;min-height:44px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-sm);color:var(--color-text);font-size:var(--font-size-body);">Just this once</button>
+        <button id="btn-t3c-save-future" style="flex:1;min-height:44px;background:var(--color-accent);color:white;font-weight:600;border:none;border-radius:var(--radius-sm);font-size:var(--font-size-body);">Save for future</button>
+      </div>
+      <button id="btn-t3c-cancel" style="width:100%;min-height:44px;margin-top:var(--space-sm);background:none;border:none;color:var(--color-text-secondary);font-size:var(--font-size-body);cursor:pointer;">Discard</button>
+    </div>
+  </dialog>
+
   <!-- Offline banner — shown while pendingWrites non-empty and no failedWrite -->
   <div id="banner-offline" class="banner banner-offline" hidden>
     <span id="banner-offline-text"></span>
@@ -1709,6 +1728,15 @@
             el.removeAttribute('open');
           }
         });
+      }
+
+      // T3C draft restore (Finding 15 / Pitfall 4): prescription API will NOT include T3C for
+      // ephemeral adds; draft.t3c is the source of truth on resume.
+      // NOTE: renderT3cSubblock requires #section-t3 to exist in DOM — it is always present in HTML.
+      if (draft.t3c && draft.t3c.added && draft.t3c.exercise) {
+        // T3 section might not be visible if it was hidden, but we attempt restore;
+        // renderT3cSubblock handles missing content gracefully.
+        renderT3cSubblock(draft.t3c.exercise);
       }
 
       // Re-enable the complete workout button (RM section was in progress)
@@ -2860,6 +2888,137 @@
       content.appendChild(markBtn);
     }
 
+    /* ============================
+       T3C Inline Add Flow — Phase 13 (013-03)
+       showT3cModal: opens dialog, wires save/once/cancel buttons.
+       renderT3cSubblock: inserts .t3c-subblock into #section-t3 content before mark-complete.
+       ============================ */
+    function showT3cModal() {
+      const modal = document.getElementById('modal-t3c-add');
+      const input = document.getElementById('t3c-exercise-input');
+      input.value = '';
+      input.style.outline = '';
+
+      // Populate datalist from exercise-options for current day's t3c slot
+      const lift = appState.prescription && appState.prescription.t1 ? appState.prescription.t1.lift : '';
+      getExerciseOptions().then(options => {
+        const dl = document.getElementById('dl-t3c-day');
+        dl.innerHTML = '';
+        const slotOptions = options['t3c_' + lift] || [];
+        slotOptions.forEach(ex => {
+          const opt = document.createElement('option');
+          opt.value = ex;
+          dl.appendChild(opt);
+        });
+      }).catch(() => {
+        // T-13-07: options fetch failure handled — modal still opens without suggestions
+      });
+
+      // Update day question and save-future button label with current lift day name
+      const dayName = capitalize(lift) + ' Day';
+      document.getElementById('t3c-day-question').textContent = 'Save for future ' + dayName + ' workouts?';
+      document.getElementById('btn-t3c-save-future').textContent = 'Save for future ' + dayName + ' workouts';
+
+      document.getElementById('btn-t3c-save-future').onclick = async () => {
+        const name = input.value.trim();
+        if (!name) {
+          input.focus();
+          input.style.outline = '2px solid var(--color-destructive)';
+          return;
+        }
+        modal.close();
+        // "Save for future" path (D-16): persist exercise name to block via PUT endpoint (D-21)
+        const col = 'exercise_t3c_' + lift;
+        try {
+          await apiWrite('/api/v1/blocks/' + appState.block.id + '/exercises', 'PUT', { [col]: name });
+          if (appState.block) appState.block[col] = name;
+        } catch {
+          // Non-fatal: T3C still rendered; user can retry from Manage Block
+          showToast('Could not save T3C exercise to block. It will be used for this workout only.');
+        }
+        appState.draft.t3c = { added: true, exercise: name, savedToBlock: true, sets: [] };
+        saveDraft();
+        renderT3cSubblock(name);
+        showToast('T3C exercise saved.', 'success');
+      };
+
+      document.getElementById('btn-t3c-just-once').onclick = () => {
+        const name = input.value.trim();
+        if (!name) {
+          input.focus();
+          input.style.outline = '2px solid var(--color-destructive)';
+          return;
+        }
+        modal.close();
+        // "Just this once" path (D-16): ephemeral add; do NOT persist to block record
+        appState.draft.t3c = { added: true, exercise: name, savedToBlock: false, sets: [] };
+        saveDraft();
+        renderT3cSubblock(name);
+      };
+
+      document.getElementById('btn-t3c-cancel').onclick = () => modal.close();
+      modal.showModal();
+    }
+
+    function renderT3cSubblock(exerciseName) {
+      // Insert T3C sub-block into #section-t3 content, before the mark-complete button.
+      // Idempotent: removes any existing .t3c-subblock before inserting.
+      const t3Content = document.querySelector('#section-t3 .section-content');
+      if (!t3Content) return;
+
+      // Remove existing T3C sub-block (idempotent re-render on draft restore)
+      const existing = t3Content.querySelector('.t3c-subblock');
+      if (existing) existing.remove();
+      const existingDivider = t3Content.querySelector('.t3c-divider');
+      if (existingDivider) existingDivider.remove();
+      const existingHeader = t3Content.querySelector('.t3c-header');
+      if (existingHeader) existingHeader.remove();
+
+      // Remove '+ Add T3C' button (it has been acted on)
+      const addBtn = t3Content.querySelector('.btn-add-t3c');
+      if (addBtn) addBtn.remove();
+
+      // Superset trio divider
+      const divider = document.createElement('div');
+      divider.className = 't3-divider t3c-divider';
+      divider.textContent = '∼ superset trio ∼';
+
+      // T3C exercise name header
+      const header = document.createElement('h4');
+      header.className = 't3c-header';
+      header.style.marginBottom = 'var(--space-sm)';
+      header.textContent = exerciseName;
+
+      // Rep target from T3A prescription (T3C reuses same MRS table per D-14)
+      const t3aPrescription = appState.prescription ? appState.prescription.t3a : null;
+      const repTarget = t3aPrescription ? (t3aPrescription.rep_target ?? null) : null;
+      const setCount = t3aPrescription ? (t3aPrescription.mrs_count || 3) : 3;
+
+      const container = document.createElement('div');
+      container.className = 't3-subblock t3c-subblock';
+      for (let i = 0; i < setCount; i++) {
+        const row = makeSetRow(i + 1, null, repTarget, { noRpe: true });
+        if (repTarget !== null) {
+          const repsInput = row.querySelector('.input-reps');
+          if (repsInput) applyGhostRepBehavior(repsInput, repTarget);
+        }
+        container.appendChild(row);
+      }
+      container.appendChild(makeAddSetRow(container, { noRpe: true }));
+
+      // Insert divider, header, and container before mark-complete button
+      const markBtn = t3Content.querySelector('.btn-mark-complete');
+      if (markBtn) {
+        t3Content.insertBefore(divider, markBtn);
+        t3Content.insertBefore(header, markBtn);
+        t3Content.insertBefore(container, markBtn);
+      } else {
+        t3Content.appendChild(divider);
+        t3Content.appendChild(header);
+        t3Content.appendChild(container);
+      }
+    }
+
     function renderT2aSection(t2a) {
       const content = document.querySelector('#section-t2a .section-content');
       content.innerHTML = '';
@@ -2966,6 +3125,18 @@
       }
       t3bContainer.appendChild(makeAddSetRow(t3bContainer, { noRpe: true }));
       content.appendChild(t3bContainer);
+
+      // T3C: render sub-block automatically if pre-configured, otherwise show + Add T3C button (D-13/D-15)
+      if (appState.prescription && appState.prescription.t3c_exercise !== null && appState.prescription.t3c_exercise !== undefined) {
+        renderT3cSubblock(appState.prescription.t3c_exercise);
+      } else {
+        const addT3cBtn = document.createElement('button');
+        addT3cBtn.className = 'btn-add-t3c';
+        addT3cBtn.style.cssText = 'background:none;color:var(--color-accent);font-size:var(--font-size-label);font-weight:var(--font-weight-semibold);min-height:44px;width:100%;border:1px dashed var(--color-border);border-radius:var(--radius-sm);padding:var(--space-sm) var(--space-md);cursor:pointer;margin-top:var(--space-sm);';
+        addT3cBtn.textContent = '+ Add T3C';
+        addT3cBtn.addEventListener('click', () => showT3cModal());
+        content.appendChild(addT3cBtn);
+      }
 
       const markBtn = document.createElement('button');
       markBtn.className = 'btn-mark-complete';
@@ -3224,6 +3395,39 @@
           drop_set_basis: null,
         }));
 
+        // Append T2b work-up and working sets to t1Sets (same table — Finding 3/19, D-12)
+        const t2bPrescription = appState.prescription.t2b;
+        if (t2bPrescription && !t2bPrescription.skip) {
+          t2bWorkUpSets.forEach((s, i) => {
+            t1Sets.push({
+              set_type: s.isRM ? 'rm_attempt' : 'work_up',
+              set_number: i + 1,
+              weight: parseFloat(s.weight) || null,
+              reps_target: s.isRM ? t2bPrescription.find_rm : null,
+              reps_actual: parseInt(s.reps, 10) || 0,
+              is_amrap: 0,
+              drop_set_basis: null,
+            });
+          });
+          // Read T2b working set rows from DOM (only present when star is set — section visible)
+          const t2bWorkingContent = document.querySelector('#section-t2b-working .section-content');
+          if (t2bWorkingContent) {
+            t2bWorkingContent.querySelectorAll('.set-row').forEach((row, i) => {
+              const weightEl = row.querySelector('.input-weight');
+              const repsEl = row.querySelector('.input-reps');
+              t1Sets.push({
+                set_type: 'working_set',
+                set_number: i + 1,
+                weight: weightEl ? parseFloat(weightEl.value) || null : null,
+                reps_target: null,
+                reps_actual: repsEl ? parseInt(repsEl.value, 10) || 0 : 0,
+                is_amrap: 0,
+                drop_set_basis: null,
+              });
+            });
+          }
+        }
+
         // Assemble t2a_sets from T2a rows
         const t2aSets = [];
         const t2aContent = document.querySelector('#section-t2a .section-content');
@@ -3293,6 +3497,25 @@
               quality: null
             });
           });
+
+          // Append T3C rows if user added T3C this workout (D-13/D-14, Pitfall 7: set_type='rm')
+          if (draft.t3c && draft.t3c.added) {
+            const t3cContainer = t3Content.querySelector('.t3c-subblock');
+            if (t3cContainer) {
+              t3cContainer.querySelectorAll('.set-row').forEach((row, i) => {
+                const weightEl = row.querySelector('.input-weight');
+                const repsEl = row.querySelector('.input-reps');
+                t3Sets.push({
+                  exercise: draft.t3c.exercise,
+                  set_type: 'rm',   // same as T3A/T3B per Pitfall 7 — must be 'rm'
+                  set_number: i + 1,
+                  weight: weightEl ? parseFloat(weightEl.value) || null : null,
+                  reps_actual: repsEl ? parseInt(repsEl.value, 10) || 0 : 0,
+                  quality: null
+                });
+              });
+            }
+          }
         }
 
         const payload = {
