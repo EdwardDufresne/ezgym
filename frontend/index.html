@@ -1169,7 +1169,7 @@
           <label for="input-tm-ohp">OHP TM (lbs)</label>
           <input type="text" inputmode="numeric" id="input-tm-ohp" placeholder="e.g. 155" required>
         </div>
-        <p class="form-section-title">T2a Starting Weights</p>
+        <p class="form-section-title">T2 Starting Weights</p>
         <div class="form-group">
           <label for="input-t2a-rdl">Romanian Deadlift TM — total bar weight (lbs)</label>
           <input type="text" inputmode="numeric" id="input-t2a-rdl" placeholder="e.g. 295" required>
@@ -1229,7 +1229,7 @@
 
         <details id="section-t2a" class="workout-section">
           <summary class="section-header">
-            <span class="section-title">T2a Accessory</span>
+            <span class="section-title">T2 Accessory</span>
             <span class="section-summary"></span>
             <span class="section-chevron">&#9662;</span>
           </summary>
@@ -1290,7 +1290,7 @@
         </div>
       </div>
       <div class="settings-section">
-        <h3>T2a Starting Weights</h3>
+        <h3>T2 Starting Weights</h3>
         <p class="rm-reference">Read-only during active block. Update at Block 1&#x2192;2 transition.</p>
         <div class="tm-field-group">
           <label>RDL</label>
@@ -1390,7 +1390,7 @@
           </table>
         </div>
         <div class="block-summary-section">
-          <h3>T2a Progression</h3>
+          <h3>T2 Progression</h3>
           <table class="summary-table" id="t2a-progression-table">
             <thead>
               <tr>
@@ -2204,8 +2204,8 @@
     const EXERCISE_SLOT_LABELS = {
       t1_squat:     'Squat Day — T1',      t1_bench:     'Bench Day — T1',
       t1_deadlift:  'Deadlift Day — T1',   t1_ohp:       'OHP Day — T1',
-      t2a_rdl:      'Squat Day — T2a',     t2a_bss:      'Deadlift Day — T2a',
-      t2a_db_bench: 'Bench Day — T2a',     t2a_db_ohp:   'OHP Day — T2a',
+      t2a_rdl:      'Squat Day — T2',      t2a_bss:      'Deadlift Day — T2',
+      t2a_db_bench: 'Bench Day — T2',      t2a_db_ohp:   'OHP Day — T2',
       t3a_squat:    'Squat Day — T3A',     t3b_squat:    'Squat Day — T3B',
       t3a_bench:    'Bench Day — T3A',     t3b_bench:    'Bench Day — T3B',
       t3a_deadlift: 'Deadlift Day — T3A',  t3b_deadlift: 'Deadlift Day — T3B',
@@ -2373,6 +2373,7 @@
       renderWorkUpSection(prescription.t1);
 
       if (prescription.t2a && !prescription.t2a.rest) {
+        document.getElementById('section-t2a').style.display = '';
         renderT2aSection(prescription.t2a);
       } else {
         document.getElementById('section-t2a').style.display = 'none';
@@ -2382,6 +2383,7 @@
       const isT3Rest = (prescription.t3a && prescription.t3a.rest === true) ||
                        (prescription.t3b && prescription.t3b.rest === true);
       if (prescription.t3a && prescription.t3a.exercise && !isT3Rest) {
+        document.getElementById('section-t3').style.display = '';
         renderT3Section({ t3a: prescription.t3a, t3b: prescription.t3b });
       } else {
         document.getElementById('section-t3').style.display = 'none';
@@ -3147,9 +3149,9 @@
       const t2a = T2A_TABLE[nextWeek];
       addPreviewRow(rows, 'T1 main set', t1rm + 'RM test', true);
       if (t2a) {
-        addPreviewRow(rows, 'T2a reps', t2a.reps + ' reps × ' + t2a.sets + ' sets @ ' + Math.round(t2a.pct * 100) + '%', false);
+        addPreviewRow(rows, 'T2 reps', t2a.reps + ' reps × ' + t2a.sets + ' sets @ ' + Math.round(t2a.pct * 100) + '%', false);
       } else {
-        addPreviewRow(rows, 'T2a', 'Rest week', false);
+        addPreviewRow(rows, 'T2', 'Rest week', false);
       }
     }
 
