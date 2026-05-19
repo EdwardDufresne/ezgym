@@ -12,14 +12,14 @@
 
 ### Prescription Accuracy — T2a (single T2 lift, no T2b)
 
-- [ ] **PRESC-01**: T2a weekly prescription shows correct set counts for each of weeks 1–12 per Lefever source
-- [ ] **PRESC-02**: T2a weekly prescription shows correct rep targets for each of weeks 1–12 per Lefever source
-- [ ] **PRESC-03**: T2a weekly prescription shows correct weight percentages for each of weeks 1–12 per Lefever source
+- [x] **PRESC-01**: T2a weekly prescription shows correct set counts for each of weeks 1–12 per Lefever source
+- [x] **PRESC-02**: T2a weekly prescription shows correct rep targets for each of weeks 1–12 per Lefever source
+- [x] **PRESC-03**: T2a weekly prescription shows correct weight percentages for each of weeks 1–12 per Lefever source
 
 ### Prescription Accuracy — T3
 
-- [ ] **PRESC-04**: T3A set count per session is correct across all weeks per Lefever source
-- [ ] **PRESC-05**: T3B set count per session is correct across all weeks per Lefever source
+- [x] **PRESC-04**: T3A set count per session is correct across all weeks per Lefever source
+- [x] **PRESC-05**: T3B set count per session is correct across all weeks per Lefever source
 
 ### Prescription Accuracy — T1 Drop Sets
 
@@ -27,7 +27,7 @@
 
 ### Test Coverage
 
-- [ ] **TEST-01**: Each corrected prescription table backed by parametrized tests verifying week-by-week values
+- [x] **TEST-01**: Each corrected prescription table backed by parametrized tests verifying week-by-week values
 
 ---
 
@@ -55,10 +55,10 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PRESC-01 | Phase 11 | Pending |
-| PRESC-02 | Phase 11 | Pending |
-| PRESC-03 | Phase 11 | Pending |
-| PRESC-04 | Phase 11 | Pending |
-| PRESC-05 | Phase 11 | Pending |
+| PRESC-01 | Phase 11 | Complete |
+| PRESC-02 | Phase 11 | Complete |
+| PRESC-03 | Phase 11 | Complete |
+| PRESC-04 | Phase 11 | Complete |
+| PRESC-05 | Phase 11 | Complete |
 | PRESC-06 | Phase 12 | Pending |
-| TEST-01   | Phase 11 + Phase 12 | Pending |
+| TEST-01   | Phase 11 + Phase 12 | Complete |
