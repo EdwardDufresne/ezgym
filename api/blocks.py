@@ -187,6 +187,10 @@ def advance_week(block_id: int, force: bool = False) -> dict:
 
     Week is capped at 12 (block maximum).
 
+    All reads and the write are consolidated into a single connection and a single
+    BEGIN/COMMIT to eliminate the TOCTOU window where two concurrent requests could
+    both pass the completeness guard before either commits (CR-02).
+
     Args:
         block_id: The block's primary key.
         force: If True, skip the 4-day completeness check.
@@ -195,21 +199,30 @@ def advance_week(block_id: int, force: bool = False) -> dict:
         The updated block as a dict.
 
     Raises:
-        ValueError: if the current week has fewer than 4 distinct logged days (unless force).
         ValueError: if the block is not found.
+        ValueError: if the block is not active (status guard).
+        ValueError: if the current week has fewer than 4 distinct logged days (unless force).
     """
-    block = get_block(block_id)
-    if block is None:
-        raise ValueError(f"block {block_id} not found")
-
-    current_week = block["current_week"]
-    completed_days = get_completed_days(block_id, current_week)
-    if not force and len(completed_days) < 4:
-        raise ValueError("week not complete")
-
-    new_week = min(current_week + 1, 12)
     conn = db.get_connection()
     try:
+        conn.execute("BEGIN")
+        row = conn.execute(
+            "SELECT * FROM blocks WHERE id = ?", (block_id,)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"block {block_id} not found")
+        block = row_to_dict(row)
+        if block["status"] != "active":
+            raise ValueError(f"block {block_id} is not active")
+        current_week = block["current_week"]
+        if not force:
+            days = conn.execute(
+                "SELECT COUNT(DISTINCT day) FROM workouts WHERE block_id = ? AND week = ?",
+                (block_id, current_week),
+            ).fetchone()[0]
+            if days < 4:
+                raise ValueError("week not complete")
+        new_week = min(current_week + 1, 12)
         conn.execute(
             "UPDATE blocks SET current_week = ? WHERE id = ?",
             (new_week, block_id),
@@ -219,6 +232,9 @@ def advance_week(block_id: int, force: bool = False) -> dict:
             "SELECT * FROM blocks WHERE id = ?", (block_id,)
         ).fetchone()
         return row_to_dict(row)
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -259,6 +275,9 @@ def rewind_week(block_id: int) -> dict:
     the database as historical records. The 4-day completeness guard used by
     advance_week does NOT apply here; rewind is unconditional.
 
+    All reads and the write run inside a single connection and BEGIN/COMMIT to
+    eliminate the TOCTOU window present in the original split-connection design (CR-02).
+
     Args:
         block_id: The block's primary key.
 
@@ -269,16 +288,18 @@ def rewind_week(block_id: int) -> dict:
         ValueError: if the block is not found.
         ValueError: if current_week is already 1 (cannot rewind further).
     """
-    block = get_block(block_id)
-    if block is None:
-        raise ValueError(f"block {block_id} not found")
-
-    if block["current_week"] <= 1:
-        raise ValueError("already at week 1 — cannot rewind further")
-
-    new_week = block["current_week"] - 1
     conn = db.get_connection()
     try:
+        conn.execute("BEGIN")
+        row = conn.execute(
+            "SELECT * FROM blocks WHERE id = ?", (block_id,)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"block {block_id} not found")
+        current_week = row["current_week"]
+        if current_week <= 1:
+            raise ValueError("already at week 1 — cannot rewind further")
+        new_week = current_week - 1
         conn.execute(
             "UPDATE blocks SET current_week = ? WHERE id = ?",
             (new_week, block_id),
@@ -288,6 +309,9 @@ def rewind_week(block_id: int) -> dict:
             "SELECT * FROM blocks WHERE id = ?", (block_id,)
         ).fetchone()
         return row_to_dict(row)
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
