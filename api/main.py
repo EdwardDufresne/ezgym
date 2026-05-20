@@ -345,7 +345,12 @@ def post_blocks(body: BlockCreate) -> dict:
     block with HTTP 201.
     """
     block = create_block(body.model_dump())
-    _save_custom_exercises(body)
+    try:
+        _save_custom_exercises(body)
+    except Exception:
+        # Non-fatal: block was created successfully; custom exercise name
+        # persistence is best-effort and should not 500 the response (WR-04).
+        pass
     return block
 
 
