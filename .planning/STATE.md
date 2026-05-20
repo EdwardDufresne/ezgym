@@ -94,7 +94,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 ## Next Steps
 
-1. Plan and execute Phase 15 (Settings & UX Polish)
+1. Execute Phase 15 (Settings & UX Polish) — 4 plans, 3 waves
 
 ---
 
