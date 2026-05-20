@@ -2777,8 +2777,14 @@
       }
       workUpEl.style.display = '';
       const titleEl = document.getElementById('work-up-title');
-      titleEl.innerHTML = 'T1 — Work Up to ' + t1.find_rm + 'RM' +
-        (t1.find_rm === 1 ? ' <span class="rm-pill">1RM TEST</span>' : '');
+      titleEl.textContent = 'T1 — Work Up to ' + t1.find_rm + 'RM';
+      if (t1.find_rm === 1) {
+        const pill = document.createElement('span');
+        pill.className = 'rm-pill';
+        pill.textContent = '1RM TEST';
+        titleEl.appendChild(document.createTextNode(' '));
+        titleEl.appendChild(pill);
+      }
 
       const content = document.querySelector('#section-work-up .section-content');
       content.innerHTML = '';
@@ -2905,8 +2911,14 @@
       t2bEl.style.display = '';
       const titleEl = document.getElementById('t2b-title');
       // Reuse .rm-pill CSS class (existing — no new CSS needed, D-08)
-      titleEl.innerHTML = 'T2b — Work Up to ' + t2b.find_rm + 'RM' +
-        (t2b.find_rm === 1 ? ' <span class="rm-pill">1RM TEST</span>' : '');
+      titleEl.textContent = 'T2b — Work Up to ' + t2b.find_rm + 'RM';
+      if (t2b.find_rm === 1) {
+        const pill = document.createElement('span');
+        pill.className = 'rm-pill';
+        pill.textContent = '1RM TEST';
+        titleEl.appendChild(document.createTextNode(' '));
+        titleEl.appendChild(pill);
+      }
 
       const content = document.querySelector('#section-t2b .section-content');
       content.innerHTML = '';
