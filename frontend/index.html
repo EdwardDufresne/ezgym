@@ -1193,7 +1193,7 @@
           <label for="input-tm-ohp">OHP TM (lbs)</label>
           <input type="text" inputmode="numeric" id="input-tm-ohp" placeholder="e.g. 155" required>
         </div>
-        <p class="form-section-title">T2 Starting Weights</p>
+        <p class="form-section-title">T2 TM</p>
         <div class="form-group">
           <label for="input-t2a-rdl">Romanian Deadlift TM — total bar weight (lbs)</label>
           <input type="text" inputmode="numeric" id="input-t2a-rdl" placeholder="e.g. 295" required>
@@ -1330,26 +1330,28 @@
           <label for="settings-tm-ohp">OHP TM (lbs)</label>
           <input type="text" inputmode="decimal" id="settings-tm-ohp">
         </div>
+        <button id="btn-save-t1-tms" class="btn-primary" style="width:100%; min-height:48px; margin-top:var(--space-md);">Save T1 TM</button>
       </div>
       <div class="settings-section">
-        <h3>T2 Starting Weights</h3>
-        <p class="rm-reference">Read-only during active block. Update at Block 1&#x2192;2 transition.</p>
+        <h3>T2 TM</h3>
+        <p class="warning-banner">Changing T2 TMs mid-block will affect future prescriptions.</p>
         <div class="tm-field-group">
           <label>RDL</label>
-          <div id="settings-t2a-rdl" class="tm-readonly"></div>
+          <input type="text" inputmode="decimal" id="settings-t2a-rdl-input">
         </div>
         <div class="tm-field-group">
           <label>Bulgarian Split Squat (per hand)</label>
-          <div id="settings-t2a-bss" class="tm-readonly"></div>
+          <input type="text" inputmode="decimal" id="settings-t2a-bss-input">
         </div>
         <div class="tm-field-group">
           <label>DB Bench (per hand)</label>
-          <div id="settings-t2a-db-bench" class="tm-readonly"></div>
+          <input type="text" inputmode="decimal" id="settings-t2a-db-bench-input">
         </div>
         <div class="tm-field-group">
           <label>DB OHP (per hand)</label>
-          <div id="settings-t2a-db-ohp" class="tm-readonly"></div>
+          <input type="text" inputmode="decimal" id="settings-t2a-db-ohp-input">
         </div>
+        <button id="btn-save-t2-tms" class="btn-primary" style="width:100%; min-height:48px; margin-top:var(--space-md);">Save T2 TM</button>
       </div>
       <div class="settings-section">
         <h3>Display</h3>
@@ -1362,7 +1364,6 @@
           <input type="checkbox" id="settings-autostart-toggle">
         </div>
       </div>
-      <button id="btn-save-tms" class="btn-primary" style="width:100%; min-height:48px;">Save TM</button>
 
       <div class="settings-section">
         <h3>About J&amp;T 2.0</h3>
@@ -1437,7 +1438,7 @@
             <thead>
               <tr>
                 <th>Exercise</th>
-                <th>Starting Weight</th>
+                <th>TM</th>
                 <th id="t2a-third-col-header">Current Weight</th>
               </tr>
             </thead>
