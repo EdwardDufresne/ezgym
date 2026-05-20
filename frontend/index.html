@@ -441,11 +441,6 @@
     #customize-exercises[open] > summary::before { content: '▾ '; }
     #customize-exercises[open] > summary { margin-bottom: var(--space-sm); }
 
-    #manage-block-details > summary::-webkit-details-marker { display: none; }
-    #manage-block-details > summary::before { content: '▸ '; }
-    #manage-block-details[open] > summary::before { content: '▾ '; }
-    #manage-block-details[open] > summary { margin-bottom: var(--space-sm); }
-
     .settings-details > summary::-webkit-details-marker { display: none; }
     .settings-details > summary::before { content: '▸ '; }
     .settings-details[open] > summary::before { content: '▾ '; }
@@ -1375,6 +1370,24 @@
           </div>
         </div>
       </details>
+      <details class="settings-details" id="details-active-block" style="margin-bottom:var(--space-lg); display:none;">
+        <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">Active Block</summary>
+        <div class="settings-section">
+          <details id="edit-exercises-details" style="margin-bottom:var(--space-md);">
+            <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">Edit Exercises</summary>
+            <div id="edit-exercises-container">
+              <p style="color:var(--color-text-secondary);font-size:var(--font-size-label);">Loading...</p>
+            </div>
+            <button id="btn-save-exercises" class="btn-primary" style="width:100%; min-height:44px; margin-top:var(--space-md);">Save exercises</button>
+          </details>
+          <div style="display:flex; flex-direction:column; gap:var(--space-sm); margin-top:var(--space-md);">
+            <button id="btn-advance-week" class="btn-secondary" style="min-height:44px;">Advance week</button>
+            <button id="btn-rewind-week" class="btn-secondary" style="min-height:44px;">Rewind week</button>
+            <button id="btn-restart-block" class="btn-secondary" style="min-height:44px;">Restart block</button>
+            <button id="btn-restart-cycle" class="btn-secondary" style="min-height:44px;">Restart full program</button>
+          </div>
+        </div>
+      </details>
       <details class="settings-details" style="margin-bottom:var(--space-lg);">
         <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">About J&amp;T 2.0</summary>
         <div class="settings-section">
@@ -1457,26 +1470,6 @@
             <tbody id="t2a-progression-tbody"></tbody>
           </table>
         </div>
-      </div>
-      <div id="manage-block-section" style="margin-top:var(--space-xl);">
-        <hr style="border-color:var(--color-border); margin-bottom:var(--space-lg);">
-        <!-- Edit Exercises collapsible (D-18, D-19) — inserted before manage-block-details -->
-        <details id="edit-exercises-details" style="margin-bottom:var(--space-md);">
-          <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">Edit Exercises</summary>
-          <div id="edit-exercises-container">
-            <p style="color:var(--color-text-secondary);font-size:var(--font-size-label);">Loading...</p>
-          </div>
-          <button id="btn-save-exercises" class="btn-primary" style="width:100%; min-height:44px; margin-top:var(--space-md);">Save exercises</button>
-        </details>
-        <details id="manage-block-details">
-          <summary class="form-section-title" style="cursor:pointer; list-style:none; padding:var(--space-sm) 0;">Manage this block</summary>
-          <div style="display:flex; flex-direction:column; gap:var(--space-sm); margin-top:var(--space-md);">
-            <button id="btn-advance-week" class="btn-secondary" style="min-height:44px;">Advance week</button>
-            <button id="btn-rewind-week" class="btn-secondary" style="min-height:44px;">Rewind week</button>
-            <button id="btn-restart-block" class="btn-secondary" style="min-height:44px;">Restart block</button>
-            <button id="btn-restart-cycle" class="btn-secondary" style="min-height:44px;">Restart full program</button>
-          </div>
-        </details>
       </div>
       <div id="block-summary-footer" style="margin-top:var(--space-xl);display:none;">
         <button id="btn-start-new-block" class="btn-primary" style="min-height:44px;">Start new block</button>
