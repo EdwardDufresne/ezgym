@@ -93,7 +93,7 @@ Plans:
 | 13. Mid-program Supplemental Lift Customization | v1.2 | 4/4 | ✅ Complete | 2026-05-20 |
 | 14. Bug Fixes & Quick Wins | v1.2 | 2/2 | ✅ Complete | 2026-05-20 |
 | 15. Settings & UX Polish | v1.2 | 4/4 | ✅ Complete | 2026-05-20 |
-| 16. PWA Installability Fix | v1.2 | 0/1 | 🔄 In progress | - |
+| 16. PWA Installability Fix | v1.2 | 1/1 | Complete   | 2026-05-20 |
 
 ### Phase 15: Settings & UX Polish
 
@@ -120,11 +120,11 @@ Plans:
 
 **Goal:** Replace 1×1 placeholder icons with correctly-dimensioned barbell SVG icons (192×192, 512×512, maskable) so browser PWA install criteria are met and the app installs as standalone on mobile.
 **Depends on:** Phase 15
-**Plans:** 0/1 plans
+**Plans:** 1/1 plans complete
 
 Plans:
 
-- [ ] 016-01-PLAN.md — Generate barbell icons, update manifest.json, update sw.js cache
+- [x] 016-01-PLAN.md — Generate barbell icons, update manifest.json, update sw.js cache
 
 ---
 
