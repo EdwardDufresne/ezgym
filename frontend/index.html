@@ -4719,6 +4719,31 @@
               card.appendChild(dateLine);
             }
 
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'btn-icon';
+            deleteBtn.setAttribute('aria-label', 'Delete workout entry');
+            deleteBtn.textContent = '🗑';
+            deleteBtn.style.cssText = 'float:right; color:var(--color-text-secondary); font-size:1rem; padding:var(--space-xs);';
+            deleteBtn.addEventListener('click', function(event) {
+              event.stopPropagation();
+              showConfirmDialog({
+                title: 'Delete this workout?',
+                body: 'This workout and all its logged sets will be permanently deleted. This cannot be undone.',
+                confirmLabel: 'Delete Permanently',
+                isDestructive: true,
+                onConfirm: async function() {
+                  try {
+                    await apiFetch('/api/v1/workouts/' + workout.id, { method: 'DELETE' });
+                    showToast('Workout entry deleted.', 'success');
+                    openBlockHistory();
+                  } catch (err) {
+                    showToast('Failed to delete. Check connection and try again.', 'error');
+                  }
+                }
+              });
+            });
+            card.appendChild(deleteBtn);
+
             card.addEventListener('click', () => openWorkoutDetail(workout.id));
             listEl.appendChild(card);
           });
