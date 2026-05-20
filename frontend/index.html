@@ -4748,10 +4748,10 @@
       document.getElementById('settings-tm-bench').value = b.tm_bench;
       document.getElementById('settings-tm-deadlift').value = b.tm_deadlift;
       document.getElementById('settings-tm-ohp').value = b.tm_ohp;
-      document.getElementById('settings-t2a-rdl').textContent = `${b.t2a_tm_rdl} lbs`;
-      document.getElementById('settings-t2a-bss').textContent = `${b.t2a_tm_bss} lbs`;
-      document.getElementById('settings-t2a-db-bench').textContent = `${b.t2a_tm_db_bench} lbs`;
-      document.getElementById('settings-t2a-db-ohp').textContent = `${b.t2a_tm_db_ohp} lbs`;
+      document.getElementById('settings-t2a-rdl-input').value = b.t2a_tm_rdl;
+      document.getElementById('settings-t2a-bss-input').value = b.t2a_tm_bss;
+      document.getElementById('settings-t2a-db-bench-input').value = b.t2a_tm_db_bench;
+      document.getElementById('settings-t2a-db-ohp-input').value = b.t2a_tm_db_ohp;
       const showFab = localStorage.getItem('showFab') ?? 'true';
       document.getElementById('settings-fab-toggle').checked = showFab === 'true';
       const autoStart = localStorage.getItem('autoStartTimer') ?? 'false';
@@ -4769,15 +4769,59 @@
       localStorage.setItem('autoStartTimer', this.checked.toString());
     });
 
-    async function handleSaveTMs(event) {
-      event.preventDefault();
-      // T1 TM API endpoint not available in Phase 2 — informational toast only.
-      // T2a TMs are read-only on settings screen; no API call in Phase 2.
-      showToast('Settings noted — TM changes apply from next block');
+    async function handleSaveT1TMs() {
+      const squat = parseFloat(document.getElementById('settings-tm-squat').value);
+      const bench = parseFloat(document.getElementById('settings-tm-bench').value);
+      const deadlift = parseFloat(document.getElementById('settings-tm-deadlift').value);
+      const ohp = parseFloat(document.getElementById('settings-tm-ohp').value);
+      if ([squat, bench, deadlift, ohp].some(v => isNaN(v) || v <= 0)) {
+        showToast('Invalid TM values', 'error');
+        return;
+      }
+      const btn = document.getElementById('btn-save-t1-tms');
+      btn.disabled = true;
+      try {
+        const payload = { tm_squat: squat, tm_bench: bench, tm_deadlift: deadlift, tm_ohp: ohp };
+        await apiWrite('/api/v1/blocks/' + appState.block.id + '/tms', 'PUT', payload);
+        Object.assign(appState.block, payload);
+        showToast('T1 TMs saved', 'success');
+      } catch (err) {
+        showToast('Failed to save T1 TMs. Check connection and try again.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function handleSaveT2TMs() {
+      const rdl = parseFloat(document.getElementById('settings-t2a-rdl-input').value);
+      const bss = parseFloat(document.getElementById('settings-t2a-bss-input').value);
+      const dbBench = parseFloat(document.getElementById('settings-t2a-db-bench-input').value);
+      const dbOhp = parseFloat(document.getElementById('settings-t2a-db-ohp-input').value);
+      if ([rdl, bss, dbBench, dbOhp].some(v => isNaN(v) || v <= 0)) {
+        showToast('Invalid T2 TM values', 'error');
+        return;
+      }
+      const btn = document.getElementById('btn-save-t2-tms');
+      btn.disabled = true;
+      try {
+        const payload = { t2a_tm_rdl: rdl, t2a_tm_bss: bss, t2a_tm_db_bench: dbBench, t2a_tm_db_ohp: dbOhp };
+        const result = await putT2aTMs(appState.block.id, payload);
+        if (result !== null) {
+          Object.assign(appState.block, result);
+          showToast('T2 TMs saved', 'success');
+        } else {
+          showToast('Failed to save T2 TMs. Check connection and try again.', 'error');
+        }
+      } catch (err) {
+        showToast('Failed to save T2 TMs. Check connection and try again.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     document.getElementById('btn-settings-back').addEventListener('click', () => showView('home'));
-    document.getElementById('btn-save-tms').addEventListener('click', handleSaveTMs);
+    document.getElementById('btn-save-t1-tms').addEventListener('click', handleSaveT1TMs);
+    document.getElementById('btn-save-t2-tms').addEventListener('click', handleSaveT2TMs);
 
     /* ============================
        MODULE: PWA / Icons
