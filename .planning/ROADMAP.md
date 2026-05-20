@@ -98,7 +98,7 @@ Plans:
 **Goal:** Refactor Settings into collapsible sections, add T2 TM editing, move block management out of View Progress, and add Block History delete.
 **Requirements:** D-01, D-02, D-03, D-04, D-05
 **Depends on:** Phase 14
-**Plans:** 3/4 plans executed
+**Plans:** 4/4 plans complete
 
 Plans:
 
@@ -110,7 +110,7 @@ Plans:
 - [x] 015-03-PLAN.md — Collapsible Settings sections (D-03)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 015-04-PLAN.md — View Progress read-only + Active Block section in Settings (D-05)
+- [x] 015-04-PLAN.md — View Progress read-only + Active Block section in Settings (D-05)
 
 ---
 

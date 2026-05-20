@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Supplemental Lift Customization
 status: in_progress
-last_updated: "2026-05-20T16:48:12.261Z"
+last_updated: "2026-05-20T16:51:59.385Z"
 progress:
   total_phases: 3
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 10
-  completed_plans: 9
-  percent: 67
+  completed_plans: 10
+  percent: 100
 ---
 
 # JT2.0 Tracker — Project State
@@ -33,7 +33,7 @@ progress:
 - [x] Phase 12 execution — T1 Drop Set Count Audit
 - [x] v1.1 milestone archived (2026-05-19)
 
-**Progress:** [█████████░] 90%
+**Progress:** [██████████] 100%
 
 ## Project Reference
 
@@ -88,6 +88,8 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - T3C save-future API call is non-fatal; T3C renders for current workout even if PUT fails
 - T3C sets use set_type='rm' in payload (same as T3A/T3B; Pitfall 7)
 - Settings collapsibles use .settings-details CSS class (not IDs) so all 4 sections share one triangle rule set; h3 elements removed, heading text in summary elements
+- renderSettings() no longer returns early when appState.block is null — Display/About sections work without an active block; Active Block section shown/hidden based on appState.block
+- _summaryBlockId and _summaryCurrentWeek set from appState.block in renderSettings() so rewind/restart handlers work when Settings opened without prior View Progress visit
 
 ## Roadmap Evolution
 
