@@ -98,12 +98,12 @@ Plans:
 **Goal:** Refactor Settings into collapsible sections, add T2 TM editing, move block management out of View Progress, and add Block History delete.
 **Requirements:** D-01, D-02, D-03, D-04, D-05
 **Depends on:** Phase 14
-**Plans:** 4 plans
+**Plans:** 1/4 plans executed
 
 Plans:
 
 **Wave 1**
-- [ ] 015-01-PLAN.md — T2 TM editable inputs + rename labels + split Save TM buttons (D-01, D-02)
+- [x] 015-01-PLAN.md — T2 TM editable inputs + rename labels + split Save TM buttons (D-01, D-02)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 015-02-PLAN.md — Block History delete with confirmation dialog (D-04)

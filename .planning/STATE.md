@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Supplemental Lift Customization
 status: in_progress
-last_updated: "2026-05-20T15:53:45.597Z"
+last_updated: "2026-05-20T16:43:02.476Z"
 progress:
-  total_phases: 2
+  total_phases: 3
   completed_phases: 2
-  total_plans: 6
-  completed_plans: 6
-  percent: 100
+  total_plans: 10
+  completed_plans: 7
+  percent: 67
 ---
 
 # JT2.0 Tracker — Project State
@@ -33,14 +33,14 @@ progress:
 - [x] Phase 12 execution — T1 Drop Set Count Audit
 - [x] v1.1 milestone archived (2026-05-19)
 
-**Progress:** [██████████] 100%
+**Progress:** [███████░░░] 70%
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 14 complete — bug-fixes-quick-wins; v1.2 milestone ready for shipping or Phase 15
+**Current focus:** Phase 15 — settings-ux-polish
 
 ## Key Artifacts
 
@@ -105,6 +105,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - Fix PWA installability (app opens as browser tab)
 
 ### Completed (Phase 14) ✅
+
 - Fix Custom… dropdown in Edit Exercises (T2b — no text input appears) → already working; confirmed
 - Show T3C slots in Edit Exercises so user can add T3C to block → already working; confirmed
 - Fix confirm dialog top-left positioning on mobile → already correct from Phase 7; confirmed
