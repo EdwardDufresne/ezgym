@@ -554,15 +554,23 @@ def update_set(set_type: str, set_id: int, weight: float, reps_actual: int) -> d
             "SELECT * FROM workouts WHERE id = ?", (set_row["workout_id"],)
         ).fetchone()
 
+        # Capture old reps_actual BEFORE the UPDATE so the old bucket can be
+        # recalculated if the value changes (WR-01: stale rep_maxes row fix).
+        old_reps_actual = set_row["reps_actual"] if set_type == 't1' else None
+
         # Update weight and reps_actual
         conn.execute(
             f"UPDATE {table} SET weight = ?, reps_actual = ? WHERE id = ?",  # noqa: S608
             (weight, reps_actual, set_id),
         )
 
-        # PR recalculation only applies to T1 sets (D-11, D-12)
+        # PR recalculation only applies to T1 sets (D-11, D-12).
+        # Recalculate both the new and old rep buckets when reps_actual changes
+        # to prevent stale rep_maxes rows from persisting after the edit (WR-01).
         if set_type == 't1':
             _recalculate_rep_maxes(conn, workout["block_id"], workout["lift"], reps_actual)
+            if old_reps_actual is not None and old_reps_actual != reps_actual:
+                _recalculate_rep_maxes(conn, workout["block_id"], workout["lift"], old_reps_actual)
 
         conn.commit()
 
