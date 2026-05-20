@@ -40,10 +40,10 @@ Full details: `.planning/milestones/v1.1-ROADMAP.md`
 
 ### v1.2 Supplemental Lift Customization (Phase 13+)
 
-### Phase 13: Mid-Program Supplemental Lift Customization
+### Phase 13: Mid-Program Supplemental Lift Customization ✅
 
 **Goal:** Add T2b (second secondary lift) and T3C (optional third accessory slot) to the workout system, plus mid-block exercise swapping via the Manage Block screen.
-**Plans:** 3/4 plans executed
+**Plans:** 4/4 plans executed
 
 Plans:
 
@@ -57,12 +57,20 @@ Plans:
 - [x] 013-03-PLAN.md — Frontend: T2b workout section + T3C inline add flow
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 013-04-PLAN.md — Frontend: Edit Exercises (Manage Block) + T2b block creation slots
+- [x] 013-04-PLAN.md — Frontend: Edit Exercises (Manage Block) + T2b block creation slots
 
-**Cross-cutting constraints:**
-- All 8 new exercise columns (`exercise_t2b_*` ×4, `exercise_t3c_*` ×4) must be in `_EXERCISE_COLUMNS`, `schema.sql`, `create_block()`, and `restart_block()` simultaneously (Plans 01–02)
-- Both `sectionOrder` arrays in `markSectionComplete()` and `renderWorkout()` must be updated together (Plan 03)
-- `section-t2b-working` uses `display:none` for locked state so `markSectionComplete()` skip logic works correctly (Plan 03)
+---
+
+### Phase 14: Bug Fixes & Quick Wins
+
+**Goal:** Fix four UAT-identified bugs and UI polish items — confirm dialog positioning, T2b custom dropdown input bug, T3C slot visibility in Edit Exercises, day button CTA styling, and supersetting copy removal.
+**Plans:** 2 plans
+
+Plans:
+
+**Wave 1** *(both plans parallel — no shared state)*
+- [ ] 014-01-PLAN.md — Dialog centering fix + day button CTA styling
+- [ ] 014-02-PLAN.md — T2b custom dropdown fix, T3C Edit Exercises slots, supersetting copy removal
 
 ---
 
@@ -82,7 +90,8 @@ Plans:
 | 10. Settings Program Blurb | v1.1 | 1/1 | ✅ Complete | 2026-05-19 |
 | 11. T2a & T3 Prescription Audit | v1.1 | 2/2 | ✅ Complete | 2026-05-19 |
 | 12. T1 Drop Set Count Audit | v1.1 | 1/1 | ✅ Complete | 2026-05-19 |
-| 13. Mid-program Supplemental Lift Customization | v1.2 | 3/4 | In Progress|  |
+| 13. Mid-program Supplemental Lift Customization | v1.2 | 4/4 | ✅ Complete | 2026-05-20 |
+| 14. Bug Fixes & Quick Wins | v1.2 | 0/2 | Pending | |
 
 ---
 
