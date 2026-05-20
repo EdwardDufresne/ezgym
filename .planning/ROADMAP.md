@@ -64,13 +64,13 @@ Plans:
 ### Phase 14: Bug Fixes & Quick Wins
 
 **Goal:** Fix four UAT-identified bugs and UI polish items — confirm dialog positioning, T2b custom dropdown input bug, T3C slot visibility in Edit Exercises, day button CTA styling, and supersetting copy removal.
-**Plans:** 2 plans
+**Plans:** 2/2 plans complete
 
 Plans:
 
 **Wave 1** *(both plans parallel — no shared state)*
-- [ ] 014-01-PLAN.md — Dialog centering fix + day button CTA styling
-- [ ] 014-02-PLAN.md — T2b custom dropdown fix, T3C Edit Exercises slots, supersetting copy removal
+- [x] 014-01-PLAN.md — Dialog centering fix + day button CTA styling
+- [x] 014-02-PLAN.md — T2b custom dropdown fix, T3C Edit Exercises slots, supersetting copy removal
 
 ---
 
@@ -91,7 +91,7 @@ Plans:
 | 11. T2a & T3 Prescription Audit | v1.1 | 2/2 | ✅ Complete | 2026-05-19 |
 | 12. T1 Drop Set Count Audit | v1.1 | 1/1 | ✅ Complete | 2026-05-19 |
 | 13. Mid-program Supplemental Lift Customization | v1.2 | 4/4 | ✅ Complete | 2026-05-20 |
-| 14. Bug Fixes & Quick Wins | v1.2 | 0/2 | Pending | |
+| 14. Bug Fixes & Quick Wins | v1.2 | 2/2 | Complete   | 2026-05-20 |
 
 ---
 
