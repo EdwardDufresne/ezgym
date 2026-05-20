@@ -446,6 +446,11 @@
     #manage-block-details[open] > summary::before { content: '▾ '; }
     #manage-block-details[open] > summary { margin-bottom: var(--space-sm); }
 
+    .settings-details > summary::-webkit-details-marker { display: none; }
+    .settings-details > summary::before { content: '▸ '; }
+    .settings-details[open] > summary::before { content: '▾ '; }
+    .settings-details[open] > summary { margin-bottom: var(--space-sm); }
+
     .form-section-title {
       font-size: var(--font-size-label);
       font-weight: var(--font-weight-semibold);
@@ -1311,67 +1316,74 @@
         <button id="btn-settings-back" class="btn-back">&#8592; Back</button>
         <h2>Settings</h2>
       </div>
-      <div class="settings-section">
-        <h3>T1 Training Maxes</h3>
-        <div class="warning-banner">Changing TMs mid-block will affect future prescriptions.</div>
-        <div class="tm-field-group">
-          <label for="settings-tm-squat">Squat TM (lbs)</label>
-          <input type="text" inputmode="decimal" id="settings-tm-squat">
+      <details id="details-settings-t1" class="settings-details" style="margin-bottom:var(--space-lg);">
+        <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">T1 Training Maxes</summary>
+        <div class="settings-section">
+          <div class="warning-banner">Changing TMs mid-block will affect future prescriptions.</div>
+          <div class="tm-field-group">
+            <label for="settings-tm-squat">Squat TM (lbs)</label>
+            <input type="text" inputmode="decimal" id="settings-tm-squat">
+          </div>
+          <div class="tm-field-group">
+            <label for="settings-tm-bench">Bench TM (lbs)</label>
+            <input type="text" inputmode="decimal" id="settings-tm-bench">
+          </div>
+          <div class="tm-field-group">
+            <label for="settings-tm-deadlift">Deadlift TM (lbs)</label>
+            <input type="text" inputmode="decimal" id="settings-tm-deadlift">
+          </div>
+          <div class="tm-field-group">
+            <label for="settings-tm-ohp">OHP TM (lbs)</label>
+            <input type="text" inputmode="decimal" id="settings-tm-ohp">
+          </div>
+          <button id="btn-save-t1-tms" class="btn-primary" style="width:100%; min-height:48px; margin-top:var(--space-md);">Save T1 TM</button>
         </div>
-        <div class="tm-field-group">
-          <label for="settings-tm-bench">Bench TM (lbs)</label>
-          <input type="text" inputmode="decimal" id="settings-tm-bench">
+      </details>
+      <details class="settings-details" style="margin-bottom:var(--space-lg);">
+        <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">T2 TM</summary>
+        <div class="settings-section">
+          <p class="warning-banner">Changing T2 TMs mid-block will affect future prescriptions.</p>
+          <div class="tm-field-group">
+            <label>RDL</label>
+            <input type="text" inputmode="decimal" id="settings-t2a-rdl-input">
+          </div>
+          <div class="tm-field-group">
+            <label>Bulgarian Split Squat (per hand)</label>
+            <input type="text" inputmode="decimal" id="settings-t2a-bss-input">
+          </div>
+          <div class="tm-field-group">
+            <label>DB Bench (per hand)</label>
+            <input type="text" inputmode="decimal" id="settings-t2a-db-bench-input">
+          </div>
+          <div class="tm-field-group">
+            <label>DB OHP (per hand)</label>
+            <input type="text" inputmode="decimal" id="settings-t2a-db-ohp-input">
+          </div>
+          <button id="btn-save-t2-tms" class="btn-primary" style="width:100%; min-height:48px; margin-top:var(--space-md);">Save T2 TM</button>
         </div>
-        <div class="tm-field-group">
-          <label for="settings-tm-deadlift">Deadlift TM (lbs)</label>
-          <input type="text" inputmode="decimal" id="settings-tm-deadlift">
+      </details>
+      <details class="settings-details" style="margin-bottom:var(--space-lg);">
+        <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">Display</summary>
+        <div class="settings-section">
+          <div class="settings-toggle-row">
+            <label for="settings-fab-toggle">Show rest timer</label>
+            <input type="checkbox" id="settings-fab-toggle" checked>
+          </div>
+          <div class="settings-toggle-row">
+            <label for="settings-autostart-toggle">Auto-start rest timer after set</label>
+            <input type="checkbox" id="settings-autostart-toggle">
+          </div>
         </div>
-        <div class="tm-field-group">
-          <label for="settings-tm-ohp">OHP TM (lbs)</label>
-          <input type="text" inputmode="decimal" id="settings-tm-ohp">
+      </details>
+      <details class="settings-details" style="margin-bottom:var(--space-lg);">
+        <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">About J&amp;T 2.0</summary>
+        <div class="settings-section">
+          <p style="color: var(--color-text-secondary); font-size: var(--font-size-label);">Jacked &amp; Tan 2.0 is a 12-week strength and hypertrophy program by Cody Lefever. It runs as two 6-week blocks, each ending with rep-max attempts, using a four-day upper/lower split.</p>
+          <p style="color: var(--color-text-secondary); font-size: var(--font-size-label);">Exercises are organized into three tiers: T1 heavy compounds (squat, bench, deadlift, OHP) with linear periodization, T2 accessory compounds for volume, and T3 isolation work for bodybuilding stimulus.</p>
+          <p style="color: var(--color-text-secondary); font-size: var(--font-size-label);">The goal is sustainable muscle-building and work capacity — strength follows naturally.</p>
+          <p><a href="https://swoleateveryheight.blogspot.com/2016/07/jacked-tan-20.html" target="_blank" rel="noopener" style="color: var(--color-accent); font-size: var(--font-size-label);">Full program writeup ↗</a></p>
         </div>
-        <button id="btn-save-t1-tms" class="btn-primary" style="width:100%; min-height:48px; margin-top:var(--space-md);">Save T1 TM</button>
-      </div>
-      <div class="settings-section">
-        <h3>T2 TM</h3>
-        <p class="warning-banner">Changing T2 TMs mid-block will affect future prescriptions.</p>
-        <div class="tm-field-group">
-          <label>RDL</label>
-          <input type="text" inputmode="decimal" id="settings-t2a-rdl-input">
-        </div>
-        <div class="tm-field-group">
-          <label>Bulgarian Split Squat (per hand)</label>
-          <input type="text" inputmode="decimal" id="settings-t2a-bss-input">
-        </div>
-        <div class="tm-field-group">
-          <label>DB Bench (per hand)</label>
-          <input type="text" inputmode="decimal" id="settings-t2a-db-bench-input">
-        </div>
-        <div class="tm-field-group">
-          <label>DB OHP (per hand)</label>
-          <input type="text" inputmode="decimal" id="settings-t2a-db-ohp-input">
-        </div>
-        <button id="btn-save-t2-tms" class="btn-primary" style="width:100%; min-height:48px; margin-top:var(--space-md);">Save T2 TM</button>
-      </div>
-      <div class="settings-section">
-        <h3>Display</h3>
-        <div class="settings-toggle-row">
-          <label for="settings-fab-toggle">Show rest timer</label>
-          <input type="checkbox" id="settings-fab-toggle" checked>
-        </div>
-        <div class="settings-toggle-row">
-          <label for="settings-autostart-toggle">Auto-start rest timer after set</label>
-          <input type="checkbox" id="settings-autostart-toggle">
-        </div>
-      </div>
-
-      <div class="settings-section">
-        <h3>About J&amp;T 2.0</h3>
-        <p style="color: var(--color-text-secondary); font-size: var(--font-size-label);">Jacked &amp; Tan 2.0 is a 12-week strength and hypertrophy program by Cody Lefever. It runs as two 6-week blocks, each ending with rep-max attempts, using a four-day upper/lower split.</p>
-        <p style="color: var(--color-text-secondary); font-size: var(--font-size-label);">Exercises are organized into three tiers: T1 heavy compounds (squat, bench, deadlift, OHP) with linear periodization, T2 accessory compounds for volume, and T3 isolation work for bodybuilding stimulus.</p>
-        <p style="color: var(--color-text-secondary); font-size: var(--font-size-label);">The goal is sustainable muscle-building and work capacity — strength follows naturally.</p>
-        <p><a href="https://swoleateveryheight.blogspot.com/2016/07/jacked-tan-20.html" target="_blank" rel="noopener" style="color: var(--color-accent); font-size: var(--font-size-label);">Full program writeup ↗</a></p>
-      </div>
+      </details>
 
     </div>
   </div>
