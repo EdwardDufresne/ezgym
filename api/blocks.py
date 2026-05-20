@@ -247,10 +247,21 @@ def complete_block(block_id: int) -> dict:
 
     Returns:
         The updated block as a dict.
+
+    Raises:
+        ValueError: if the block is not found.
+        ValueError: if the block is not active (WR-02: status guard).
     """
     completed_at = datetime.now(timezone.utc).isoformat()
     conn = db.get_connection()
     try:
+        row = conn.execute(
+            "SELECT * FROM blocks WHERE id = ?", (block_id,)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"block {block_id} not found")
+        if row["status"] != "active":
+            raise ValueError(f"block {block_id} is not active")
         conn.execute(
             """
             UPDATE blocks
@@ -264,6 +275,9 @@ def complete_block(block_id: int) -> dict:
             "SELECT * FROM blocks WHERE id = ?", (block_id,)
         ).fetchone()
         return row_to_dict(row)
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
