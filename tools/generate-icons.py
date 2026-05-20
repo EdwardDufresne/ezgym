@@ -1,6 +1,7 @@
 """Phase 16 — Generate PWA icon PNGs. Run with: python3 tools/generate-icons.py"""
 
-from PIL import Image, ImageDraw, ImageFilter
+import os
+from PIL import Image, ImageDraw
 import pathlib
 
 OUTPUT_DIR = pathlib.Path(__file__).parent.parent / "frontend"
@@ -103,7 +104,6 @@ def generate_icon(size, output_path, padding=0):
     final = Image.new("RGB", (size, size), BG_COLOR)
     final.paste(img.convert("RGB"))
     final.save(output_path, "PNG", compress_level=6)
-    import os
     file_size = os.path.getsize(output_path)
     print(f"Written: {output_path} ({size}x{size}, {file_size} bytes)")
 
