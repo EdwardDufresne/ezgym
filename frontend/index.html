@@ -4185,11 +4185,6 @@
         footerEl.style.display = 'none';
       }
 
-      // Render Edit Exercises collapsible with current block data (D-18, D-19)
-      // appState.block is always set when showBlockSummary is called from btn-view-progress
-      if (appState.block && appState.block.id === blockId) {
-        renderEditExercisesSection(blockId, appState.block);
-      }
     }
 
     document.getElementById('btn-block-summary-back').addEventListener('click', () => {
@@ -4772,16 +4767,23 @@
        MODULE: Settings View
        ============================ */
     function renderSettings() {
-      if (!appState.block) { showToast('No active block'); return; }
-      const b = appState.block;
-      document.getElementById('settings-tm-squat').value = b.tm_squat;
-      document.getElementById('settings-tm-bench').value = b.tm_bench;
-      document.getElementById('settings-tm-deadlift').value = b.tm_deadlift;
-      document.getElementById('settings-tm-ohp').value = b.tm_ohp;
-      document.getElementById('settings-t2a-rdl-input').value = b.t2a_tm_rdl;
-      document.getElementById('settings-t2a-bss-input').value = b.t2a_tm_bss;
-      document.getElementById('settings-t2a-db-bench-input').value = b.t2a_tm_db_bench;
-      document.getElementById('settings-t2a-db-ohp-input').value = b.t2a_tm_db_ohp;
+      if (appState.block) {
+        const b = appState.block;
+        document.getElementById('settings-tm-squat').value = b.tm_squat;
+        document.getElementById('settings-tm-bench').value = b.tm_bench;
+        document.getElementById('settings-tm-deadlift').value = b.tm_deadlift;
+        document.getElementById('settings-tm-ohp').value = b.tm_ohp;
+        document.getElementById('settings-t2a-rdl-input').value = b.t2a_tm_rdl;
+        document.getElementById('settings-t2a-bss-input').value = b.t2a_tm_bss;
+        document.getElementById('settings-t2a-db-bench-input').value = b.t2a_tm_db_bench;
+        document.getElementById('settings-t2a-db-ohp-input').value = b.t2a_tm_db_ohp;
+        document.getElementById('details-active-block').style.display = '';
+        _summaryBlockId = appState.block.id;
+        _summaryCurrentWeek = appState.block.current_week;
+        renderEditExercisesSection(appState.block.id, appState.block);
+      } else {
+        document.getElementById('details-active-block').style.display = 'none';
+      }
       const showFab = localStorage.getItem('showFab') ?? 'true';
       document.getElementById('settings-fab-toggle').checked = showFab === 'true';
       const autoStart = localStorage.getItem('autoStartTimer') ?? 'false';
