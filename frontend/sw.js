@@ -13,11 +13,12 @@ const STATIC_ASSETS = [
   './icon-512-maskable.png',
 ];
 
-// Install: cache static assets, skip waiting immediately (D-01)
+// Install: cache static assets, then skip waiting (D-01)
 self.addEventListener('install', (event) => {
-  self.skipWaiting();  // D-01: take over immediately without waiting for old SW to die
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_ASSETS))
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(STATIC_ASSETS))
+      .then(() => self.skipWaiting())  // D-01: take over only after cache is populated
   );
 });
 
@@ -42,13 +43,17 @@ self.addEventListener('fetch', (event) => {
   // Navigation requests: serve app shell from cache (SPA pattern)
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      caches.match('./').then(r => r || fetch(event.request))
+      caches.match('./').then(r => r || fetch(event.request).catch(() => {
+        return new Response('', { status: 503, statusText: 'Offline' });
+      }))
     );
     return;
   }
 
   // Static assets: cache-first (D-14)
   event.respondWith(
-    caches.match(event.request).then(r => r || fetch(event.request))
+    caches.match(event.request).then(r => r || fetch(event.request).catch(() => {
+      return new Response('', { status: 503, statusText: 'Offline' });
+    }))
   );
 });
