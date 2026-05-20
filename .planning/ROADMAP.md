@@ -91,7 +91,7 @@ Plans:
 | 11. T2a & T3 Prescription Audit | v1.1 | 2/2 | ✅ Complete | 2026-05-19 |
 | 12. T1 Drop Set Count Audit | v1.1 | 1/1 | ✅ Complete | 2026-05-19 |
 | 13. Mid-program Supplemental Lift Customization | v1.2 | 4/4 | ✅ Complete | 2026-05-20 |
-| 14. Bug Fixes & Quick Wins | v1.2 | 2/2 | Complete   | 2026-05-20 |
+| 14. Bug Fixes & Quick Wins | v1.2 | 2/2 | ✅ Complete | 2026-05-20 |
 
 ---
 

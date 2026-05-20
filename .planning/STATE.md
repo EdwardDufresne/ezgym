@@ -40,7 +40,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 13 — mid-program-supplemental-lift-customization
+**Current focus:** Phase 14 complete — bug-fixes-quick-wins; v1.2 milestone ready for shipping or Phase 15
 
 ## Key Artifacts
 
@@ -90,18 +90,21 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 ## Next Steps
 
-1. Execute Phase 13 Plan 04 — Manage Block "Edit Exercises" collapsible + T2b block-creation form slots
+1. Ship v1.2 (Phase 13 + 14 complete) or plan Phase 15 (Settings Overhaul)
 
 ---
 
-### Pending Todos (7)
+### Pending Todos (3)
 
-- Fix Custom… dropdown in Edit Exercises (T2b — no text input appears)
-- Show T3C slots in Edit Exercises so user can add T3C to block
-- Fix confirm dialog top-left positioning on mobile
 - Make T2 TM editable at any time + rename from "Starting Weight" to "T2 TM"
-- Style day buttons as primary CTAs on home screen
 - Refactor View Progress to read-only — move Edit Exercises + block controls to Settings
-- Remove supersetting mentions from T3 section
+- Fix PWA installability (app opens as browser tab)
 
-*Last updated: 2026-05-20 — Todo captured: Remove supersetting mentions from T3 section*
+### Completed (Phase 14) ✅
+- Fix Custom… dropdown in Edit Exercises (T2b — no text input appears) → already working; confirmed
+- Show T3C slots in Edit Exercises so user can add T3C to block → already working; confirmed
+- Fix confirm dialog top-left positioning on mobile → already correct from Phase 7; confirmed
+- Style day buttons as primary CTAs on home screen → `.day-btn` accent styling applied
+- Remove supersetting mentions from T3 section → 6 string replacements; 0 superset references remain
+
+*Last updated: 2026-05-20 — Phase 14 executed: 2 plans, 5 items resolved*
