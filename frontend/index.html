@@ -283,10 +283,10 @@
     }
 
     .day-btn {
-      background-color: var(--color-surface);
-      border: 1px solid var(--color-border);
+      background-color: var(--color-accent);
+      border: none;
       border-radius: var(--radius-md);
-      color: var(--color-text);
+      color: #fff;
       min-height: 48px;
       width: 100%;
       display: grid;
@@ -305,7 +305,9 @@
     }
 
     .day-btn.logged {
-      border-color: var(--color-accent);
+      background-color: var(--color-surface);
+      color: var(--color-text);
+      border: 1px solid var(--color-border);
     }
 
     .day-btn .day-number {
