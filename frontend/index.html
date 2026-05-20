@@ -1280,7 +1280,7 @@
 
         <details id="section-t3" class="workout-section">
           <summary class="section-header">
-            <span class="section-title">T3 Superset</span>
+            <span class="section-title">T3 Accessories</span>
             <span class="section-summary"></span>
             <span class="section-chevron">&#9662;</span>
           </summary>
@@ -3056,10 +3056,10 @@
       const addBtn = t3Content.querySelector('.btn-add-t3c');
       if (addBtn) addBtn.remove();
 
-      // Superset trio divider
+      // T3C divider
       const divider = document.createElement('div');
       divider.className = 't3-divider t3c-divider';
-      divider.textContent = '∼ superset trio ∼';
+      divider.textContent = '— T3C —';
 
       // T3C exercise name header
       const header = document.createElement('h4');
@@ -3177,10 +3177,10 @@
       t3aContainer.appendChild(makeAddSetRow(t3aContainer, { isNordic: isNordic, noRpe: isNordic }));
       content.appendChild(t3aContainer);
 
-      // Superset divider
+      // T3B divider
       const divider = document.createElement('div');
       divider.className = 't3-divider';
-      divider.textContent = '∼ superset pair ∼';
+      divider.textContent = '— T3B —';
       content.appendChild(divider);
 
       // T3B block
@@ -3757,7 +3757,7 @@
         } else if (section === 't2a') {
           summaryText = rows.length + ' set' + (rows.length !== 1 ? 's' : '') + ' complete';
         } else if (section === 't3') {
-          summaryText = 'Superset complete';
+          summaryText = 'T3 complete';
         } else if (section === 'notes') {
           summaryText = 'Done';
         }
