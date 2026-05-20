@@ -95,13 +95,22 @@ Plans:
 
 ### Phase 15: Settings & UX Polish
 
-**Goal:** [To be planned]
-**Requirements**: TBD
+**Goal:** Refactor Settings into collapsible sections, add T2 TM editing, move block management out of View Progress, and add Block History delete.
+**Requirements:** D-01, D-02, D-03, D-04, D-05
 **Depends on:** Phase 14
-**Plans:** 0 plans
+**Plans:** 4 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 15 to break down)
+
+**Wave 1** *(parallel — no shared state)*
+- [ ] 015-01-PLAN.md — T2 TM editable inputs + rename labels + split Save TM buttons (D-01, D-02)
+- [ ] 015-02-PLAN.md — Block History delete with confirmation dialog (D-04)
+
+**Wave 2** *(blocked on 015-01 — T2 TM section must exist before collapsibles wrap it)*
+- [ ] 015-03-PLAN.md — Collapsible Settings sections (D-03)
+
+**Wave 3** *(blocked on 015-03 — uses collapsible pattern for Active Block section)*
+- [ ] 015-04-PLAN.md — View Progress read-only + Active Block section in Settings (D-05)
 
 ---
 
