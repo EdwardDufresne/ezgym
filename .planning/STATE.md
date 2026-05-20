@@ -88,9 +88,13 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - T3C save-future API call is non-fatal; T3C renders for current workout even if PUT fails
 - T3C sets use set_type='rm' in payload (same as T3A/T3B; Pitfall 7)
 
+## Roadmap Evolution
+
+- Phase 15 added: Settings & UX Polish
+
 ## Next Steps
 
-1. Ship v1.2 (Phase 13 + 14 complete) or plan Phase 15 (Settings Overhaul)
+1. Plan and execute Phase 15 (Settings & UX Polish)
 
 ---
 
