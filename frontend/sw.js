@@ -1,13 +1,16 @@
 // Source: developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Tutorials/CycleTracker/Service_workers
 // Source: web.dev/articles/service-worker-lifecycle
 
-const CACHE_VERSION = 'v1';  // Increment on each deploy to bust old cache
+const CACHE_VERSION = 'v2';  // Increment on each deploy to bust old cache
 const CACHE_NAME = `jt20-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-512-maskable.png',
 ];
 
 // Install: cache static assets, skip waiting immediately (D-01)
