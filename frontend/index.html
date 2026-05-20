@@ -2245,11 +2245,11 @@
       btn.disabled = true;
       btn.textContent = 'Creating...';
 
-      // Collect exercise selections from combo-select fields (select + optional custom input)
+      // Collect from combo-selects and custom-only plain inputs (both carry data-slot)
       const exerciseSelections = {};
-      document.querySelectorAll('#exercise-selects-container select[data-slot]').forEach(sel => {
-        const val = getExerciseFieldValue(sel);
-        if (val) exerciseSelections[`exercise_${sel.dataset.slot}`] = val;
+      document.querySelectorAll('#exercise-selects-container [data-slot]').forEach(el => {
+        const val = el.tagName === 'SELECT' ? getExerciseFieldValue(el) : el.value.trim();
+        if (val) exerciseSelections[`exercise_${el.dataset.slot}`] = val;
       });
 
       try {
@@ -2310,39 +2310,51 @@
       label.textContent = EXERCISE_SLOT_LABELS[slot] || slot;
       group.appendChild(label);
 
-      const isCustom = currentValue && !exercises.includes(currentValue);
+      // No predefined options → custom-only field: skip the select entirely.
+      const customOnly = exercises.length === 0;
+      const isCustom = !customOnly && currentValue && !exercises.includes(currentValue);
       const effectiveValue = isCustom ? '__custom__' : (currentValue || exercises[0] || '');
-
-      const select = document.createElement('select');
-      select.id = idPrefix + slot;
-      select.dataset.slot = slot;
-      exercises.forEach(ex => {
-        const opt = document.createElement('option');
-        opt.value = ex;
-        opt.textContent = ex;
-        if (ex === effectiveValue) opt.selected = true;
-        select.appendChild(opt);
-      });
-      const customOpt = document.createElement('option');
-      customOpt.value = '__custom__';
-      customOpt.textContent = 'Custom…';
-      if (isCustom) customOpt.selected = true;
-      select.appendChild(customOpt);
-      group.appendChild(select);
 
       const customInput = document.createElement('input');
       customInput.type = 'text';
       customInput.className = 'exercise-custom-input';
       customInput.placeholder = 'Enter exercise name';
       customInput.autocomplete = 'off';
-      customInput.style.display = isCustom ? '' : 'none';
-      if (isCustom) customInput.value = currentValue;
-      group.appendChild(customInput);
 
-      select.addEventListener('change', () => {
-        customInput.style.display = select.value === '__custom__' ? '' : 'none';
-        if (select.value === '__custom__') customInput.focus();
-      });
+      if (!customOnly) {
+        const select = document.createElement('select');
+        select.id = idPrefix + slot;
+        select.dataset.slot = slot;
+        exercises.forEach(ex => {
+          const opt = document.createElement('option');
+          opt.value = ex;
+          opt.textContent = ex;
+          if (ex === effectiveValue) opt.selected = true;
+          select.appendChild(opt);
+        });
+        const customOpt = document.createElement('option');
+        customOpt.value = '__custom__';
+        customOpt.textContent = 'Custom…';
+        if (isCustom) customOpt.selected = true;
+        select.appendChild(customOpt);
+        group.appendChild(select);
+
+        customInput.style.display = isCustom ? '' : 'none';
+        if (isCustom) customInput.value = currentValue;
+
+        select.addEventListener('change', () => {
+          customInput.style.display = select.value === '__custom__' ? '' : 'none';
+          if (select.value === '__custom__') customInput.focus();
+        });
+      } else {
+        // No predefined options: render a plain text input with data-slot directly.
+        customInput.id = idPrefix + slot;
+        customInput.dataset.slot = slot;
+        customInput.value = currentValue;
+        customInput.style.display = '';
+      }
+
+      group.appendChild(customInput);
 
       return group;
     }
@@ -4212,9 +4224,8 @@
         header.textContent = dayGroup.label;
         container.appendChild(header);
 
-        // Include T3C slot only when already configured on the block (D-19)
-        const slotsForDay = dayGroup.slots.slice();
-        if (blockData['exercise_t3c_' + dayGroup.day]) slotsForDay.push('t3c_' + dayGroup.day);
+        // Always include T3C so users can add T3C from Edit Exercises (not just in-workout)
+        const slotsForDay = [...dayGroup.slots, 't3c_' + dayGroup.day];
 
         for (const slot of slotsForDay) {
           const currentValue = blockData['exercise_' + slot] || '';
@@ -4229,11 +4240,11 @@
         saveBtn.onclick = async () => {
           saveBtn.disabled = true;
           saveBtn.textContent = 'Saving...';
-          // Collect values from combo-select fields (T-13-09: slot keys from allowlist only)
+          // Collect from combo-selects and custom-only plain inputs (T-13-09: slot keys from allowlist)
           const updates = {};
-          container.querySelectorAll('select[data-slot]').forEach(sel => {
-            const val = getExerciseFieldValue(sel);
-            if (val) updates['exercise_' + sel.dataset.slot] = val;
+          container.querySelectorAll('[data-slot]').forEach(el => {
+            const val = el.tagName === 'SELECT' ? getExerciseFieldValue(el) : el.value.trim();
+            if (val) updates['exercise_' + el.dataset.slot] = val;
           });
           try {
             const resp = await apiWrite('/api/v1/blocks/' + blockId + '/exercises', 'PUT', updates);
