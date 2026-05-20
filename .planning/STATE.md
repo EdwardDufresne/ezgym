@@ -3,14 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Supplemental Lift Customization
 status: in_progress
-last_updated: "2026-05-19T20:57:53.700Z"
+last_updated: "2026-05-19T23:52:12.101Z"
 progress:
   total_phases: 1
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 4
-  completed_plans: 3
-  current_plan: "013-04"
-  percent: 0
+  completed_plans: 4
+  percent: 100
 ---
 
 # JT2.0 Tracker — Project State
@@ -95,4 +94,14 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 ---
 
-*Last updated: 2026-05-19 — Phase 13 Plan 03 complete (frontend T2b workout section + T3C inline add flow)*
+### Pending Todos (7)
+
+- Fix Custom… dropdown in Edit Exercises (T2b — no text input appears)
+- Show T3C slots in Edit Exercises so user can add T3C to block
+- Fix confirm dialog top-left positioning on mobile
+- Make T2 TM editable at any time + rename from "Starting Weight" to "T2 TM"
+- Style day buttons as primary CTAs on home screen
+- Refactor View Progress to read-only — move Edit Exercises + block controls to Settings
+- Remove supersetting mentions from T3 section
+
+*Last updated: 2026-05-20 — Todo captured: Remove supersetting mentions from T3 section*
