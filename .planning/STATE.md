@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Supplemental Lift Customization
 status: in_progress
-last_updated: "2026-05-20T16:45:45.980Z"
+last_updated: "2026-05-20T16:48:12.261Z"
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 10
-  completed_plans: 8
+  completed_plans: 9
   percent: 67
 ---
 
@@ -33,7 +33,7 @@ progress:
 - [x] Phase 12 execution — T1 Drop Set Count Audit
 - [x] v1.1 milestone archived (2026-05-19)
 
-**Progress:** [████████░░] 80%
+**Progress:** [█████████░] 90%
 
 ## Project Reference
 
@@ -87,6 +87,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - updateT2bWorkingSection hides section-t2b-working (display=none) in locked state — enables markSectionComplete skip-when-hidden behavior
 - T3C save-future API call is non-fatal; T3C renders for current workout even if PUT fails
 - T3C sets use set_type='rm' in payload (same as T3A/T3B; Pitfall 7)
+- Settings collapsibles use .settings-details CSS class (not IDs) so all 4 sections share one triangle rule set; h3 elements removed, heading text in summary elements
 
 ## Roadmap Evolution
 
@@ -112,4 +113,4 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - Style day buttons as primary CTAs on home screen → `.day-btn` accent styling applied
 - Remove supersetting mentions from T3 section → 6 string replacements; 0 superset references remain
 
-*Last updated: 2026-05-20 — Phase 14 executed: 2 plans, 5 items resolved*
+*Last updated: 2026-05-20 — Phase 15 plan 03 executed: Settings collapsible sections*
