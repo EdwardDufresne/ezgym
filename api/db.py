@@ -62,6 +62,18 @@ def _migrate_exercise_columns(conn: sqlite3.Connection) -> None:
             pass  # Column already exists
 
 
+def _migrate_workouts_columns(conn: sqlite3.Connection) -> None:
+    """Add duration_seconds to workouts table for existing DBs (Phase 20).
+
+    Idempotent: passes silently if the column already exists.
+    """
+    try:
+        conn.execute("ALTER TABLE workouts ADD COLUMN duration_seconds INTEGER")
+        conn.commit()
+    except sqlite3.OperationalError:
+        pass  # Column already exists
+
+
 def init_db() -> None:
     """Create schema, enable WAL mode, and run additive migrations.
 
@@ -76,6 +88,7 @@ def init_db() -> None:
         conn.executescript(schema_sql)
         conn.commit()
         _migrate_exercise_columns(conn)
+        _migrate_workouts_columns(conn)
     finally:
         conn.close()
 
