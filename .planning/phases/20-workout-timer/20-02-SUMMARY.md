@@ -80,6 +80,7 @@ completed: "2026-05-21"
 1. **Task 1: createElapsedTimer factory, formatDuration, draft timer fields** — `e5973d5` (feat)
 2. **Task 2: Sticky timer bar HTML/CSS and work-up row checkmark** — `28c77c6` (feat)
 3. **Task 3: Wire timer lifecycle — start trigger, pause/resume, draft restore** — `1dd2e62` (feat)
+4. **Task 4 fix: Hide pause/resume button until timer starts** — `68dd7bd` (fix)
 
 ## Files Created/Modified
 
@@ -106,8 +107,17 @@ completed: "2026-05-21"
 
 ---
 
-**Total deviations:** 1 auto-fixed (Rule 2 - missing critical functionality)
-**Impact on plan:** Necessary for D-04 correctness — first tap across ANY section. No scope creep.
+**Total deviations:** 2 auto-fixed (Rule 2 - missing critical functionality; Rule 1 - user-reported UX fix at checkpoint)
+**Impact on plan:** Both necessary for correct behavior. No scope creep.
+
+---
+
+**2. [Checkpoint Fix] Hide pause/resume button until timer starts**
+- **Found during:** Task 4 user verification
+- **Issue:** Pause button was visible at 0:00 before the timer had ever started, which was confusing UX
+- **Fix:** Added `display: none` to `#btn-workout-timer-pause` CSS; patched `workoutTimer.start()` to reveal it on first tap; `restore()` reveals it when `accumulatedMs > 0 || startedAt` (timer was previously used)
+- **Files modified:** frontend/index.html
+- **Commit:** `68dd7bd`
 
 ## Issues Encountered
 
