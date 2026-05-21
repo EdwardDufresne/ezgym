@@ -106,6 +106,10 @@ None — all paths are fully wired with real API calls.
 
 No new threat surface beyond what was documented in the plan's threat model.
 
+## Checkpoint Review Note
+
+During the checkpoint human-verify review, the cancel-error-toast bug was flagged for fixing. On inspection the fix was already present in `b6e839e` — the catch block at line ~3794 already checks `err && err.message === 'cancelled'` before showing the toast (documented in Deviations above). No additional code change was needed.
+
 ## Self-Check: PASSED
 
 - `dialog-complete-workout` present in frontend/index.html: FOUND
