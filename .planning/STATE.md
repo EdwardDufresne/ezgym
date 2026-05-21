@@ -3,11 +3,11 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Supplemental Lift Customization
 status: ready_to_plan
-last_updated: "2026-05-21T16:57:33.051Z"
+last_updated: "2026-05-21T18:58:18.312Z"
 progress:
   total_phases: 8
   completed_phases: 6
-  total_plans: 14
+  total_plans: 17
   completed_plans: 14
   percent: 75
 ---
