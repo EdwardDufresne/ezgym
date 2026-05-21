@@ -175,6 +175,7 @@ class WorkoutCreate(BaseModel):
     day: int
     lift: str
     notes: Optional[str] = None
+    duration_seconds: Optional[int] = None
     workout_id: Optional[int] = None   # Present -> overwrite existing workout
     t1_sets: list[dict] = []
     t2a_sets: list[dict] = []
@@ -760,7 +761,7 @@ def get_block_workouts(id: int) -> list:
     conn = get_connection()
     try:
         rows = conn.execute(
-            "SELECT id, week, day, lift, logged_at FROM workouts WHERE block_id = ? ORDER BY id DESC",
+            "SELECT id, week, day, lift, logged_at, duration_seconds FROM workouts WHERE block_id = ? ORDER BY id DESC",
             (id,),
         ).fetchall()
         return [dict(r) for r in rows]
