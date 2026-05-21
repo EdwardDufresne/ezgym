@@ -215,6 +215,17 @@ Plans:
 
 - **Clear T2b exercise slot in Edit Exercises** — Allow users to blank out a T2b exercise assignment so the day reverts to T2b-absent state. Currently Edit Exercises has no way to remove a T2b selection once set. Required to support the T2a label toggle (T2a Accessory ↔ T2 Accessory) and to test that behavior.
 
+### Phase 999.6: Remove T2b Exercise Assignment (BACKLOG)
+
+**Goal:** Allow users to blank out a T2b exercise assignment in the Edit Exercises section, reverting that day to a T2b-absent state. Currently there is no way to remove a T2b selection once set. Blanking a T2b slot should also remove that section from the workout page for all future workouts.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
+---
+
 ### Phase 999.2: Workout Stopwatch Pause Button Not Visible (BACKLOG)
 
 **Goal:** Fix bug where the pause button does not appear on the workout stopwatch after the timer has been started.
