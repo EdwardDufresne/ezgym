@@ -97,7 +97,7 @@ Plans:
 | 17. View Progression Button Color | v1.2 | 1/1 | Complete    | 2026-05-21 |
 | 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 0/2 | 🔲 Planned | — |
 | 19. T2b Working Sets Display | v1.2 | 0/? | 🔲 Planned | — |
-| 20. Workout Timer | v1.2 | 0/? | 🔲 Planned | — |
+| 20. Workout Timer | v1.2 | 0/3 | 🔲 Planned | — |
 
 ### Phase 15: Settings & UX Polish
 
@@ -187,7 +187,7 @@ Plans:
 
 **Goal:** Add a pauseable, editable workout timer anchored at the top of the active workout page; save duration to DB and display it in Block History.
 **Depends on:** Phase 16
-**Plans:** 0 plans
+**Plans:** 3 plans
 
 Items:
 - Timer starts on first set completion, ends when user ends workout
@@ -198,7 +198,13 @@ Items:
 - Workout duration saved to DB for future reporting
 
 Plans:
-- [ ] TBD
+
+**Wave 1** *(parallel — disjoint files: api/* vs frontend/index.html)*
+- [ ] 20-01-PLAN.md — Backend: duration_seconds column + migration, WorkoutCreate/save_workout/get_block_workouts, PATCH duration endpoint
+- [ ] 20-02-PLAN.md — Frontend: createElapsedTimer factory, sticky timer bar, work-up checkmark button, first-tap start trigger, pause/resume, draft persistence
+
+**Wave 2** *(blocked on Wave 1 — uses backend API + timer core)*
+- [ ] 20-03-PLAN.md — Frontend: Complete Workout modal, duration in POST payload, Block History duration line + inline PATCH edit
 
 ---
 
