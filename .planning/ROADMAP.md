@@ -144,6 +144,23 @@ Items:
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
 
+### Phase 999.5: Workout timer — pauseable, editable, saved to DB, shown in Block History (BACKLOG)
+
+**Goal:** [Captured for future planning]
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Items:
+- Timer starts on first set completion, ends when user ends workout
+- Anchored at the top of the active workout page
+- Pauseable during the workout
+- Editable after the workout is complete
+- Displayed per workout in the Block History page
+- Workout duration saved to DB for future reporting
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
 ### Phase 999.4: View Progression button — match coloring of Block History and View PRs (BACKLOG)
 
 **Goal:** [Captured for future planning]
