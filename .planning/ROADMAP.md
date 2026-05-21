@@ -214,3 +214,12 @@ Plans:
 ## Backlog
 
 - **Clear T2b exercise slot in Edit Exercises** — Allow users to blank out a T2b exercise assignment so the day reverts to T2b-absent state. Currently Edit Exercises has no way to remove a T2b selection once set. Required to support the T2a label toggle (T2a Accessory ↔ T2 Accessory) and to test that behavior.
+
+### Phase 999.1: Editable Workout Duration Display (BACKLOG)
+
+**Goal:** Replace the "Adjust duration (minutes)" input at the end of workout with a live elapsed-time display that is also directly editable — up/down arrows for incremental changes plus free-text input for manual entry.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
