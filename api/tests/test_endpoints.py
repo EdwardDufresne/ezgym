@@ -1203,3 +1203,60 @@ class TestDurationSecondsSchema:
             conn.execute("SELECT duration_seconds FROM workouts").fetchall()
         finally:
             conn.close()
+
+
+class TestDurationSecondsPersistence:
+    """Task 2: duration_seconds round-trips through POST workout and GET block workouts."""
+
+    def _create_block(self, client):
+        return client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+
+    def test_post_workout_with_duration_seconds_persists_value(self, client):
+        """POST /workouts with duration_seconds=2820 then GET block workouts returns 2820."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        payload = {
+            **_WORKOUT_PAYLOAD,
+            "block_id": block_id,
+            "duration_seconds": 2820,
+        }
+        r_post = client.post("/api/v1/workouts", json=payload)
+        assert r_post.status_code == 201
+
+        r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
+        assert r_get.status_code == 200
+        workouts = r_get.json()
+        assert len(workouts) == 1
+        assert workouts[0]["duration_seconds"] == 2820
+
+    def test_post_workout_without_duration_seconds_yields_null(self, client):
+        """POST /workouts without duration_seconds yields duration_seconds=null in GET response."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block_id}
+        r_post = client.post("/api/v1/workouts", json=payload)
+        assert r_post.status_code == 201
+
+        r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
+        assert r_get.status_code == 200
+        workouts = r_get.json()
+        assert len(workouts) == 1
+        assert workouts[0]["duration_seconds"] is None
+
+    def test_overwrite_workout_updates_duration_seconds(self, client):
+        """POST workout with workout_id (overwrite path) updates duration_seconds."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block_id, "duration_seconds": 1800}
+        r1 = client.post("/api/v1/workouts", json=payload)
+        assert r1.status_code == 201
+        workout_id = r1.json()["workout_id"]
+
+        # Overwrite with a new duration
+        payload2 = {**payload, "workout_id": workout_id, "duration_seconds": 3600}
+        r2 = client.post("/api/v1/workouts", json=payload2)
+        assert r2.status_code == 201
+
+        r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
+        workouts = r_get.json()
+        assert workouts[0]["duration_seconds"] == 3600
