@@ -130,4 +130,16 @@ Plans:
 
 ## Backlog
 
-_(empty)_
+### Phase 999.2: T2b exercise name on active page, T2a rename visual, Edit Exercises collapsible in Settings (BACKLOG)
+
+**Goal:** [Captured for future planning]
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Items:
+- T2b isn't showing the exercise name on the active exercise page — should display it
+- When a T2b exists for the day, label the T2 lift as "T2a" visually throughout
+- Move the Edit Exercises section to its own collapsible section within Settings
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
