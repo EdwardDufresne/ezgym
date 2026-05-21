@@ -1260,3 +1260,55 @@ class TestDurationSecondsPersistence:
         r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
         workouts = r_get.json()
         assert workouts[0]["duration_seconds"] == 3600
+
+
+class TestPatchWorkoutDuration:
+    """Task 3: PATCH /api/v1/workouts/{id}/duration endpoint."""
+
+    def _create_block(self, client):
+        return client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+
+    def _create_workout(self, client, block_id, duration_seconds=None):
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block_id}
+        if duration_seconds is not None:
+            payload["duration_seconds"] = duration_seconds
+        return client.post("/api/v1/workouts", json=payload).json()
+
+    def test_patch_duration_returns_204(self, client):
+        """PATCH /api/v1/workouts/{id}/duration with valid id returns 204."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        wd = self._create_workout(client, block_id)
+        workout_id = wd["workout_id"]
+
+        r = client.patch(
+            f"/api/v1/workouts/{workout_id}/duration",
+            json={"duration_seconds": 3600},
+        )
+        assert r.status_code == 204
+
+    def test_patch_duration_updates_value_visible_in_get(self, client):
+        """PATCH duration then GET block workouts shows the updated duration_seconds."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        wd = self._create_workout(client, block_id, duration_seconds=1000)
+        workout_id = wd["workout_id"]
+
+        r_patch = client.patch(
+            f"/api/v1/workouts/{workout_id}/duration",
+            json={"duration_seconds": 7200},
+        )
+        assert r_patch.status_code == 204
+
+        r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
+        workouts = r_get.json()
+        assert workouts[0]["duration_seconds"] == 7200
+
+    def test_patch_duration_nonexistent_workout_returns_404(self, client):
+        """PATCH /api/v1/workouts/999999/duration returns 404 with 'workout not found'."""
+        r = client.patch(
+            "/api/v1/workouts/999999/duration",
+            json={"duration_seconds": 3600},
+        )
+        assert r.status_code == 404
+        assert r.json()["detail"] == "workout not found"
