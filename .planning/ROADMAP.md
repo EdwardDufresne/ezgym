@@ -144,6 +144,18 @@ Items:
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
 
+### Phase 999.4: View Progression button — match coloring of Block History and View PRs (BACKLOG)
+
+**Goal:** [Captured for future planning]
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Items:
+- The View Progression button should use the same color/style as the Block History and View PRs buttons for visual consistency
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
 ### Phase 999.3: T2b working sets — use same display logic as T1 on mid-workout page (BACKLOG)
 
 **Goal:** [Captured for future planning]
