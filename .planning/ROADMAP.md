@@ -95,7 +95,7 @@ Plans:
 | 15. Settings & UX Polish | v1.2 | 4/4 | ✅ Complete | 2026-05-20 |
 | 16. PWA Installability Fix | v1.2 | 1/1 | Complete   | 2026-05-20 |
 | 17. View Progression Button Color | v1.2 | 1/1 | Complete    | 2026-05-21 |
-| 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 3/3 | Complete   | 2026-05-21 |
+| 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 3/3 | Complete    | 2026-05-21 |
 | 19. T2b Working Sets Display | v1.2 | 0/? | 🔲 Planned | — |
 | 20. Workout Timer | v1.2 | 2/3 | In Progress|  |
 

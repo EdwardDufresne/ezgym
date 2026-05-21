@@ -3,13 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Supplemental Lift Customization
 status: ready_to_plan
-last_updated: "2026-05-21T19:02:59.106Z"
+last_updated: 2026-05-21T19:11:07.203Z
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 18
-  completed_plans: 14
+  completed_plans: 17
   percent: 63
+stopped_at: Phase 18 complete (3/3) — ready to discuss Phase 20
 ---
 
 # JT2.0 Tracker — Project State
@@ -40,7 +41,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 18 — t2b-t2a-display-fixes-edit-exercises-collapsible
+**Current focus:** Phase 20 — workout timer
 
 ## Key Artifacts
 
