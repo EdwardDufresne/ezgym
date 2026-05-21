@@ -17,7 +17,7 @@ The program spans 12 weeks across two 6-week blocks. Each block contains 4 train
 
 User logs sets, app calculates prescribed weights, tracks PRs automatically. Works offline if server unavailable. Resumes seamlessly when reconnected.
 
-## Current State (post-v1.1 — all phases complete, 2026-05-19)
+## Current State (v1.2 in progress — Phase 17 complete, 2026-05-21)
 
 - **Codebase:** ~6,823 LOC (Python FastAPI API + vanilla JS/HTML frontend)
 - **Tests:** 233 parametrized pytest cases (endpoints + prescription logic, full week-by-week table coverage)
@@ -135,4 +135,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-*Last updated: 2026-05-19 after v1.1 milestone — Program Scheme Alignment complete*
+*Last updated: 2026-05-21 — Phase 17 complete (View Progression button color consistency)*
