@@ -143,3 +143,15 @@ Items:
 
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
+
+### Phase 999.3: T2b working sets — use same display logic as T1 on mid-workout page (BACKLOG)
+
+**Goal:** [Captured for future planning]
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Items:
+- T2b working sets on the mid-workout page should use the same logic as T1 working sets for rendering/display
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
