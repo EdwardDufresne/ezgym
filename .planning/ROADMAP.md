@@ -204,4 +204,4 @@ Plans:
 
 ## Backlog
 
-*(empty)*
+- **Clear T2b exercise slot in Edit Exercises** — Allow users to blank out a T2b exercise assignment so the day reverts to T2b-absent state. Currently Edit Exercises has no way to remove a T2b selection once set. Required to support the T2a label toggle (T2a Accessory ↔ T2 Accessory) and to test that behavior.
