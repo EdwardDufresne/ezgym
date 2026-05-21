@@ -47,13 +47,14 @@ CREATE TABLE IF NOT EXISTS blocks (
 );
 
 CREATE TABLE IF NOT EXISTS workouts (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    block_id    INTEGER NOT NULL REFERENCES blocks(id),
-    logged_at   TEXT NOT NULL,
-    week        INTEGER NOT NULL,
-    day         INTEGER NOT NULL,
-    lift        TEXT NOT NULL,
-    notes       TEXT
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    block_id         INTEGER NOT NULL REFERENCES blocks(id),
+    logged_at        TEXT NOT NULL,
+    week             INTEGER NOT NULL,
+    day              INTEGER NOT NULL,
+    lift             TEXT NOT NULL,
+    notes            TEXT,
+    duration_seconds INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_workouts_block_week_day

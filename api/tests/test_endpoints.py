@@ -1144,3 +1144,171 @@ class TestDeleteWorkout:
         """DELETE /workouts/99999 returns 404 for a non-existent workout."""
         r = client.delete("/api/v1/workouts/99999")
         assert r.status_code == 404
+
+
+# ===========================================================================
+# Phase 20: duration_seconds schema, migration, persistence, and PATCH endpoint
+# ===========================================================================
+
+class TestDurationSecondsSchema:
+    """Task 1: duration_seconds column exists in the workouts table schema."""
+
+    def test_duration_seconds_column_exists_in_fresh_db(self, temp_db):
+        """A fresh DB (created from schema.sql) has a duration_seconds column on workouts."""
+        import sqlite3
+        conn = sqlite3.connect(temp_db)
+        try:
+            rows = conn.execute("PRAGMA table_info(workouts)").fetchall()
+            col_names = [row[1] for row in rows]
+            assert "duration_seconds" in col_names, (
+                f"duration_seconds not found in workouts columns: {col_names}"
+            )
+        finally:
+            conn.close()
+
+    def test_duration_seconds_is_nullable(self, temp_db):
+        """duration_seconds column on workouts is nullable (no NOT NULL constraint)."""
+        import sqlite3
+        conn = sqlite3.connect(temp_db)
+        try:
+            rows = conn.execute("PRAGMA table_info(workouts)").fetchall()
+            # row format: (cid, name, type, notnull, dflt_value, pk)
+            duration_col = next((row for row in rows if row[1] == "duration_seconds"), None)
+            assert duration_col is not None, "duration_seconds column not found"
+            # notnull == 0 means nullable
+            assert duration_col[3] == 0, "duration_seconds should be nullable (notnull=0)"
+        finally:
+            conn.close()
+
+    def test_migrate_workouts_columns_is_idempotent(self, temp_db):
+        """Calling _migrate_workouts_columns twice does not raise an error."""
+        import importlib
+        import db as db_module
+        importlib.reload(db_module)
+        conn = db_module.get_connection()
+        try:
+            # First call: adds column (or passes if already present after init_db)
+            db_module._migrate_workouts_columns(conn)
+            # Second call: must not raise (column already exists)
+            db_module._migrate_workouts_columns(conn)
+        finally:
+            conn.close()
+
+    def test_select_duration_seconds_from_workouts_succeeds(self, temp_db):
+        """SELECT duration_seconds FROM workouts succeeds without OperationalError."""
+        import sqlite3
+        conn = sqlite3.connect(temp_db)
+        try:
+            # Should not raise sqlite3.OperationalError
+            conn.execute("SELECT duration_seconds FROM workouts").fetchall()
+        finally:
+            conn.close()
+
+
+class TestDurationSecondsPersistence:
+    """Task 2: duration_seconds round-trips through POST workout and GET block workouts."""
+
+    def _create_block(self, client):
+        return client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+
+    def test_post_workout_with_duration_seconds_persists_value(self, client):
+        """POST /workouts with duration_seconds=2820 then GET block workouts returns 2820."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        payload = {
+            **_WORKOUT_PAYLOAD,
+            "block_id": block_id,
+            "duration_seconds": 2820,
+        }
+        r_post = client.post("/api/v1/workouts", json=payload)
+        assert r_post.status_code == 201
+
+        r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
+        assert r_get.status_code == 200
+        workouts = r_get.json()
+        assert len(workouts) == 1
+        assert workouts[0]["duration_seconds"] == 2820
+
+    def test_post_workout_without_duration_seconds_yields_null(self, client):
+        """POST /workouts without duration_seconds yields duration_seconds=null in GET response."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block_id}
+        r_post = client.post("/api/v1/workouts", json=payload)
+        assert r_post.status_code == 201
+
+        r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
+        assert r_get.status_code == 200
+        workouts = r_get.json()
+        assert len(workouts) == 1
+        assert workouts[0]["duration_seconds"] is None
+
+    def test_overwrite_workout_updates_duration_seconds(self, client):
+        """POST workout with workout_id (overwrite path) updates duration_seconds."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block_id, "duration_seconds": 1800}
+        r1 = client.post("/api/v1/workouts", json=payload)
+        assert r1.status_code == 201
+        workout_id = r1.json()["workout_id"]
+
+        # Overwrite with a new duration
+        payload2 = {**payload, "workout_id": workout_id, "duration_seconds": 3600}
+        r2 = client.post("/api/v1/workouts", json=payload2)
+        assert r2.status_code == 201
+
+        r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
+        workouts = r_get.json()
+        assert workouts[0]["duration_seconds"] == 3600
+
+
+class TestPatchWorkoutDuration:
+    """Task 3: PATCH /api/v1/workouts/{id}/duration endpoint."""
+
+    def _create_block(self, client):
+        return client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+
+    def _create_workout(self, client, block_id, duration_seconds=None):
+        payload = {**_WORKOUT_PAYLOAD, "block_id": block_id}
+        if duration_seconds is not None:
+            payload["duration_seconds"] = duration_seconds
+        return client.post("/api/v1/workouts", json=payload).json()
+
+    def test_patch_duration_returns_204(self, client):
+        """PATCH /api/v1/workouts/{id}/duration with valid id returns 204."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        wd = self._create_workout(client, block_id)
+        workout_id = wd["workout_id"]
+
+        r = client.patch(
+            f"/api/v1/workouts/{workout_id}/duration",
+            json={"duration_seconds": 3600},
+        )
+        assert r.status_code == 204
+
+    def test_patch_duration_updates_value_visible_in_get(self, client):
+        """PATCH duration then GET block workouts shows the updated duration_seconds."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        wd = self._create_workout(client, block_id, duration_seconds=1000)
+        workout_id = wd["workout_id"]
+
+        r_patch = client.patch(
+            f"/api/v1/workouts/{workout_id}/duration",
+            json={"duration_seconds": 7200},
+        )
+        assert r_patch.status_code == 204
+
+        r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
+        workouts = r_get.json()
+        assert workouts[0]["duration_seconds"] == 7200
+
+    def test_patch_duration_nonexistent_workout_returns_404(self, client):
+        """PATCH /api/v1/workouts/999999/duration returns 404 with 'workout not found'."""
+        r = client.patch(
+            "/api/v1/workouts/999999/duration",
+            json={"duration_seconds": 3600},
+        )
+        assert r.status_code == 404
+        assert r.json()["detail"] == "workout not found"
