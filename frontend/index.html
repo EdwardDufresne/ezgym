@@ -1784,6 +1784,19 @@
         }
       }
 
+      // Restore workout elapsed timer from draft (Phase 20 — D-07)
+      if (typeof draft.workoutTimerStartedAt !== 'undefined' || typeof draft.workoutTimerPausedAccumulatedMs !== 'undefined') {
+        const wState = {
+          startedAt: draft.workoutTimerStartedAt || null,
+          accumulatedMs: draft.workoutTimerPausedAccumulatedMs || 0,
+          running: draft.workoutTimerRunning || false
+        };
+        workoutTimer.restore(wState);
+        // Sync pause button label to restored running state
+        const pauseBtn = document.getElementById('btn-workout-timer-pause');
+        if (pauseBtn) pauseBtn.textContent = workoutTimer.running ? 'Pause' : 'Resume';
+      }
+
       // Start the timer persistence interval for the resumed session
       startTimerPersistInterval();
 
@@ -2528,6 +2541,9 @@
         };
         saveDraft();
         startTimerPersistInterval(); // D-12/DATA-14: begin persisting timer state every 5s
+        workoutTimer.stop(); // Ensure elapsed timer starts fresh for new workout (Phase 20)
+        const wPauseBtn = document.getElementById('btn-workout-timer-pause');
+        if (wPauseBtn) wPauseBtn.textContent = 'Pause';
 
         showView('workout');
         document.getElementById('workout-sections').style.opacity = '1';
@@ -2682,6 +2698,10 @@
         const showFab = (localStorage.getItem('showFab') ?? 'true') === 'true';
         if (autoStart && showFab) {
           globalTimer.start(60);
+        }
+        // Workout elapsed timer: start on first set-complete tap across any section (D-04)
+        if (!workoutTimer.running && workoutTimer.elapsedSeconds === 0 && workoutTimer.accumulatedMs === 0) {
+          workoutTimer.start();
         }
       });
       row.appendChild(completeBtn);
@@ -3455,6 +3475,10 @@
           if (autoStart && showFab) {
             globalTimer.start(60);
           }
+          // Workout elapsed timer: start on first set-complete tap across any section (D-04)
+          if (!workoutTimer.running && workoutTimer.elapsedSeconds === 0 && workoutTimer.accumulatedMs === 0) {
+            workoutTimer.start();
+          }
         });
         row.appendChild(completeBtn);
 
@@ -3685,6 +3709,9 @@
 
         const result = await postWorkout(payload);
         clearDraft();
+        workoutTimer.stop(); // Reset elapsed timer when workout completes (Phase 20)
+        const pauseBtn = document.getElementById('btn-workout-timer-pause');
+        if (pauseBtn) pauseBtn.textContent = 'Pause';
 
         const alltimePrs = Array.isArray(result.new_alltime_prs) ? result.new_alltime_prs : [];
         const blockPrs = Array.isArray(result.new_block_prs) ? result.new_block_prs : [];
@@ -4049,6 +4076,54 @@
     }
 
     const globalTimer = createTimer(updateTimerDisplay, onTimerComplete);
+
+    // Workout elapsed timer (Phase 20)
+    function updateWorkoutTimerDisplay(elapsed) {
+      const el = document.getElementById('workout-timer-display');
+      if (el) el.textContent = formatTime(elapsed);
+    }
+
+    const workoutTimer = createElapsedTimer(updateWorkoutTimerDisplay);
+
+    // Persist workout timer state into draft on every start/pause/resume
+    function saveWorkoutTimerToDraft() {
+      if (!appState.draft) return;
+      appState.draft.workoutTimerStartedAt = workoutTimer.startedAt;
+      appState.draft.workoutTimerPausedAccumulatedMs = workoutTimer.accumulatedMs;
+      appState.draft.workoutTimerRunning = workoutTimer.running;
+      saveDraft();
+    }
+
+    // Patch workoutTimer methods to auto-persist draft after each state change
+    const _wtStart = workoutTimer.start.bind(workoutTimer);
+    workoutTimer.start = function() {
+      _wtStart();
+      saveWorkoutTimerToDraft();
+    };
+
+    const _wtPause = workoutTimer.pause.bind(workoutTimer);
+    workoutTimer.pause = function() {
+      _wtPause();
+      saveWorkoutTimerToDraft();
+    };
+
+    const _wtResume = workoutTimer.resume.bind(workoutTimer);
+    workoutTimer.resume = function() {
+      _wtResume();
+      saveWorkoutTimerToDraft();
+    };
+
+    // Pause/resume button handler
+    document.getElementById('btn-workout-timer-pause').addEventListener('click', () => {
+      const btn = document.getElementById('btn-workout-timer-pause');
+      if (workoutTimer.running) {
+        workoutTimer.pause();
+        btn.textContent = 'Resume';
+      } else {
+        workoutTimer.resume();
+        btn.textContent = 'Pause';
+      }
+    });
 
     // FAB expand/collapse
     const fabEl = document.getElementById('fab-timer');
