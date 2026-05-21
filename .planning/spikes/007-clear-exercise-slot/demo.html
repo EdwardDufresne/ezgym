@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spike 007 — Clear Exercise Slot</title>
+<style>
+  :root {
+    --color-bg: #111111;
+    --color-surface: #1a1a1a;
+    --color-surface-2: #222222;
+    --color-border: #2e2e2e;
+    --color-accent: #3b82f6;
+    --color-accent-hover: #2563eb;
+    --color-text: #f5f5f5;
+    --color-text-secondary: #9ca3af;
+    --color-success: #22c55e;
+    --color-warning: #f59e0b;
+    --color-danger: #ef4444;
+    --color-none: #6b7280;
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 32px;
+    --font-size-label: 11px;
+    --font-weight-semibold: 600;
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--color-bg);
+    color: var(--color-text);
+    padding: var(--space-lg);
+    max-width: 960px;
+    margin: 0 auto;
+  }
+
+  h1 { font-size: 18px; font-weight: 700; margin-bottom: var(--space-xs); }
+  .subtitle { color: var(--color-text-secondary); font-size: 13px; margin-bottom: var(--space-xl); }
+
+  .layout { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-lg); }
+  @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-lg);
+  }
+
+  .panel-title {
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: var(--space-md);
+  }
+
+  .day-header {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: var(--space-md) 0 var(--space-sm);
+    padding-bottom: var(--space-xs);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .day-header:first-child { margin-top: 0; }
+
+  .form-group { margin-bottom: var(--space-sm); }
+  .form-group label {
+    display: block;
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: var(--space-xs);
+  }
+
+  select, input[type="text"] {
+    width: 100%;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    color: var(--color-text);
+    padding: 8px 10px;
+    font-size: 14px;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  select.is-none {
+    color: var(--color-none);
+    font-style: italic;
+  }
+
+  select:focus, input:focus {
+    outline: none;
+    border-color: var(--color-accent);
+  }
+
+  .required-badge {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--color-text-secondary);
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    border-radius: 3px;
+    padding: 1px 4px;
+    margin-left: 4px;
+    vertical-align: middle;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .optional-badge {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--color-accent);
+    background: rgba(59,130,246,0.1);
+    border: 1px solid rgba(59,130,246,0.25);
+    border-radius: 3px;
+    padding: 1px 4px;
+    margin-left: 4px;
+    vertical-align: middle;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 11px;
+    background: var(--color-accent);
+    border: none;
+    border-radius: 6px;
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: var(--space-md);
+  }
+  .btn-primary:hover { background: var(--color-accent-hover); }
+
+  /* Workout preview */
+  .section-pill {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: 10px 12px;
+    border-radius: 6px;
+    margin-bottom: var(--space-xs);
+    border: 1px solid transparent;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+
+  .section-pill.active {
+    background: rgba(59,130,246,0.1);
+    border-color: rgba(59,130,246,0.3);
+    color: var(--color-text);
+  }
+
+  .section-pill.suppressed {
+    background: rgba(107,114,128,0.08);
+    border-color: var(--color-border);
+    color: var(--color-text-secondary);
+    text-decoration: line-through;
+    opacity: 0.5;
+  }
+
+  .pill-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .active .pill-dot { background: var(--color-accent); }
+  .suppressed .pill-dot { background: var(--color-none); }
+
+  .pill-badge {
+    margin-left: auto;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .active .pill-badge { background: rgba(59,130,246,0.15); color: var(--color-accent); }
+  .suppressed .pill-badge { background: rgba(107,114,128,0.15); color: var(--color-none); }
+
+  .day-tab-row {
+    display: flex;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-md);
+    flex-wrap: wrap;
+  }
+
+  .day-tab {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-2);
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .day-tab.active {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: white;
+  }
+
+  /* PUT payload */
+  .payload-box {
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    padding: var(--space-md);
+    font-family: monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    color: var(--color-text);
+    min-height: 80px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .payload-box .key { color: #93c5fd; }
+  .payload-box .val-str { color: #86efac; }
+  .payload-box .val-empty { color: var(--color-warning); }
+
+  .note {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    margin-top: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    background: rgba(107,114,128,0.08);
+    border-radius: 6px;
+    border-left: 3px solid var(--color-border);
+  }
+
+  .note.info { border-left-color: var(--color-accent); }
+  .note.success { border-left-color: var(--color-success); }
+  .note.warning { border-left-color: var(--color-warning); }
+
+  .findings {
+    margin-top: var(--space-xl);
+  }
+
+  .findings h2 {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: var(--space-md);
+    padding-bottom: var(--space-sm);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .finding-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-md);
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid rgba(46,46,46,0.5);
+    font-size: 13px;
+  }
+
+  .finding-label {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .fl-fix { background: rgba(239,68,68,0.15); color: var(--color-danger); }
+  .fl-ok { background: rgba(34,197,94,0.15); color: var(--color-success); }
+  .fl-decision { background: rgba(245,158,11,0.15); color: var(--color-warning); }
+
+  code {
+    font-family: monospace;
+    background: var(--color-surface-2);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+
+<h1>Spike 007 — Clear Exercise Slot</h1>
+<p class="subtitle">
+  Demo: <strong>Edit Exercises with "— none —" option</strong> · UX + data-flow verification
+</p>
+
+<div class="layout">
+
+  <!-- LEFT: Edit Exercises panel -->
+  <div>
+    <div class="panel">
+      <div class="panel-title">Edit Exercises</div>
+      <div id="edit-exercises-container"></div>
+      <button class="btn-primary" id="btn-preview">Preview changes</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Workout preview + payload -->
+  <div style="display:flex;flex-direction:column;gap:var(--space-md);">
+    <div class="panel">
+      <div class="panel-title">Workout sections preview</div>
+      <div class="day-tab-row" id="day-tabs">
+        <button class="day-tab active" data-day="squat">Squat</button>
+        <button class="day-tab" data-day="bench">Bench</button>
+        <button class="day-tab" data-day="deadlift">Deadlift</button>
+        <button class="day-tab" data-day="ohp">OHP</button>
+      </div>
+      <div id="workout-preview"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">PUT /api/v1/blocks/{id}/exercises — payload</div>
+      <div class="payload-box" id="payload-box">select exercises above then click "Preview changes"</div>
+      <div class="note info" style="margin-top:var(--space-sm);">
+        Only changed fields are sent. Empty string <code>""</code> = clear the slot.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Findings summary -->
+<div class="findings">
+  <h2>Spike 007 Findings</h2>
+
+  <div class="finding-row">
+    <span class="finding-label fl-fix">FIX</span>
+    <span><strong>prescription.py ~L415</strong> — T2b only skips when <code>find_rm is None</code>. When exercise_t2b is blank, prescription still returns the section with <code>EXERCISE_DEFAULTS</code> fallback. Add: <code>or not block.get(t2b_exercise_col)</code> to suppress.</span>
+  </div>
+
+  <div class="finding-row">
+    <span class="finding-label fl-fix">FIX</span>
+    <span><strong>renderEditExercisesSection</strong> — save guard <code>if (val) updates[...] = val</code> blocks empty string. Must explicitly send <code>""</code> when user picks "— none —". Change guard to <code>if (val !== null && val !== undefined)</code> and handle required slots.</span>
+  </div>
+
+  <div class="finding-row">
+    <span class="finding-label fl-fix">FIX</span>
+    <span><strong>makeExerciseField</strong> — no "none" option exists. Add <code>&lt;option value=""&gt;— none —&lt;/option&gt;</code> as first option for optional slots (T2b, T3A, T3B, T3C). T1 and T2a are required — no "none" option.</span>
+  </div>
+
+  <div class="finding-row">
+    <span class="finding-label fl-ok">OK</span>
+    <span><strong>Backend ExerciseUpdate + update_exercises</strong> — empty string already passes through <code>if v is not None</code> filter and is written to DB correctly. No backend change needed here.</span>
+  </div>
+
+  <div class="finding-row">
+    <span class="finding-label fl-fix">FIX</span>
+    <span><strong>prescription.py T3A/T3B</strong> — blank <code>exercise_t3a_{lift}</code> or <code>exercise_t3b_{lift}</code> should set <code>skip: True</code> on that sub-dict. DB defaults are real exercise names (e.g. <code>"Nordic curl negatives"</code>), so blank only occurs when explicitly cleared — safe to suppress. Frontend <code>renderT3Section</code> must check <code>t3a.skip</code> / <code>t3b.skip</code> and omit those sub-sections.</span>
+  </div>
+
+  <div class="finding-row">
+    <span class="finding-label fl-ok">OK</span>
+    <span><strong>T1 / T2a</strong> — cannot suppress; always required by program. Blank display_name → frontend uses default name. No "— none —" option needed for these tiers.</span>
+  </div>
+</div>
+
+<script>
+  // ── Data ──────────────────────────────────────────────────────────────────
+
+  const EXERCISE_OPTIONS = {
+    t1_squat:      ["Back squat", "Front squat", "Safety bar squat", "Pause squat"],
+    t1_bench:      ["Barbell bench press", "Close-grip bench press", "Incline barbell bench", "Pause bench"],
+    t1_deadlift:   ["Conventional deadlift", "Sumo deadlift", "Stiff-leg deadlift"],
+    t1_ohp:        ["Standing OHP", "Seated barbell OHP", "Push press"],
+    t2a_rdl:       ["Romanian deadlift", "Good mornings", "Single-leg RDL", "Stiff-leg deadlift"],
+    t2a_bss:       ["Bulgarian split squat", "DB lunges", "DB step-ups", "Goblet squat"],
+    t2a_db_bench:  ["DB bench press", "Incline DB press", "DB floor press"],
+    t2a_db_ohp:    ["DB OHP seated", "Arnold press", "DB push press", "Z-press"],
+    t3a_squat:     ["Nordic curl negatives", "GHD back extension", "Lying leg curl"],
+    t3b_squat:     ["Sissy squat", "Slow eccentric squat", "Spanish squat"],
+    t3a_bench:     ["Cable tricep pushdown", "Overhead cable extension", "DB skull crusher"],
+    t3b_bench:     ["DB curl", "Hammer curl", "Cable curl", "Barbell curl"],
+    t3a_deadlift:  ["Cable lat raise", "DB lateral raise", "Band lateral raise"],
+    t3b_deadlift:  ["DB curl", "Hammer curl", "Cable curl", "Barbell curl"],
+    t3a_ohp:       ["Face pull", "DB rear delt fly", "Band pull-apart"],
+    t3b_ohp:       ["Sissy squat", "Slow eccentric squat", "Spanish squat"],
+    t2b_squat:     ["Bulgarian split squat", "Barbell back squat", "Front squat"],
+    t2b_bench:     ["Incline DB press", "DB floor press", "Cable fly"],
+    t2b_deadlift:  ["Romanian deadlift", "Single-leg RDL", "Good mornings"],
+    t2b_ohp:       ["DB OHP seated", "Arnold press", "Cable lateral raise"],
+    t3c_squat:     [],
+    t3c_bench:     [],
+    t3c_deadlift:  [],
+    t3c_ohp:       [],
+  };
+
+  const SLOT_LABELS = {
+    t1_squat:      "T1 — Squat", t1_bench:      "T1 — Bench",
+    t1_deadlift:   "T1 — Deadlift", t1_ohp:      "T1 — OHP",
+    t2a_rdl:       "T2a — RDL slot", t2a_bss:     "T2a — BSS slot",
+    t2a_db_bench:  "T2a — DB Bench slot", t2a_db_ohp: "T2a — DB OHP slot",
+    t2b_squat:     "T2b — Squat day", t2b_bench:   "T2b — Bench day",
+    t2b_deadlift:  "T2b — Deadlift day", t2b_ohp:  "T2b — OHP day",
+    t3a_squat:     "T3A — Squat day", t3b_squat:   "T3B — Squat day",
+    t3a_bench:     "T3A — Bench day", t3b_bench:   "T3B — Bench day",
+    t3a_deadlift:  "T3A — Deadlift day", t3b_deadlift: "T3B — Deadlift day",
+    t3a_ohp:       "T3A — OHP day", t3b_ohp:      "T3B — OHP day",
+    t3c_squat:     "T3C — Squat day", t3c_bench:   "T3C — Bench day",
+    t3c_deadlift:  "T3C — Deadlift day", t3c_ohp:  "T3C — OHP day",
+  };
+
+  const REQUIRED_SLOTS = new Set(['t1_squat','t1_bench','t1_deadlift','t1_ohp','t2a_rdl','t2a_bss','t2a_db_bench','t2a_db_ohp']);
+  const OPTIONAL_SLOTS = new Set(['t2b_squat','t2b_bench','t2b_deadlift','t2b_ohp','t3a_squat','t3b_squat','t3a_bench','t3b_bench','t3a_deadlift','t3b_deadlift','t3a_ohp','t3b_ohp','t3c_squat','t3c_bench','t3c_deadlift','t3c_ohp']);
+
+  // Simulate current block state (non-blank for all)
+  const CURRENT_BLOCK = {
+    exercise_t1_squat: 'Back squat',
+    exercise_t1_bench: 'Barbell bench press',
+    exercise_t1_deadlift: 'Conventional deadlift',
+    exercise_t1_ohp: 'Standing OHP',
+    exercise_t2a_rdl: 'Romanian deadlift',
+    exercise_t2a_bss: 'Bulgarian split squat',
+    exercise_t2a_db_bench: 'DB bench press',
+    exercise_t2a_db_ohp: 'DB OHP seated',
+    exercise_t2b_squat: 'Bulgarian split squat',
+    exercise_t2b_bench: 'Incline DB press',
+    exercise_t2b_deadlift: 'Romanian deadlift',
+    exercise_t2b_ohp: 'DB OHP seated',
+    exercise_t3a_squat: 'Nordic curl negatives',
+    exercise_t3b_squat: 'Sissy squat',
+    exercise_t3a_bench: 'Cable tricep pushdown',
+    exercise_t3b_bench: 'DB curl',
+    exercise_t3a_deadlift: 'Cable lat raise',
+    exercise_t3b_deadlift: 'DB curl',
+    exercise_t3a_ohp: 'Face pull',
+    exercise_t3b_ohp: 'Sissy squat',
+    exercise_t3c_squat: '',
+    exercise_t3c_bench: '',
+    exercise_t3c_deadlift: '',
+    exercise_t3c_ohp: '',
+  };
+
+  const DAY_GROUPS = [
+    { label: 'Squat Day', day: 'squat', slots: ['t1_squat','t2a_rdl','t2b_squat','t3a_squat','t3b_squat','t3c_squat'] },
+    { label: 'Bench Day', day: 'bench', slots: ['t1_bench','t2a_db_bench','t2b_bench','t3a_bench','t3b_bench','t3c_bench'] },
+    { label: 'Deadlift Day', day: 'deadlift', slots: ['t1_deadlift','t2a_bss','t2b_deadlift','t3a_deadlift','t3b_deadlift','t3c_deadlift'] },
+    { label: 'OHP Day', day: 'ohp', slots: ['t1_ohp','t2a_db_ohp','t2b_ohp','t3a_ohp','t3b_ohp','t3c_ohp'] },
+  ];
+
+  // ── Build Edit Exercises panel ────────────────────────────────────────────
+
+  function makeField(slot, currentValue) {
+    const group = document.createElement('div');
+    group.className = 'form-group';
+
+    const label = document.createElement('label');
+    const isRequired = REQUIRED_SLOTS.has(slot);
+    label.innerHTML = (SLOT_LABELS[slot] || slot);
+    const badge = document.createElement('span');
+    badge.className = isRequired ? 'required-badge' : 'optional-badge';
+    badge.textContent = isRequired ? 'required' : 'clearable';
+    label.appendChild(badge);
+    group.appendChild(label);
+
+    const options = EXERCISE_OPTIONS[slot] || [];
+    const isCustomOnly = options.length === 0;
+
+    if (isCustomOnly) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.dataset.slot = slot;
+      input.value = currentValue || '';
+      input.placeholder = 'Enter exercise name (or leave blank to clear)';
+      group.appendChild(input);
+    } else {
+      const select = document.createElement('select');
+      select.dataset.slot = slot;
+
+      // Add "— none —" for optional slots only
+      if (!isRequired) {
+        const noneOpt = document.createElement('option');
+        noneOpt.value = '';
+        noneOpt.textContent = '— none —';
+        select.appendChild(noneOpt);
+      }
+
+      // Predefined options
+      options.forEach(ex => {
+        const opt = document.createElement('option');
+        opt.value = ex;
+        opt.textContent = ex;
+        select.appendChild(opt);
+      });
+
+      // Custom option
+      const customOpt = document.createElement('option');
+      customOpt.value = '__custom__';
+      customOpt.textContent = 'Custom…';
+      select.appendChild(customOpt);
+
+      // Set current value
+      const isCustom = currentValue && !options.includes(currentValue);
+      if (isCustom) {
+        select.value = '__custom__';
+      } else {
+        select.value = currentValue || (isRequired ? options[0] : '');
+      }
+
+      // Style none selection
+      function updateStyle() {
+        select.classList.toggle('is-none', select.value === '');
+      }
+      updateStyle();
+      select.addEventListener('change', updateStyle);
+
+      group.appendChild(select);
+
+      // Custom input (hidden by default)
+      const customInput = document.createElement('input');
+      customInput.type = 'text';
+      customInput.placeholder = 'Enter exercise name';
+      customInput.style.display = isCustom ? '' : 'none';
+      customInput.style.marginTop = '4px';
+      if (isCustom) customInput.value = currentValue;
+      customInput.dataset.customFor = slot;
+
+      select.addEventListener('change', () => {
+        customInput.style.display = select.value === '__custom__' ? '' : 'none';
+        if (select.value === '__custom__') customInput.focus();
+        updatePreview();
+      });
+
+      group.appendChild(customInput);
+    }
+
+    return group;
+  }
+
+  function getFieldValue(slot) {
+    const select = document.querySelector(`[data-slot="${slot}"]:not([data-custom-for])`);
+    if (!select) {
+      const input = document.querySelector(`[data-slot="${slot}"]`);
+      return input ? input.value.trim() : '';
+    }
+    if (select.tagName === 'SELECT') {
+      if (select.value === '__custom__') {
+        const ci = select.closest('.form-group').querySelector('[data-custom-for]');
+        return ci ? ci.value.trim() : '';
+      }
+      return select.value; // '' for "— none —"
+    }
+    return select.value.trim();
+  }
+
+  // Build the panel
+  const container = document.getElementById('edit-exercises-container');
+  DAY_GROUPS.forEach(group => {
+    const header = document.createElement('p');
+    header.className = 'day-header';
+    header.textContent = group.label;
+    container.appendChild(header);
+
+    group.slots.forEach(slot => {
+      const currentVal = CURRENT_BLOCK['exercise_' + slot] || '';
+      container.appendChild(makeField(slot, currentVal));
+    });
+  });
+
+  // ── Workout sections preview ──────────────────────────────────────────────
+
+  let activeDay = 'squat';
+
+  const SECTION_DEFS = {
+    squat: [
+      { id: 'T1', label: 'T1 — Work Up + Drop Sets', slot: null, required: true },
+      { id: 'T2a', label: 'T2a — RDL', slot: 't2a_rdl', required: true },
+      { id: 'T2b', label: 'T2b — Accessory (Work Up)', slot: 't2b_squat', required: false },
+      { id: 'T3A', label: 'T3A', slot: 't3a_squat', required: false },
+      { id: 'T3B', label: 'T3B', slot: 't3b_squat', required: false },
+      { id: 'T3C', label: 'T3C (optional add)', slot: 't3c_squat', required: false },
+      { id: 'Notes', label: 'Notes', slot: null, required: true },
+    ],
+    bench: [
+      { id: 'T1', label: 'T1 — Work Up + Drop Sets', slot: null, required: true },
+      { id: 'T2a', label: 'T2a — DB Bench', slot: 't2a_db_bench', required: true },
+      { id: 'T2b', label: 'T2b — Accessory (Work Up)', slot: 't2b_bench', required: false },
+      { id: 'T3A', label: 'T3A', slot: 't3a_bench', required: false },
+      { id: 'T3B', label: 'T3B', slot: 't3b_bench', required: false },
+      { id: 'T3C', label: 'T3C (optional add)', slot: 't3c_bench', required: false },
+      { id: 'Notes', label: 'Notes', slot: null, required: true },
+    ],
+    deadlift: [
+      { id: 'T1', label: 'T1 — Work Up + Drop Sets', slot: null, required: true },
+      { id: 'T2a', label: 'T2a — BSS', slot: 't2a_bss', required: true },
+      { id: 'T2b', label: 'T2b — Accessory (Work Up)', slot: 't2b_deadlift', required: false },
+      { id: 'T3A', label: 'T3A', slot: 't3a_deadlift', required: false },
+      { id: 'T3B', label: 'T3B', slot: 't3b_deadlift', required: false },
+      { id: 'T3C', label: 'T3C (optional add)', slot: 't3c_deadlift', required: false },
+      { id: 'Notes', label: 'Notes', slot: null, required: true },
+    ],
+    ohp: [
+      { id: 'T1', label: 'T1 — Work Up + Drop Sets', slot: null, required: true },
+      { id: 'T2a', label: 'T2a — DB OHP', slot: 't2a_db_ohp', required: true },
+      { id: 'T2b', label: 'T2b — Accessory (Work Up)', slot: 't2b_ohp', required: false },
+      { id: 'T3A', label: 'T3A', slot: 't3a_ohp', required: false },
+      { id: 'T3B', label: 'T3B', slot: 't3b_ohp', required: false },
+      { id: 'T3C', label: 'T3C (optional add)', slot: 't3c_ohp', required: false },
+      { id: 'Notes', label: 'Notes', slot: null, required: true },
+    ],
+  };
+
+  function updatePreview() {
+    const preview = document.getElementById('workout-preview');
+    const sections = SECTION_DEFS[activeDay];
+    preview.innerHTML = '';
+
+    sections.forEach(sec => {
+      const pill = document.createElement('div');
+      let isActive;
+
+      if (sec.required || sec.slot === null) {
+        isActive = true;
+      } else {
+        const val = getFieldValue(sec.slot);
+        // T3C: shown only if non-empty (in-workout add), suppress if empty
+        // T2b: suppress if blank
+        // T3A/T3B: NOTE — blank only clears display_name, section still appears
+        //          We show it as "active with default" for T3A/T3B
+        // All optional slots: blank = suppress section
+        isActive = val !== '';
+      }
+
+      pill.className = 'section-pill ' + (isActive ? 'active' : 'suppressed');
+
+      const dot = document.createElement('span');
+      dot.className = 'pill-dot';
+      pill.appendChild(dot);
+
+      const name = document.createElement('span');
+      if (sec.slot && isActive) {
+        const val = getFieldValue(sec.slot);
+        if (val) {
+          name.textContent = sec.label + ' — ' + val;
+        } else if (!sec.required) {
+          // T3A/T3B showing with default
+          const defaults = { t3a_squat:'Nordic curl', t3b_squat:'Sissy squat', t3a_bench:'Cable tricep pushdown', t3b_bench:'DB curl', t3a_deadlift:'Cable lat raise', t3b_deadlift:'DB curl', t3a_ohp:'Face pull', t3b_ohp:'Sissy squat' };
+          name.textContent = sec.label + ' — ' + (defaults[sec.slot] || '(default)');
+        } else {
+          name.textContent = sec.label;
+        }
+      } else {
+        name.textContent = sec.label;
+      }
+      pill.appendChild(name);
+
+      const badge = document.createElement('span');
+      badge.className = 'pill-badge';
+      badge.textContent = isActive ? 'shows' : 'hidden';
+      pill.appendChild(badge);
+
+      preview.appendChild(pill);
+    });
+
+    const t3Note = document.createElement('div');
+    t3Note.className = 'note success';
+    t3Note.style.marginTop = '8px';
+    t3Note.textContent = 'T2b, T3A, T3B, T3C: selecting "— none —" suppresses the section from future workouts. T1 and T2a are required by the program and always show.';
+    preview.appendChild(t3Note);
+
+    updatePayload();
+  }
+
+  // ── Payload preview ────────────────────────────────────────────────────────
+
+  function updatePayload() {
+    const payloadBox = document.getElementById('payload-box');
+    const updates = {};
+
+    const allSlots = Object.keys(EXERCISE_OPTIONS);
+    allSlots.forEach(slot => {
+      const val = getFieldValue(slot);
+      const currentVal = CURRENT_BLOCK['exercise_' + slot] || '';
+      if (val !== currentVal) {
+        updates['exercise_' + slot] = val;
+      }
+    });
+
+    if (Object.keys(updates).length === 0) {
+      payloadBox.textContent = '// No changes — nothing to send';
+      return;
+    }
+
+    let html = 'PUT /api/v1/blocks/{id}/exercises\n\n{\n';
+    Object.entries(updates).forEach(([k, v], i, arr) => {
+      const comma = i < arr.length - 1 ? ',' : '';
+      if (v === '') {
+        html += `  <span class="key">"${k}"</span>: <span class="val-empty">""  // clears slot → suppresses section</span>${comma}\n`;
+      } else {
+        html += `  <span class="key">"${k}"</span>: <span class="val-str">"${v}"</span>${comma}\n`;
+      }
+    });
+    html += '}';
+    payloadBox.innerHTML = html;
+  }
+
+  // ── Day tab switching ──────────────────────────────────────────────────────
+
+  document.getElementById('day-tabs').addEventListener('click', e => {
+    const tab = e.target.closest('.day-tab');
+    if (!tab) return;
+    document.querySelectorAll('.day-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    activeDay = tab.dataset.day;
+    updatePreview();
+  });
+
+  // ── Live update on change ─────────────────────────────────────────────────
+
+  container.addEventListener('change', () => updatePreview());
+  container.addEventListener('input', () => updatePreview());
+
+  document.getElementById('btn-preview').addEventListener('click', () => updatePreview());
+
+  // ── Initial render ────────────────────────────────────────────────────────
+  updatePreview();
+</script>
+</body>
+</html>

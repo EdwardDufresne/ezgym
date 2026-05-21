@@ -2,25 +2,29 @@
 
 ## Idea
 
-A dedicated screen to restart a training block/cycle with the ability to re-enter training maxes. Currently `POST /blocks/{id}/restart` exists but only copies TMs from the old block — there is no UI entry point and no way to pass new TMs. This spike explores the UX placement, form design, backend extension, and full end-to-end flow.
+Redesign how T1 exercises are logged in the JT2.0 Tracker. Currently the UI has three
+separate sections (T1 Warm-Up / T1 RM Attempt / T1 Drop Sets). The user wants two
+sections: one free-form "work up to RM" section that captures all sets from the bar to
+the RM attempt (including warm-up sets), and a second "T1 Drop/Working Sets" section
+that auto-calculates weight from either the T1 TM (Block 1, weeks 1–5) or the RM weight
+just logged (Block 2, weeks 7–11). Also correcting program table inaccuracies in
+prescription.py T1_TABLE (week 6 should be a full T1 skip, not a 1RM test prompt).
 
 ## Requirements
 
-- Must pre-populate the restart form with current TMs (user edits from a known baseline)
-- Must not be easily accidentally triggered (destructive action — abandons current block)
-- Must extend the backend restart endpoint to accept optional new TM values
-- Must show updated TMs on home screen immediately after restart
-- Advance week dialog must auto-appear after the 4th workout of a week is saved (matches existing PR modal flow timing)
-- Dialog must show next week's T1 RM target and T2a reps/sets/pct as a preview before confirming
-- "Advance week" button must also live in Manage Block collapsible, accessible at any time (force path)
-- Force-advance (skip-day case) uses `?force=true` query param on the existing endpoint; UI shows warning text but does not block the action
+- The "work up to RM" section must support an unlimited number of free-form sets.
+- The peak set (the actual RM attempt) must be identifiable so that Block 2 drop sets
+  can auto-calculate from it (rmWeight × drop_set_pct).
+- Week 6 must suppress all T1 and T2a sections (pure T3 rest week).
+- Week 12 remains a 1RM test day (work up to 1RM, no drop sets).
+- Existing set_type values ('warmup', 'rm_attempt') in the DB stay valid for historical
+  data — the migration path must not break existing workout logs.
 
 ## Spikes
 
 | # | Name | Type | Validates | Verdict | Tags |
 |---|------|------|-----------|---------|------|
-| 001 | restart-screen-ux | standard | Given an active block, when user needs to restart, then there's a discoverable entry with a pre-populated TM form that doesn't risk accidental triggering | VALIDATED ✓ | ux, navigation, forms |
-| 002 | restart-with-new-tms | standard | Given the restart screen sends new TM values, when processed, then new block at week 1 opens with new TMs, old block abandoned, home screen updated | VALIDATED ✓ | backend, api, integration |
-| 003 | add-set-row | standard | Given a workout section with existing sets, when user taps '+ Add set', then a new row appears pre-filled with last set's weight/reps, visually consistent with existing rows | VALIDATED ✓ | ux, workout, sets |
-| 004 | advance-week-auto-modal | standard | Given all 4 workouts of a week are logged, when returning to home, then an advance-week dialog auto-appears with next-week RM/rep preview; same dialog reachable anytime via Manage Block | VALIDATED ✓ | ux, dialog, week-advance, prescription |
-| 005 | force-advance-api | standard | Given <4 days logged, when PUT /advance-week?force=true is called, then week advances without the completeness guard | VALIDATED ✓ | backend, api, week-advance, force |
+| 001 | work-up-rm-ux | standard | Given a T1 session, when I work up from bar to RM in one merged section, then UX feels like a real lifting session and peak set drives drop weight | VALIDATED | ui, t1, ux |
+| 002 | program-table-corrections | standard | Given T1_TABLE in prescription.py, when audited against user spec, then week 6 gets T1-skip flag and all other weeks match | VALIDATED | prescription, backend |
+| 003 | drop-weight-rm-linkage | standard | Given merged work-up section, when peak set logged in Block 2 week 7, then drop section auto-calculates 85% of that RM | VALIDATED | t1, drop-sets, calculation |
+| 007 | clear-exercise-slot | standard | Given an optional exercise slot is set, when user selects "— none —" in Edit Exercises and saves, then "" writes to DB and prescription suppresses that section from future workouts | VALIDATED | edit-exercises, t2b, t3a, t3b, prescription, frontend |
