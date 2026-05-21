@@ -3,7 +3,7 @@ phase: 17-view-progression-button-color-consistency
 plan: 01
 subsystem: ui
 tags: [html, css, buttons, action-row]
-status: checkpoint
+status: complete
 
 # Dependency graph
 requires: []
@@ -42,7 +42,7 @@ completed: 2026-05-21
 - **Duration:** ~5 min
 - **Started:** 2026-05-21T00:00:00Z
 - **Completed:** 2026-05-21T00:05:00Z
-- **Tasks:** 1 of 2 (stopped at checkpoint:human-verify)
+- **Tasks:** 2 of 2 (complete — human checkpoint approved)
 - **Files modified:** 1
 
 ## Accomplishments
@@ -54,7 +54,7 @@ completed: 2026-05-21
 
 1. **Task 1: Switch View progress button to btn-secondary styling** - `2337398` (feat)
 
-**Plan metadata:** pending (checkpoint — awaiting human visual verification)
+**Plan metadata:** complete — human checkpoint approved
 
 ## Files Created/Modified
 - `frontend/index.html` - `#btn-view-progress` class changed from btn-primary to btn-secondary; redundant inline styles removed; display:none preserved
@@ -69,13 +69,11 @@ None - plan executed exactly as written.
 ## Issues Encountered
 None.
 
-## Checkpoint Status
+## Checkpoint Result
 
-**Stopped at:** Task 2 (checkpoint:human-verify)
+**Task 2 (human-verify):** Approved by user on 2026-05-21.
 
-**What was built:** The View progress button in the home-screen action row now uses `class="btn-secondary"` (transparent background, thin border, dark text) instead of `class="btn-primary"` (solid accent background, white text, semibold). The button's initial hidden state (`display:none`) is preserved for JS visibility coupling.
-
-**Awaiting:** User visual verification that all three action-row buttons (View PRs, Block History, View progress) look visually consistent, and that the View progress button still hides when no active block exists and navigates correctly when clicked.
+**Verified:** The View progress button renders with transparent background and border, visually matching View PRs and Block History buttons in the action row.
 
 ## User Setup Required
 None - no external service configuration required.
@@ -86,4 +84,4 @@ None - no external service configuration required.
 
 ---
 *Phase: 17-view-progression-button-color-consistency*
-*Completed: 2026-05-21 (checkpoint reached after Task 1)*
+*Completed: 2026-05-21*
