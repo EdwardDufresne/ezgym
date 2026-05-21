@@ -94,6 +94,10 @@ Plans:
 | 14. Bug Fixes & Quick Wins | v1.2 | 2/2 | ✅ Complete | 2026-05-20 |
 | 15. Settings & UX Polish | v1.2 | 4/4 | ✅ Complete | 2026-05-20 |
 | 16. PWA Installability Fix | v1.2 | 1/1 | Complete   | 2026-05-20 |
+| 17. View Progression Button Color | v1.2 | 0/? | 🔲 Planned | — |
+| 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 0/? | 🔲 Planned | — |
+| 19. T2b Working Sets Display | v1.2 | 0/? | 🔲 Planned | — |
+| 20. Workout Timer | v1.2 | 0/? | 🔲 Planned | — |
 
 ### Phase 15: Settings & UX Polish
 
@@ -128,12 +132,24 @@ Plans:
 
 ---
 
-## Backlog
+### Phase 17: View Progression Button Color Consistency
 
-### Phase 999.2: T2b exercise name on active page, T2a rename visual, Edit Exercises collapsible in Settings (BACKLOG)
+**Goal:** Match the View Progression button color and style to the Block History and View PRs buttons for visual consistency.
+**Depends on:** Phase 16
+**Plans:** 0 plans
 
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
+Items:
+- The View Progression button should use the same color/style as the Block History and View PRs buttons
+
+Plans:
+- [ ] TBD
+
+---
+
+### Phase 18: T2b/T2a Display Fixes + Edit Exercises Collapsible
+
+**Goal:** Fix T2b exercise name display on the active exercise page, add T2a visual rename when T2b exists for the day, and move Edit Exercises to its own collapsible section in Settings.
+**Depends on:** Phase 16
 **Plans:** 0 plans
 
 Items:
@@ -142,12 +158,28 @@ Items:
 - Move the Edit Exercises section to its own collapsible section within Settings
 
 Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+- [ ] TBD
 
-### Phase 999.5: Workout timer — pauseable, editable, saved to DB, shown in Block History (BACKLOG)
+---
 
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
+### Phase 19: T2b Working Sets Display
+
+**Goal:** T2b working sets on the mid-workout page use the same display logic as T1 working sets.
+**Depends on:** Phase 18
+**Plans:** 0 plans
+
+Items:
+- T2b working sets on the mid-workout page should use the same logic as T1 working sets for rendering/display
+
+Plans:
+- [ ] TBD
+
+---
+
+### Phase 20: Workout Timer
+
+**Goal:** Add a pauseable, editable workout timer anchored at the top of the active workout page; save duration to DB and display it in Block History.
+**Depends on:** Phase 16
 **Plans:** 0 plans
 
 Items:
@@ -159,28 +191,10 @@ Items:
 - Workout duration saved to DB for future reporting
 
 Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+- [ ] TBD
 
-### Phase 999.4: View Progression button — match coloring of Block History and View PRs (BACKLOG)
+---
 
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
-**Plans:** 0 plans
+## Backlog
 
-Items:
-- The View Progression button should use the same color/style as the Block History and View PRs buttons for visual consistency
-
-Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
-
-### Phase 999.3: T2b working sets — use same display logic as T1 on mid-workout page (BACKLOG)
-
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
-**Plans:** 0 plans
-
-Items:
-- T2b working sets on the mid-workout page should use the same logic as T1 working sets for rendering/display
-
-Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+*(empty)*
