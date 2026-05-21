@@ -95,7 +95,7 @@ Plans:
 | 15. Settings & UX Polish | v1.2 | 4/4 | ✅ Complete | 2026-05-20 |
 | 16. PWA Installability Fix | v1.2 | 1/1 | Complete   | 2026-05-20 |
 | 17. View Progression Button Color | v1.2 | 1/1 | Complete    | 2026-05-21 |
-| 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 0/2 | 🔲 Planned | — |
+| 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 3/3 | Complete   | 2026-05-21 |
 | 19. T2b Working Sets Display | v1.2 | 0/? | 🔲 Planned | — |
 | 20. Workout Timer | v1.2 | 0/3 | 🔲 Planned | — |
 
@@ -152,7 +152,7 @@ Plans:
 
 **Goal:** Fix T2b exercise name display on the active exercise page, add T2a visual rename when T2b exists for the day, and move Edit Exercises to its own collapsible section in Settings.
 **Depends on:** Phase 16
-**Plans:** 2 plans
+**Plans:** 3/3 plans complete
 
 Items:
 - T2b isn't showing the exercise name on the active exercise page — should display it
@@ -168,7 +168,7 @@ Plans:
 - [x] 018-02-PLAN.md — Frontend: T2b title with name, T2a label toggle, Edit Exercises top-level collapsible
 
 **Wave 3** *(design amendment from UAT)*
-- [ ] 018-03-PLAN.md — Frontend: T2b/T1 exercise name inside section body (T2a pattern); generic banners
+- [x] 018-03-PLAN.md — Frontend: T2b/T1 exercise name inside section body (T2a pattern); generic banners
 
 ---
 
