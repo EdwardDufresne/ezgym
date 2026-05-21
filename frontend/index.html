@@ -3792,15 +3792,11 @@
           setTimeout(() => openAdvanceWeekDialog(false), 300);
         }
       } catch (err) {
-        if (err && err.message === 'cancelled') {
-          // User cancelled the Complete Workout modal — re-enable button, no toast
-          btn.disabled = false;
-          btn.textContent = 'Complete Workout';
-        } else {
+        if (err?.message !== 'cancelled') {
           showToast('Workout could not be saved. Your progress is kept — try again.');
-          btn.disabled = false;
-          btn.textContent = 'Complete Workout';
         }
+        btn.disabled = false;
+        btn.textContent = 'Complete Workout';
       }
     }
 
