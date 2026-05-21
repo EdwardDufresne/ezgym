@@ -1597,6 +1597,22 @@
     </div>
   </dialog>
 
+  <!-- Complete Workout Modal (Phase 20 D-09) — duration confirmation before saving -->
+  <dialog id="dialog-complete-workout" style="max-width:min(360px,90vw);padding:var(--space-lg);">
+    <div class="modal-content">
+      <h2>Complete Workout?</h2>
+      <p id="complete-workout-duration-display" style="color:var(--color-text-secondary);font-size:14px;margin-bottom:var(--space-md);"></p>
+      <div style="margin-bottom:var(--space-lg);">
+        <label for="input-duration-minutes" style="display:block;font-size:14px;color:var(--color-text-secondary);margin-bottom:var(--space-xs);">Adjust duration (minutes)</label>
+        <input id="input-duration-minutes" type="number" min="0" inputmode="numeric" style="width:100%;padding:var(--space-sm) var(--space-md);background:var(--color-bg);color:var(--color-text);border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:1rem;" />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--space-sm);">
+        <button id="btn-confirm-complete-workout" class="btn-primary" style="min-height:48px;">Complete Workout</button>
+        <button id="btn-cancel-complete-workout" class="btn-secondary">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Draft Recovery Modal — shown on app load if an unfinished workout draft is < 24h old (D-07/D-08) -->
   <dialog id="modal-draft-recovery">
     <div class="modal-content">
@@ -3732,6 +3748,29 @@
           t3_sets: t3Sets
         };
 
+        // D-09 (Phase 20): Open Complete Workout modal for duration confirmation before saving
+        const elapsedSeconds = workoutTimer.elapsedSeconds;
+        document.getElementById('complete-workout-duration-display').textContent =
+          'Workout duration: ' + formatDuration(elapsedSeconds);
+        document.getElementById('input-duration-minutes').value = Math.round(elapsedSeconds / 60);
+        document.getElementById('dialog-complete-workout').showModal();
+
+        // Confirmation and cancellation are handled via btn-confirm-complete-workout / btn-cancel-complete-workout
+        // (handlers wired below at module scope — use .onclick to avoid duplicate listeners)
+        await new Promise((resolve, reject) => {
+          document.getElementById('btn-confirm-complete-workout').onclick = () => {
+            document.getElementById('dialog-complete-workout').close();
+            const rawMinutes = parseInt(document.getElementById('input-duration-minutes').value, 10);
+            const minutes = isNaN(rawMinutes) ? Math.round(elapsedSeconds / 60) : rawMinutes;
+            payload.duration_seconds = minutes * 60;
+            resolve();
+          };
+          document.getElementById('btn-cancel-complete-workout').onclick = () => {
+            document.getElementById('dialog-complete-workout').close();
+            reject(new Error('cancelled'));
+          };
+        });
+
         const result = await postWorkout(payload);
         clearDraft();
         workoutTimer.stop(); // Reset elapsed timer when workout completes (Phase 20)
@@ -3753,7 +3792,9 @@
           setTimeout(() => openAdvanceWeekDialog(false), 300);
         }
       } catch (err) {
-        showToast('Workout could not be saved. Your progress is kept — try again.');
+        if (err?.message !== 'cancelled') {
+          showToast('Workout could not be saved. Your progress is kept — try again.');
+        }
         btn.disabled = false;
         btn.textContent = 'Complete Workout';
       }
@@ -4987,6 +5028,58 @@
               const d = new Date(workout.logged_at);
               dateLine.textContent = months[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
               card.appendChild(dateLine);
+            }
+
+            // D-14 (Phase 20): Duration line — only shown when duration_seconds is recorded
+            if (workout.duration_seconds != null) {
+              const durationLine = document.createElement('p');
+              durationLine.className = 'block-card-line';
+              durationLine.textContent = formatDuration(workout.duration_seconds);
+              durationLine.style.cursor = 'pointer';
+              durationLine.addEventListener('click', function(event) {
+                event.stopPropagation();
+                // Switch to inline edit mode
+                durationLine.textContent = '';
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.min = '0';
+                input.inputMode = 'numeric';
+                input.value = Math.round(workout.duration_seconds / 60);
+                input.style.cssText = 'width:5rem;padding:2px var(--space-xs);background:var(--color-bg);color:var(--color-text);border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.875rem;';
+                const saveBtn = document.createElement('button');
+                saveBtn.textContent = 'Save';
+                saveBtn.className = 'btn-secondary';
+                saveBtn.style.cssText = 'margin-left:var(--space-xs);padding:2px var(--space-sm);font-size:0.75rem;min-height:0;';
+                const cancelBtn = document.createElement('button');
+                cancelBtn.textContent = 'Cancel';
+                cancelBtn.style.cssText = 'margin-left:var(--space-xs);padding:2px var(--space-sm);font-size:0.75rem;min-height:0;background:none;border:none;color:var(--color-text-secondary);cursor:pointer;';
+                durationLine.appendChild(input);
+                durationLine.appendChild(saveBtn);
+                durationLine.appendChild(cancelBtn);
+                input.focus();
+                saveBtn.addEventListener('click', async function(e) {
+                  e.stopPropagation();
+                  const rawMin = parseInt(input.value, 10);
+                  const minutes = isNaN(rawMin) ? Math.round(workout.duration_seconds / 60) : rawMin;
+                  const duration_seconds = minutes * 60;
+                  try {
+                    await apiWrite('/api/v1/workouts/' + workout.id + '/duration', 'PATCH', { duration_seconds });
+                    workout.duration_seconds = duration_seconds;
+                    durationLine.textContent = formatDuration(duration_seconds);
+                    durationLine.style.cursor = 'pointer';
+                  } catch (err) {
+                    showToast('Failed to update duration. Try again.');
+                    durationLine.textContent = formatDuration(workout.duration_seconds);
+                    durationLine.style.cursor = 'pointer';
+                  }
+                });
+                cancelBtn.addEventListener('click', function(e) {
+                  e.stopPropagation();
+                  durationLine.textContent = formatDuration(workout.duration_seconds);
+                  durationLine.style.cursor = 'pointer';
+                });
+              });
+              card.appendChild(durationLine);
             }
 
             const deleteBtn = document.createElement('button');
