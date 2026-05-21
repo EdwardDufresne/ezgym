@@ -3748,6 +3748,29 @@
           t3_sets: t3Sets
         };
 
+        // D-09 (Phase 20): Open Complete Workout modal for duration confirmation before saving
+        const elapsedSeconds = workoutTimer.elapsedSeconds;
+        document.getElementById('complete-workout-duration-display').textContent =
+          'Workout duration: ' + formatDuration(elapsedSeconds);
+        document.getElementById('input-duration-minutes').value = Math.round(elapsedSeconds / 60);
+        document.getElementById('dialog-complete-workout').showModal();
+
+        // Confirmation and cancellation are handled via btn-confirm-complete-workout / btn-cancel-complete-workout
+        // (handlers wired below at module scope — use .onclick to avoid duplicate listeners)
+        await new Promise((resolve, reject) => {
+          document.getElementById('btn-confirm-complete-workout').onclick = () => {
+            document.getElementById('dialog-complete-workout').close();
+            const rawMinutes = parseInt(document.getElementById('input-duration-minutes').value, 10);
+            const minutes = isNaN(rawMinutes) ? Math.round(elapsedSeconds / 60) : rawMinutes;
+            payload.duration_seconds = minutes * 60;
+            resolve();
+          };
+          document.getElementById('btn-cancel-complete-workout').onclick = () => {
+            document.getElementById('dialog-complete-workout').close();
+            reject(new Error('cancelled'));
+          };
+        });
+
         const result = await postWorkout(payload);
         clearDraft();
         workoutTimer.stop(); // Reset elapsed timer when workout completes (Phase 20)
@@ -3769,9 +3792,15 @@
           setTimeout(() => openAdvanceWeekDialog(false), 300);
         }
       } catch (err) {
-        showToast('Workout could not be saved. Your progress is kept — try again.');
-        btn.disabled = false;
-        btn.textContent = 'Complete Workout';
+        if (err && err.message === 'cancelled') {
+          // User cancelled the Complete Workout modal — re-enable button, no toast
+          btn.disabled = false;
+          btn.textContent = 'Complete Workout';
+        } else {
+          showToast('Workout could not be saved. Your progress is kept — try again.');
+          btn.disabled = false;
+          btn.textContent = 'Complete Workout';
+        }
       }
     }
 
