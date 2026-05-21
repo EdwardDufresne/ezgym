@@ -1597,6 +1597,22 @@
     </div>
   </dialog>
 
+  <!-- Complete Workout Modal (Phase 20 D-09) — duration confirmation before saving -->
+  <dialog id="dialog-complete-workout" style="max-width:min(360px,90vw);padding:var(--space-lg);">
+    <div class="modal-content">
+      <h2>Complete Workout?</h2>
+      <p id="complete-workout-duration-display" style="color:var(--color-text-secondary);font-size:14px;margin-bottom:var(--space-md);"></p>
+      <div style="margin-bottom:var(--space-lg);">
+        <label for="input-duration-minutes" style="display:block;font-size:14px;color:var(--color-text-secondary);margin-bottom:var(--space-xs);">Adjust duration (minutes)</label>
+        <input id="input-duration-minutes" type="number" min="0" inputmode="numeric" style="width:100%;padding:var(--space-sm) var(--space-md);background:var(--color-bg);color:var(--color-text);border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:1rem;" />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--space-sm);">
+        <button id="btn-confirm-complete-workout" class="btn-primary" style="min-height:48px;">Complete Workout</button>
+        <button id="btn-cancel-complete-workout" class="btn-secondary">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Draft Recovery Modal — shown on app load if an unfinished workout draft is < 24h old (D-07/D-08) -->
   <dialog id="modal-draft-recovery">
     <div class="modal-content">
