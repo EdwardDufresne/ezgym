@@ -2482,7 +2482,10 @@
           t3b: { exercise: prescription.t3b.exercise, sets: [] },
           t3c: { added: false, exercise: null, savedToBlock: false, sets: [] },
           notes: '',
-          timerState: { remaining: 0, running: false, endTime: null }
+          timerState: { remaining: 0, running: false, endTime: null },
+          workoutTimerStartedAt: null,
+          workoutTimerPausedAccumulatedMs: 0,
+          workoutTimerRunning: false
         };
         saveDraft();
         startTimerPersistInterval(); // D-12/DATA-14: begin persisting timer state every 5s
@@ -3814,6 +3817,14 @@
       return m + ':' + s;
     }
 
+    function formatDuration(seconds) {
+      const totalMins = Math.floor(seconds / 60);
+      if (totalMins < 60) return totalMins + 'm';
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      return h + 'h ' + m + 'm';
+    }
+
     function createTimer(updateDisplay, onComplete) {
       let intervalId = null;
       let endTime = null;
@@ -3881,6 +3892,95 @@
         get remaining() { return remaining; },
         get running() { return running; },
         get endTime() { return endTime; }
+      };
+    }
+
+    function createElapsedTimer(updateDisplay) {
+      let intervalId = null;
+      let startedAt = null;    // epoch ms when timer last resumed
+      let accumulatedMs = 0;   // ms banked before current resume
+      let running = false;
+
+      function tick() {
+        if (!running) return;
+        const elapsed = Math.floor((accumulatedMs + (Date.now() - startedAt)) / 1000);
+        updateDisplay(elapsed);
+      }
+
+      function start() {
+        startedAt = Date.now();
+        accumulatedMs = 0;
+        running = true;
+        clearInterval(intervalId);
+        intervalId = setInterval(tick, 1000);
+        tick();
+      }
+
+      function pause() {
+        accumulatedMs += Date.now() - startedAt;
+        clearInterval(intervalId);
+        running = false;
+      }
+
+      function resume() {
+        startedAt = Date.now();
+        running = true;
+        clearInterval(intervalId);
+        intervalId = setInterval(tick, 1000);
+        tick();
+      }
+
+      function restore(state) {
+        // Rehydrate from draft; if running was true, resume counting.
+        accumulatedMs = state.accumulatedMs || 0;
+        running = false;
+        clearInterval(intervalId);
+        if (state.running && state.startedAt) {
+          // Add ms elapsed since the last saved startedAt to accumulated
+          accumulatedMs += Date.now() - state.startedAt;
+          startedAt = Date.now();
+          running = true;
+          intervalId = setInterval(tick, 1000);
+          tick();
+        } else if (state.startedAt) {
+          // Paused: just display the accumulated value
+          startedAt = state.startedAt;
+          const elapsed = Math.floor(accumulatedMs / 1000);
+          updateDisplay(elapsed);
+        }
+      }
+
+      function stop() {
+        clearInterval(intervalId);
+        running = false;
+        startedAt = null;
+        accumulatedMs = 0;
+        updateDisplay(0);
+      }
+
+      // Survive tab switch / app backgrounding
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          clearInterval(intervalId);
+        } else if (running) {
+          intervalId = setInterval(tick, 1000);
+          tick();
+        }
+      });
+
+      return {
+        start,
+        pause,
+        resume,
+        restore,
+        stop,
+        get elapsedSeconds() {
+          if (!running) return Math.floor(accumulatedMs / 1000);
+          return Math.floor((accumulatedMs + (Date.now() - startedAt)) / 1000);
+        },
+        get running() { return running; },
+        get startedAt() { return startedAt; },
+        get accumulatedMs() { return accumulatedMs; }
       };
     }
 
