@@ -1370,16 +1370,18 @@
           </div>
         </div>
       </details>
+      <details class="settings-details" id="details-edit-exercises" style="margin-bottom:var(--space-lg); display:none;">
+        <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">Edit Exercises</summary>
+        <div class="settings-section">
+          <div id="edit-exercises-container">
+            <p style="color:var(--color-text-secondary);font-size:var(--font-size-label);">Loading...</p>
+          </div>
+          <button id="btn-save-exercises" class="btn-primary" style="width:100%; min-height:44px; margin-top:var(--space-md);">Save exercises</button>
+        </div>
+      </details>
       <details class="settings-details" id="details-active-block" style="margin-bottom:var(--space-lg); display:none;">
         <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">Active Block</summary>
         <div class="settings-section">
-          <details id="edit-exercises-details" style="margin-bottom:var(--space-md);">
-            <summary style="cursor:pointer; list-style:none; font-size:var(--font-size-label); font-weight:var(--font-weight-semibold); color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; padding:var(--space-sm) 0;">Edit Exercises</summary>
-            <div id="edit-exercises-container">
-              <p style="color:var(--color-text-secondary);font-size:var(--font-size-label);">Loading...</p>
-            </div>
-            <button id="btn-save-exercises" class="btn-primary" style="width:100%; min-height:44px; margin-top:var(--space-md);">Save exercises</button>
-          </details>
           <div style="display:flex; flex-direction:column; gap:var(--space-sm); margin-top:var(--space-md);">
             <button id="btn-advance-week" class="btn-secondary" style="min-height:44px;">Advance week</button>
             <button id="btn-rewind-week" class="btn-secondary" style="min-height:44px;">Rewind week</button>
@@ -2507,6 +2509,8 @@
 
       if (prescription.t2a && !prescription.t2a.rest) {
         document.getElementById('section-t2a').style.display = '';
+        document.querySelector('#section-t2a .section-title').textContent =
+          (prescription.t2b && !prescription.t2b.skip) ? 'T2a Accessory' : 'T2 Accessory';
         renderT2aSection(prescription.t2a);
       } else {
         document.getElementById('section-t2a').style.display = 'none';
@@ -2911,7 +2915,7 @@
       t2bEl.style.display = '';
       const titleEl = document.getElementById('t2b-title');
       // Reuse .rm-pill CSS class (existing — no new CSS needed, D-08)
-      titleEl.textContent = 'T2b — Work Up to ' + t2b.find_rm + 'RM';
+      titleEl.textContent = (t2b.display_name ? t2b.display_name + ' — ' : '') + 'Work Up to ' + t2b.find_rm + 'RM';
       if (t2b.find_rm === 1) {
         const pill = document.createElement('span');
         pill.className = 'rm-pill';
@@ -4790,11 +4794,13 @@
         document.getElementById('settings-t2a-db-bench-input').value = b.t2a_tm_db_bench;
         document.getElementById('settings-t2a-db-ohp-input').value = b.t2a_tm_db_ohp;
         document.getElementById('details-active-block').style.display = '';
+        document.getElementById('details-edit-exercises').style.display = '';
         _summaryBlockId = appState.block.id;
         _summaryCurrentWeek = appState.block.current_week;
         renderEditExercisesSection(appState.block.id, appState.block);
       } else {
         document.getElementById('details-active-block').style.display = 'none';
+        document.getElementById('details-edit-exercises').style.display = 'none';
       }
       const showFab = localStorage.getItem('showFab') ?? 'true';
       document.getElementById('settings-fab-toggle').checked = showFab === 'true';
