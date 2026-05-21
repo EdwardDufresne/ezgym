@@ -1,35 +1,36 @@
 # Spike Wrap-Up Summary
 
-**Date:** 2026-05-18
-**Spikes processed:** 5
-**Feature areas:** Block Restart Flow, Advance Week, Workout Set Management
+**Date:** 2026-05-18, 2026-05-21
+**Spikes processed:** 9 total (8 prior + 1 new this session)
+**Feature areas:** T1 Work-Up Flow, Block Restart, Advance Week, Workout Set Management, Clear Exercise Slot
 **Skill output:** `./.claude/skills/spike-findings-ezgym/`
 
 ## Processed Spikes
 
-| # | Name | Type | Verdict | Feature Area |
-|---|------|------|---------|--------------|
-| 001 | restart-screen-ux | standard | VALIDATED ✓ | Block Restart Flow |
-| 002 | restart-with-new-tms | standard | VALIDATED ✓ | Block Restart Flow |
-| 003 | add-set-row | standard | PENDING | Workout Set Management |
-| 004 | advance-week-auto-modal | standard | VALIDATED ✓ | Advance Week |
-| 005 | force-advance-api | standard | VALIDATED ✓ | Advance Week |
+| # | Name | Verdict | Feature Area | Status |
+|---|------|---------|--------------|--------|
+| 001 | restart-screen-ux | VALIDATED | Block Restart | ✓ IMPLEMENTED |
+| 002 | restart-with-new-tms | VALIDATED | Block Restart | ✓ IMPLEMENTED |
+| 003 | add-set-row | VALIDATED | Workout Set Mgmt | ✓ IMPLEMENTED |
+| 004 | advance-week-auto-modal | VALIDATED | Advance Week | ✓ IMPLEMENTED |
+| 005 | force-advance-api | VALIDATED | Advance Week | ✓ IMPLEMENTED |
+| 001-work-up | work-up-rm-ux | VALIDATED | T1 Work-Up Flow | ✓ IMPLEMENTED |
+| 002-corrections | program-table-corrections | VALIDATED | T1 Work-Up Flow | ✓ IMPLEMENTED |
+| 003-drop-linkage | drop-weight-rm-linkage | VALIDATED | T1 Work-Up Flow | ✓ IMPLEMENTED |
+| 007 | clear-exercise-slot | VALIDATED | Clear Exercise Slot | ○ PENDING |
 
 ## Key Findings
 
-**Block Restart Flow (001, 002)**
-- Entry: Settings → Danger Zone. Two-step confirm (button → `<dialog>`) is the right friction level.
-- Backend requires explicit TMs in `BlockRestart` Pydantic model — no silent copy fallback.
-- `apiFetch` (not `apiWrite`) for the restart call — must fail loudly offline.
-- T2a weights editable alongside T1 TMs. Exercise selections carry forward silently.
+### Session 2026-05-21 (spike 007)
+- Frontend `if (val)` save guard actively blocks empty string — the primary blocker preventing slot clearing
+- Backend `ExerciseUpdate` model already handles `""` correctly (passes `if v is not None` filter) — no model changes needed
+- T3A/T3B DB defaults are non-blank real exercise names — "blank = suppress" is safe for existing blocks
+- T3A and T3B can be suppressed independently; `renderT3Section` must check `skip` flags per sub-section
+- 5 discrete code changes identified across 2 files: `prescription.py` (×2) and `frontend/index.html` (×3)
 
-**Advance Week (004, 005)**
-- Auto-modal after day 4 is the right trigger (matches PR modal flow). 300ms `setTimeout` delay.
-- Next-week preview (T1 RM target + T2a reps/sets/pct) derived entirely client-side from static prescription tables — no extra API call.
-- "Advance week" in Manage Block = always force mode. Warning shown for incomplete days, not a block.
-- Backend: `?force=true` query param on `PUT /advance-week` bypasses 4-day guard. 4-line change. 69/69 tests pass.
-
-**Workout Set Management (003)**
-- Pattern validated in prototype: `insertBefore(newRow, addBtn)` keeps button anchored at bottom.
-- T3 superset requires scoped sub-block containers — T3a and T3b have independent add buttons.
-- Spike verdict PENDING (awaiting user test in real workout context).
+### Session 2026-05-18 (spikes 001–005, 001-work-up, 002-corrections, 003-drop-linkage)
+- T1_TABLE week 6 has `find_rm=1` — must be `None` (pure rest, no T1 section)
+- Star toggle is the right RM identification mechanism (not auto-detect)
+- No formula changes needed for drop weights — only data source changes
+- set_type 'work_up' needed for non-RM work-up rows (backward-compatible)
+- advance-week.md T1_TABLE client constant updated (week 6: null not 1)

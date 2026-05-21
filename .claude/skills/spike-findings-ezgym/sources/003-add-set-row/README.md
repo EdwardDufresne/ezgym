@@ -3,7 +3,7 @@ spike: "003"
 name: add-set-row
 type: standard
 validates: "Given a workout section with existing sets, when user taps '+ Add set' at the bottom, then a new set row appears pre-filled with the last set's weight and reps, using visual treatment consistent with existing set rows"
-verdict: PENDING
+verdict: VALIDATED
 related: []
 tags: [ux, workout, sets, active-workout]
 ---
@@ -61,4 +61,13 @@ Toast confirms each add with weight/reps copied.
 
 ## Results
 
-PENDING — awaiting user interaction with prototype.
+VALIDATED ✓ — User confirmed the prototype feels right.
+
+- Dashed-border button treatment is visually clear without being distracting
+- Pre-fill from last set's weight/reps is the correct default behavior
+- Scoped T3 sub-block buttons (independent T3a / T3b add rows) feel correct
+- Focus-on-weight-input after add is a useful micro-interaction
+- `insertBefore(newRow, addBtn)` keeps button anchored at bottom — pattern is solid
+- `renumberSets()` on delete works correctly alongside add-set numbering
+
+**Applies to:** T1 Drop Sets, T2a, T3a sub-block, T3b sub-block. Does NOT apply to warmup (trailing empty row by prescription) or RM section (single-set special input).

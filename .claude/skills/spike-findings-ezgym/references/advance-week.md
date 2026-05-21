@@ -106,7 +106,9 @@ The T1 and T2a tables are static program constants — derive the preview entire
 ```js
 // Mirror of prescription.py T1_TABLE (find_rm by week)
 const T1_TABLE = {
-  1:10, 2:8, 3:6, 4:4, 5:2, 6:1, 7:6, 8:4, 9:2, 10:5, 11:3, 12:1
+  1:10, 2:8, 3:6, 4:4, 5:2,
+  6: null,  // week 6 = pure rest — no T1 RM (corrected per spike 002-program-table-corrections)
+  7:6, 8:4, 9:2, 10:5, 11:3, 12:1
 };
 // Mirror of prescription.py T2A_TABLE
 const T2A_TABLE = {
