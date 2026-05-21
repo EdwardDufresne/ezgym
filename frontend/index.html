@@ -5034,6 +5034,58 @@
               card.appendChild(dateLine);
             }
 
+            // D-14 (Phase 20): Duration line — only shown when duration_seconds is recorded
+            if (workout.duration_seconds != null) {
+              const durationLine = document.createElement('p');
+              durationLine.className = 'block-card-line';
+              durationLine.textContent = formatDuration(workout.duration_seconds);
+              durationLine.style.cursor = 'pointer';
+              durationLine.addEventListener('click', function(event) {
+                event.stopPropagation();
+                // Switch to inline edit mode
+                durationLine.textContent = '';
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.min = '0';
+                input.inputMode = 'numeric';
+                input.value = Math.round(workout.duration_seconds / 60);
+                input.style.cssText = 'width:5rem;padding:2px var(--space-xs);background:var(--color-bg);color:var(--color-text);border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:0.875rem;';
+                const saveBtn = document.createElement('button');
+                saveBtn.textContent = 'Save';
+                saveBtn.className = 'btn-secondary';
+                saveBtn.style.cssText = 'margin-left:var(--space-xs);padding:2px var(--space-sm);font-size:0.75rem;min-height:0;';
+                const cancelBtn = document.createElement('button');
+                cancelBtn.textContent = 'Cancel';
+                cancelBtn.style.cssText = 'margin-left:var(--space-xs);padding:2px var(--space-sm);font-size:0.75rem;min-height:0;background:none;border:none;color:var(--color-text-secondary);cursor:pointer;';
+                durationLine.appendChild(input);
+                durationLine.appendChild(saveBtn);
+                durationLine.appendChild(cancelBtn);
+                input.focus();
+                saveBtn.addEventListener('click', async function(e) {
+                  e.stopPropagation();
+                  const rawMin = parseInt(input.value, 10);
+                  const minutes = isNaN(rawMin) ? Math.round(workout.duration_seconds / 60) : rawMin;
+                  const duration_seconds = minutes * 60;
+                  try {
+                    await apiWrite('/api/v1/workouts/' + workout.id + '/duration', 'PATCH', { duration_seconds });
+                    workout.duration_seconds = duration_seconds;
+                    durationLine.textContent = formatDuration(duration_seconds);
+                    durationLine.style.cursor = 'pointer';
+                  } catch (err) {
+                    showToast('Failed to update duration. Try again.');
+                    durationLine.textContent = formatDuration(workout.duration_seconds);
+                    durationLine.style.cursor = 'pointer';
+                  }
+                });
+                cancelBtn.addEventListener('click', function(e) {
+                  e.stopPropagation();
+                  durationLine.textContent = formatDuration(workout.duration_seconds);
+                  durationLine.style.cursor = 'pointer';
+                });
+              });
+              card.appendChild(durationLine);
+            }
+
             const deleteBtn = document.createElement('button');
             deleteBtn.className = 'btn-icon';
             deleteBtn.setAttribute('aria-label', 'Delete workout entry');
