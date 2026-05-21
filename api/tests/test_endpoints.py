@@ -1144,3 +1144,62 @@ class TestDeleteWorkout:
         """DELETE /workouts/99999 returns 404 for a non-existent workout."""
         r = client.delete("/api/v1/workouts/99999")
         assert r.status_code == 404
+
+
+# ===========================================================================
+# Phase 20: duration_seconds schema, migration, persistence, and PATCH endpoint
+# ===========================================================================
+
+class TestDurationSecondsSchema:
+    """Task 1: duration_seconds column exists in the workouts table schema."""
+
+    def test_duration_seconds_column_exists_in_fresh_db(self, temp_db):
+        """A fresh DB (created from schema.sql) has a duration_seconds column on workouts."""
+        import sqlite3
+        conn = sqlite3.connect(temp_db)
+        try:
+            rows = conn.execute("PRAGMA table_info(workouts)").fetchall()
+            col_names = [row[1] for row in rows]
+            assert "duration_seconds" in col_names, (
+                f"duration_seconds not found in workouts columns: {col_names}"
+            )
+        finally:
+            conn.close()
+
+    def test_duration_seconds_is_nullable(self, temp_db):
+        """duration_seconds column on workouts is nullable (no NOT NULL constraint)."""
+        import sqlite3
+        conn = sqlite3.connect(temp_db)
+        try:
+            rows = conn.execute("PRAGMA table_info(workouts)").fetchall()
+            # row format: (cid, name, type, notnull, dflt_value, pk)
+            duration_col = next((row for row in rows if row[1] == "duration_seconds"), None)
+            assert duration_col is not None, "duration_seconds column not found"
+            # notnull == 0 means nullable
+            assert duration_col[3] == 0, "duration_seconds should be nullable (notnull=0)"
+        finally:
+            conn.close()
+
+    def test_migrate_workouts_columns_is_idempotent(self, temp_db):
+        """Calling _migrate_workouts_columns twice does not raise an error."""
+        import importlib
+        import db as db_module
+        importlib.reload(db_module)
+        conn = db_module.get_connection()
+        try:
+            # First call: adds column (or passes if already present after init_db)
+            db_module._migrate_workouts_columns(conn)
+            # Second call: must not raise (column already exists)
+            db_module._migrate_workouts_columns(conn)
+        finally:
+            conn.close()
+
+    def test_select_duration_seconds_from_workouts_succeeds(self, temp_db):
+        """SELECT duration_seconds FROM workouts succeeds without OperationalError."""
+        import sqlite3
+        conn = sqlite3.connect(temp_db)
+        try:
+            # Should not raise sqlite3.OperationalError
+            conn.execute("SELECT duration_seconds FROM workouts").fetchall()
+        finally:
+            conn.close()
