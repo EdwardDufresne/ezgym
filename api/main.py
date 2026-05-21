@@ -30,7 +30,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 import prescription
@@ -180,6 +180,12 @@ class WorkoutCreate(BaseModel):
     t1_sets: list[dict] = []
     t2a_sets: list[dict] = []
     t3_sets: list[dict] = []
+
+
+class WorkoutDurationUpdate(BaseModel):
+    """Request body for PATCH /api/v1/workouts/{id}/duration (D-10)."""
+
+    duration_seconds: int
 
 
 class BlockRestart(BaseModel):
@@ -974,6 +980,28 @@ def put_set(type: str, id: int, body: SetUpdate) -> dict:
         if "not found" in str(exc):
             raise HTTPException(status_code=404, detail="set not found") from exc
         raise
+
+
+@app.patch(f"{API_PREFIX}/workouts/{{id}}/duration")
+def patch_workout_duration(id: int, body: WorkoutDurationUpdate) -> Response:
+    """D-10: Update duration_seconds for an existing workout (post-save inline edit).
+
+    Returns HTTP 204 on success, HTTP 404 if the workout does not exist.
+    Uses parameterized queries throughout (T-20-02).
+    """
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT id FROM workouts WHERE id = ?", (id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="workout not found")
+        conn.execute(
+            "UPDATE workouts SET duration_seconds = ? WHERE id = ?",
+            (body.duration_seconds, id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return Response(status_code=204)
 
 
 @app.delete(f"{API_PREFIX}/sets/{{type}}/{{id}}")
