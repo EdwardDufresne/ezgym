@@ -94,7 +94,7 @@ Plans:
 | 14. Bug Fixes & Quick Wins | v1.2 | 2/2 | ✅ Complete | 2026-05-20 |
 | 15. Settings & UX Polish | v1.2 | 4/4 | ✅ Complete | 2026-05-20 |
 | 16. PWA Installability Fix | v1.2 | 1/1 | Complete   | 2026-05-20 |
-| 17. View Progression Button Color | v1.2 | 0/1 | 🔲 Planned | — |
+| 17. View Progression Button Color | v1.2 | 1/1 | Complete   | 2026-05-21 |
 | 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 0/2 | 🔲 Planned | — |
 | 19. T2b Working Sets Display | v1.2 | 0/? | 🔲 Planned | — |
 | 20. Workout Timer | v1.2 | 0/? | 🔲 Planned | — |
@@ -136,7 +136,7 @@ Plans:
 
 **Goal:** Match the View Progression button color and style to the Block History and View PRs buttons for visual consistency.
 **Depends on:** Phase 16
-**Plans:** 1 plan
+**Plans:** 1/1 plans complete
 
 Items:
 - The View Progression button should use the same color/style as the Block History and View PRs buttons
@@ -144,7 +144,7 @@ Items:
 Plans:
 
 **Wave 1**
-- [ ] 17-01-PLAN.md — Switch View progress button to btn-secondary styling (matches View PRs / Block History)
+- [x] 17-01-PLAN.md — Switch View progress button to btn-secondary styling (matches View PRs / Block History)
 
 ---
 
