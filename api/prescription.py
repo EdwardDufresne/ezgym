@@ -418,7 +418,7 @@ def build_prescription(week: int, day: int, block: dict) -> dict:
         t2b_payload = {
             "find_rm": t2b_find_rm,
             "exercise": t2b_exercise_col,
-            "display_name": block.get(t2b_exercise_col, ""),
+            "display_name": block.get(t2b_exercise_col) or EXERCISE_DEFAULTS.get(f"t2b_{lift}", ""),
         }
 
     # --- T3C lookup (no new prescription table — reuses T3_TABLE per D-14) ---
