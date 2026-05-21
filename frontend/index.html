@@ -798,6 +798,39 @@
     }
 
     /* ============================
+       8b. WORKOUT TIMER BAR (Phase 20)
+       ============================ */
+    #workout-timer-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: var(--space-sm) var(--space-md);
+      background-color: var(--color-bg);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    #workout-timer-display {
+      font-size: 1.25rem;
+      font-weight: var(--font-weight-semibold);
+      font-variant-numeric: tabular-nums;
+      color: var(--color-text);
+    }
+
+    #btn-workout-timer-pause {
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      background-color: var(--color-accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: var(--font-size-label);
+    }
+
+    /* ============================
        9. MODALS
        ============================ */
     dialog::backdrop {
@@ -1229,6 +1262,12 @@
       <div class="workout-header">
         <button id="btn-workout-back" class="btn-back">&#8592; Back</button>
         <h2 id="workout-title">Week X &#8212; Lift Day</h2>
+      </div>
+
+      <!-- Workout Timer Bar (Phase 20) -->
+      <div id="workout-timer-bar">
+        <span id="workout-timer-display">0:00</span>
+        <button id="btn-workout-timer-pause" aria-label="Pause workout timer">Pause</button>
       </div>
 
       <div id="workout-sections">
@@ -2736,6 +2775,18 @@
           saveDraft();
         });
       });
+
+      const completeBtn = document.createElement('button');
+      completeBtn.className = 'btn-complete-set';
+      completeBtn.setAttribute('aria-label', 'Mark set complete');
+      completeBtn.textContent = '✓';
+      completeBtn.addEventListener('click', () => {
+        row.classList.toggle('set-row--complete');
+        if (!workoutTimer.running && workoutTimer.elapsedSeconds === 0 && workoutTimer.accumulatedMs === 0) {
+          workoutTimer.start();
+        }
+      });
+      row.appendChild(completeBtn);
 
       const starBtn = document.createElement('button');
       starBtn.className = 'btn-star' + (set.isRM ? ' active' : '');
