@@ -162,10 +162,13 @@ Items:
 Plans:
 
 **Wave 1**
-- [ ] 018-01-PLAN.md — API: T2b display_name fallback to EXERCISE_DEFAULTS in build_prescription()
+- [x] 018-01-PLAN.md — API: T2b display_name fallback to EXERCISE_DEFAULTS in build_prescription()
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 018-02-PLAN.md — Frontend: T2b title with name, T2a label toggle, Edit Exercises top-level collapsible
+- [x] 018-02-PLAN.md — Frontend: T2b title with name, T2a label toggle, Edit Exercises top-level collapsible
+
+**Wave 3** *(design amendment from UAT)*
+- [ ] 018-03-PLAN.md — Frontend: T2b/T1 exercise name inside section body (T2a pattern); generic banners
 
 ---
 
