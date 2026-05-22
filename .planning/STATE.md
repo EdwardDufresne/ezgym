@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Supplemental Lift Customization
 status: ready_to_plan
-last_updated: "2026-05-22T00:50:01.877Z"
+last_updated: "2026-05-22T23:17:18.409Z"
 progress:
-  total_phases: 12
+  total_phases: 11
   completed_phases: 7
   total_plans: 22
-  completed_plans: 18
-  percent: 58
+  completed_plans: 19
+  percent: 64
 ---
 
 # JT2.0 Tracker — Project State
@@ -33,14 +33,14 @@ progress:
 - [x] Phase 12 execution — T1 Drop Set Count Audit
 - [x] v1.1 milestone archived (2026-05-19)
 
-**Progress:** [██████████] 100%
+**Progress:** [█████████░] 86%
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 20 — workout timer
+**Current focus:** Phase 21 — remove-t2b-exercise-assignment
 
 ## Key Artifacts
 
@@ -82,6 +82,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - Parametrized reference dict pattern for prescription table regression testing
 - Client-side T1/T2A table constants in frontend must be kept in sync with prescription.py
 - T2b columns default to empty string; T3C columns default to NULL — distinguishes unconfigured from empty
+- T2b skip condition extended to cover blank exercise column — no EXERCISE_DEFAULTS fallback for T2b display_name (21-01)
 - EXERCISE_DEFAULTS uses 'if v' guard to skip T3C empty-list slots (prevents KeyError)
 - T2B_TABLE uses find_rm-only keys (no TM, no drop-set keys) — working sets at RM weight per D-04
 - updateT2bWorkingSection hides section-t2b-working (display=none) in locked state — enables markSectionComplete skip-when-hidden behavior
@@ -115,4 +116,4 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - Style day buttons as primary CTAs on home screen → `.day-btn` accent styling applied
 - Remove supersetting mentions from T3 section → 6 string replacements; 0 superset references remain
 
-*Last updated: 2026-05-20 — Phase 15 plan 03 executed: Settings collapsible sections*
+*Last updated: 2026-05-22 — Phase 21 plan 01 executed: T2b skip-when-blank logic in prescription.py*
