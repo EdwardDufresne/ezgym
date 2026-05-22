@@ -2658,7 +2658,7 @@
     }
 
     function makeSetRow(setNumber, weightVal, repsVal, options) {
-      // options: { weightReadonly, noWeight, noRpe, isNordic, setIndex }
+      // options: { weightReadonly, noWeight, noRpe, isNordic, setIndex, editableDefault }
       const row = document.createElement('div');
       row.className = 'set-row';
 
@@ -2673,7 +2673,9 @@
         weightInput.inputMode = 'decimal';
         weightInput.className = 'input-weight';
         weightInput.placeholder = 'lbs';
-        if (weightVal !== null && weightVal !== undefined) {
+        if (options.editableDefault === true && weightVal !== null && weightVal !== undefined) {
+          makeEditableDefault(weightInput).setDefault(weightVal);
+        } else if (weightVal !== null && weightVal !== undefined) {
           weightInput.value = weightVal;
         }
         row.appendChild(weightInput);
