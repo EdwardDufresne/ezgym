@@ -218,11 +218,14 @@ Plans:
 ### Phase 999.6: Remove T2b Exercise Assignment (BACKLOG)
 
 **Goal:** Allow users to blank out a T2b exercise assignment in the Edit Exercises section, reverting that day to a T2b-absent state. Currently there is no way to remove a T2b selection once set. Blanking a T2b slot should also remove that section from the workout page for all future workouts.
-**Requirements:** TBD
-**Plans:** 0 plans
+**Requirements:** TBD (backlog phase — no formal REQ-IDs)
+**Plans:** 2 plans
 
 Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+
+**Wave 1** *(parallel — disjoint files: api/prescription.py vs frontend/index.html)*
+- [ ] 999.6-01-PLAN.md — Backend: T2b prescription skip when exercise_t2b column is blank
+- [ ] 999.6-02-PLAN.md — Frontend: "— none —" option in Edit Exercises dropdowns + save-guard fix
 
 ---
 
