@@ -217,15 +217,19 @@ Plans:
 
 ### Phase 999.6: Remove T2b Exercise Assignment (BACKLOG)
 
-**Goal:** Allow users to blank out a T2b exercise assignment in the Edit Exercises section, reverting that day to a T2b-absent state. Currently there is no way to remove a T2b selection once set. Blanking a T2b slot should also remove that section from the workout page for all future workouts.
+**Goal:** Allow users to blank out optional supplemental exercise assignments (T2b, T3A, T3B) in the Edit Exercises section, reverting that slot to an absent state. Currently there is no way to remove a selection once set. Blanking an optional slot should also remove that section from the workout page for all future workouts. T3C clearability is deferred pending verification that "" vs NULL suppression is safe.
 **Requirements:** TBD (backlog phase — no formal REQ-IDs)
-**Plans:** 2 plans
+**Plans:** 4 plans
 
 Plans:
 
 **Wave 1** *(parallel — disjoint files: api/prescription.py vs frontend/index.html)*
 - [ ] 999.6-01-PLAN.md — Backend: T2b prescription skip when exercise_t2b column is blank
-- [ ] 999.6-02-PLAN.md — Frontend: "— none —" option in Edit Exercises dropdowns + save-guard fix
+- [ ] 999.6-02-PLAN.md — Frontend: "— none —" option for T2b/T3A/T3B dropdowns + save-guard fix
+
+**Wave 2** *(blocked on Wave 1 — shared files)*
+- [ ] 999.6-03-PLAN.md — Backend: T3A/T3B prescription skip-or-set pattern (depends on 999.6-01)
+- [ ] 999.6-04-PLAN.md — Frontend: renderT3Section skip-flag handler + outer guard (depends on 999.6-02, 999.6-03)
 
 ---
 
