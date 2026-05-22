@@ -98,6 +98,9 @@ Plans:
 | 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 3/3 | Complete    | 2026-05-21 |
 | 19. T2b Working Sets Display | v1.2 | 0/? | 🔲 Planned | — |
 | 20. Workout Timer | v1.2 | 3/3 | Complete   | 2026-05-21 |
+| 21. Remove T2b Exercise Assignment | v1.2 | 0/4 | 🔲 Planned | — |
+| 22. Workout Stopwatch Pause Button Fix | v1.2 | 0/? | 🔲 Planned | — |
+| 23. Editable Workout Duration Display | v1.2 | 0/? | 🔲 Planned | — |
 
 ### Phase 15: Settings & UX Polish
 
@@ -211,44 +214,44 @@ Plans:
 
 ---
 
-## Backlog
-
-- **Clear T2b exercise slot in Edit Exercises** — Allow users to blank out a T2b exercise assignment so the day reverts to T2b-absent state. Currently Edit Exercises has no way to remove a T2b selection once set. Required to support the T2a label toggle (T2a Accessory ↔ T2 Accessory) and to test that behavior.
-
-### Phase 999.6: Remove T2b Exercise Assignment (BACKLOG)
+### Phase 21: Remove T2b Exercise Assignment
 
 **Goal:** Allow users to blank out optional supplemental exercise assignments (T2b, T3A, T3B) in the Edit Exercises section, reverting that slot to an absent state. Currently there is no way to remove a selection once set. Blanking an optional slot should also remove that section from the workout page for all future workouts. T3C clearability is deferred pending verification that "" vs NULL suppression is safe.
-**Requirements:** TBD (backlog phase — no formal REQ-IDs)
+**Depends on:** Phase 20
 **Plans:** 4 plans
 
 Plans:
 
 **Wave 1** *(parallel — disjoint files: api/prescription.py vs frontend/index.html)*
-- [ ] 999.6-01-PLAN.md — Backend: T2b prescription skip when exercise_t2b column is blank
-- [ ] 999.6-02-PLAN.md — Frontend: "— none —" option for T2b/T3A/T3B dropdowns + save-guard fix
+- [ ] 21-01-PLAN.md — Backend: T2b prescription skip when exercise_t2b column is blank
+- [ ] 21-02-PLAN.md — Frontend: "— none —" option for T2b/T3A/T3B dropdowns + save-guard fix
 
 **Wave 2** *(blocked on Wave 1 — shared files)*
-- [ ] 999.6-03-PLAN.md — Backend: T3A/T3B prescription skip-or-set pattern (depends on 999.6-01)
-- [ ] 999.6-04-PLAN.md — Frontend: renderT3Section skip-flag handler + outer guard (depends on 999.6-02, 999.6-03)
+- [ ] 21-03-PLAN.md — Backend: T3A/T3B prescription skip-or-set pattern (depends on 21-01)
+- [ ] 21-04-PLAN.md — Frontend: renderT3Section skip-flag handler + outer guard (depends on 21-02, 21-03)
 
 ---
 
-### Phase 999.2: Workout Stopwatch Pause Button Not Visible (BACKLOG)
+### Phase 22: Workout Stopwatch Pause Button Fix
 
 **Goal:** Fix bug where the pause button does not appear on the workout stopwatch after the timer has been started.
-**Requirements:** TBD
+**Depends on:** Phase 20
 **Plans:** 0 plans
 
 Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+- [ ] TBD
 
 ---
 
-### Phase 999.1: Editable Workout Duration Display (BACKLOG)
+### Phase 23: Editable Workout Duration Display
 
 **Goal:** Replace the "Adjust duration (minutes)" input at the end of workout with a live elapsed-time display that is also directly editable — up/down arrows for incremental changes plus free-text input for manual entry.
-**Requirements:** TBD
+**Depends on:** Phase 20
 **Plans:** 0 plans
 
 Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+- [ ] TBD
+
+---
+
+## Backlog
