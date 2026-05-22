@@ -1,7 +1,8 @@
 ---
 phase: 19
 slug: t2b-working-sets-display
-status: draft
+status: approved
+reviewed_at: 2026-05-22T00:00:00Z
 shadcn_initialized: false
 preset: none
 created: 2026-05-22
