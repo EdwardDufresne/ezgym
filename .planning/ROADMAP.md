@@ -98,7 +98,7 @@ Plans:
 | 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 3/3 | Complete    | 2026-05-21 |
 | 19. T2b Working Sets Display | v1.2 | 0/1 | 🔲 Planned | — |
 | 20. Workout Timer | v1.2 | 3/3 | Complete   | 2026-05-21 |
-| 21. Remove T2b Exercise Assignment | v1.2 | 4/4 | Complete   | 2026-05-22 |
+| 21. Remove T2b Exercise Assignment | v1.2 | 4/4 | Complete    | 2026-05-22 |
 | 22. Workout Stopwatch Pause Button Fix | v1.2 | 0/? | 🔲 Planned | — |
 | 23. Editable Workout Duration Display | v1.2 | 0/? | 🔲 Planned | — |
 
