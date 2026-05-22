@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Supplemental Lift Customization
 status: ready_to_plan
-last_updated: "2026-05-22T23:17:18.409Z"
+last_updated: "2026-05-22T23:19:42.858Z"
 progress:
   total_phases: 11
   completed_phases: 7
   total_plans: 22
-  completed_plans: 19
+  completed_plans: 20
   percent: 64
 ---
 
@@ -91,6 +91,8 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - Settings collapsibles use .settings-details CSS class (not IDs) so all 4 sections share one triangle rule set; h3 elements removed, heading text in summary elements
 - renderSettings() no longer returns early when appState.block is null — Display/About sections work without an active block; Active Block section shown/hidden based on appState.block
 - _summaryBlockId and _summaryCurrentWeek set from appState.block in renderSettings() so rewind/restart handlers work when Settings opened without prior View Progress visit
+- T3C excluded from isOptional clear-slot feature — T3C uses NULL absent-state signal; '' suppression path unverified in prescription.py (21-02)
+- REQUIRED_EXERCISE_SLOTS allowlist (T1 + T2a keys) gates save guard so optional slots send "" to API while required slots skip blank (21-02)
 
 ## Roadmap Evolution
 
@@ -116,4 +118,4 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - Style day buttons as primary CTAs on home screen → `.day-btn` accent styling applied
 - Remove supersetting mentions from T3 section → 6 string replacements; 0 superset references remain
 
-*Last updated: 2026-05-22 — Phase 21 plan 01 executed: T2b skip-when-blank logic in prescription.py*
+*Last updated: 2026-05-22 — Phase 21 plan 02 executed: "— none —" option + REQUIRED_EXERCISE_SLOTS save guard in frontend*
