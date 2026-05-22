@@ -17,10 +17,10 @@ The program spans 12 weeks across two 6-week blocks. Each block contains 4 train
 
 User logs sets, app calculates prescribed weights, tracks PRs automatically. Works offline if server unavailable. Resumes seamlessly when reconnected.
 
-## Current State (v1.2 in progress — Phase 18 complete, 2026-05-21)
+## Current State (v1.2 in progress — Phase 21 complete, 2026-05-22)
 
 - **Codebase:** ~6,823 LOC (Python FastAPI API + vanilla JS/HTML frontend)
-- **Tests:** 233 parametrized pytest cases (endpoints + prescription logic, full week-by-week table coverage)
+- **Tests:** 312 parametrized pytest cases (endpoints + prescription logic, full week-by-week table coverage)
 - **Hosting:** EZServer (home) → VPS Traefik → lift.dufresne.fun
 - **Status:** v1.1 shipped; all prescription tables Lefever-verified with regression test suites
 
@@ -135,4 +135,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-*Last updated: 2026-05-21 — Phase 18 complete (T2b/T1 exercise names as h4 sub-headers inside section bodies; T2b banner generic)*
+*Last updated: 2026-05-22 — Phase 21 complete (clearable optional exercise slots: T2b/T3A/T3B skip-when-blank backend + "— none —" frontend UI)*
