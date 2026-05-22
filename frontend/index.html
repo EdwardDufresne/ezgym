@@ -1138,6 +1138,8 @@
       color: #fca5a5;
       cursor: pointer;
     }
+
+    select.is-none { color: var(--color-text-secondary); font-style: italic; }
   </style>
 </head>
 <body>
@@ -2402,8 +2404,9 @@
 
       // No predefined options → custom-only field: skip the select entirely.
       const customOnly = exercises.length === 0;
+      const isOptional = slot.startsWith('t2b_') || slot.startsWith('t3a_') || slot.startsWith('t3b_');
       const isCustom = !customOnly && currentValue && !exercises.includes(currentValue);
-      const effectiveValue = isCustom ? '__custom__' : (currentValue || exercises[0] || '');
+      const effectiveValue = isCustom ? '__custom__' : (currentValue || (isOptional ? '' : (exercises[0] || '')));
 
       const customInput = document.createElement('input');
       customInput.type = 'text';
@@ -2415,6 +2418,13 @@
         const select = document.createElement('select');
         select.id = idPrefix + slot;
         select.dataset.slot = slot;
+        if (isOptional) {
+          const noneOpt = document.createElement('option');
+          noneOpt.value = '';
+          noneOpt.textContent = '— none —';
+          if (effectiveValue === '') noneOpt.selected = true;
+          select.appendChild(noneOpt);
+        }
         exercises.forEach(ex => {
           const opt = document.createElement('option');
           opt.value = ex;
@@ -2427,6 +2437,11 @@
         customOpt.textContent = 'Custom…';
         if (isCustom) customOpt.selected = true;
         select.appendChild(customOpt);
+
+        const updateNoneStyle = () => select.classList.toggle('is-none', select.value === '');
+        updateNoneStyle();
+        select.addEventListener('change', updateNoneStyle);
+
         group.appendChild(select);
 
         customInput.style.display = isCustom ? '' : 'none';
