@@ -96,7 +96,7 @@ Plans:
 | 16. PWA Installability Fix | v1.2 | 1/1 | Complete   | 2026-05-20 |
 | 17. View Progression Button Color | v1.2 | 1/1 | Complete    | 2026-05-21 |
 | 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 3/3 | Complete    | 2026-05-21 |
-| 19. T2b Working Sets Display | v1.2 | 0/? | 🔲 Planned | — |
+| 19. T2b Working Sets Display | v1.2 | 0/1 | 🔲 Planned | — |
 | 20. Workout Timer | v1.2 | 3/3 | Complete   | 2026-05-21 |
 | 21. Remove T2b Exercise Assignment | v1.2 | 4/4 | Complete   | 2026-05-22 |
 | 22. Workout Stopwatch Pause Button Fix | v1.2 | 0/? | 🔲 Planned | — |
@@ -179,13 +179,15 @@ Plans:
 
 **Goal:** T2b working sets on the mid-workout page use the same display logic as T1 working sets.
 **Depends on:** Phase 18
-**Plans:** 0 plans
+**Plans:** 1 plan
 
 Items:
 - T2b working sets on the mid-workout page should use the same logic as T1 working sets for rendering/display
 
 Plans:
-- [ ] TBD
+
+**Wave 1**
+- [ ] 19-01-PLAN.md — Frontend: add editableDefault option to makeSetRow + wire updateT2bWorkingSection (editableDefault + makeAddSetRow)
 
 ---
 
