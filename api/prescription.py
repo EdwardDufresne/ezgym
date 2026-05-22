@@ -412,13 +412,13 @@ def build_prescription(week: int, day: int, block: dict) -> dict:
     t2b_row = T2B_TABLE[week]
     t2b_find_rm = t2b_row["find_rm"]
     t2b_exercise_col = f"exercise_t2b_{lift}"
-    if t2b_find_rm is None:
+    if t2b_find_rm is None or not block.get(t2b_exercise_col):
         t2b_payload = {"skip": True}
     else:
         t2b_payload = {
             "find_rm": t2b_find_rm,
             "exercise": t2b_exercise_col,
-            "display_name": block.get(t2b_exercise_col) or EXERCISE_DEFAULTS.get(f"t2b_{lift}", ""),
+            "display_name": block.get(t2b_exercise_col),
         }
 
     # --- T3C lookup (no new prescription table — reuses T3_TABLE per D-14) ---
