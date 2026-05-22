@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Supplemental Lift Customization
 status: ready_to_plan
-last_updated: "2026-05-22T23:19:42.858Z"
+last_updated: "2026-05-22T23:35:00.000Z"
 progress:
   total_phases: 11
   completed_phases: 7
   total_plans: 22
-  completed_plans: 20
+  completed_plans: 21
   percent: 64
 ---
 
@@ -33,7 +33,7 @@ progress:
 - [x] Phase 12 execution — T1 Drop Set Count Audit
 - [x] v1.1 milestone archived (2026-05-19)
 
-**Progress:** [█████████░] 86%
+**Progress:** [██████████] 95%
 
 ## Project Reference
 
@@ -93,6 +93,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - _summaryBlockId and _summaryCurrentWeek set from appState.block in renderSettings() so rewind/restart handlers work when Settings opened without prior View Progress visit
 - T3C excluded from isOptional clear-slot feature — T3C uses NULL absent-state signal; '' suppression path unverified in prescription.py (21-02)
 - REQUIRED_EXERCISE_SLOTS allowlist (T1 + T2a keys) gates save guard so optional slots send "" to API while required slots skip blank (21-02)
+- T3A/T3B skip-or-set pattern: blank exercise column sets skip:True; non-blank sets display_name from column value; no EXERCISE_DEFAULTS fallback (21-03)
 
 ## Roadmap Evolution
 
@@ -118,4 +119,4 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 - Style day buttons as primary CTAs on home screen → `.day-btn` accent styling applied
 - Remove supersetting mentions from T3 section → 6 string replacements; 0 superset references remain
 
-*Last updated: 2026-05-22 — Phase 21 plan 02 executed: "— none —" option + REQUIRED_EXERCISE_SLOTS save guard in frontend*
+*Last updated: 2026-05-22 — Phase 21 plan 03 executed: T3A/T3B skip-or-set pattern in build_prescription()*

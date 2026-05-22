@@ -98,7 +98,7 @@ Plans:
 | 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 3/3 | Complete    | 2026-05-21 |
 | 19. T2b Working Sets Display | v1.2 | 0/? | 🔲 Planned | — |
 | 20. Workout Timer | v1.2 | 3/3 | Complete   | 2026-05-21 |
-| 21. Remove T2b Exercise Assignment | v1.2 | 2/4 | In Progress|  |
+| 21. Remove T2b Exercise Assignment | v1.2 | 3/4 | In Progress|  |
 | 22. Workout Stopwatch Pause Button Fix | v1.2 | 0/? | 🔲 Planned | — |
 | 23. Editable Workout Duration Display | v1.2 | 0/? | 🔲 Planned | — |
 
@@ -218,7 +218,7 @@ Plans:
 
 **Goal:** Allow users to blank out optional supplemental exercise assignments (T2b, T3A, T3B) in the Edit Exercises section, reverting that slot to an absent state. Currently there is no way to remove a selection once set. Blanking an optional slot should also remove that section from the workout page for all future workouts. T3C clearability is deferred pending verification that "" vs NULL suppression is safe.
 **Depends on:** Phase 20
-**Plans:** 2/4 plans executed
+**Plans:** 3/4 plans executed
 
 Plans:
 
@@ -227,7 +227,7 @@ Plans:
 - [x] 21-02-PLAN.md — Frontend: "— none —" option for T2b/T3A/T3B dropdowns + save-guard fix
 
 **Wave 2** *(blocked on Wave 1 — shared files)*
-- [ ] 21-03-PLAN.md — Backend: T3A/T3B prescription skip-or-set pattern (depends on 21-01)
+- [x] 21-03-PLAN.md — Backend: T3A/T3B prescription skip-or-set pattern (depends on 21-01)
 - [ ] 21-04-PLAN.md — Frontend: renderT3Section skip-flag handler + outer guard (depends on 21-02, 21-03)
 
 ---
