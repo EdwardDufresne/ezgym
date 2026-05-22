@@ -3108,9 +3108,11 @@
       content.innerHTML = '';
 
       for (let i = 1; i <= 3; i++) {
-        const row = makeSetRow(i, rmWeight, null, {});
+        const row = makeSetRow(i, rmWeight, null, { editableDefault: true });
         content.appendChild(row);
       }
+
+      content.appendChild(makeAddSetRow(content, {}));
 
       const markBtn = document.createElement('button');
       markBtn.className = 'btn-mark-complete';
