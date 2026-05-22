@@ -2365,6 +2365,11 @@
       }
     }
 
+    const REQUIRED_EXERCISE_SLOTS = new Set([
+      'exercise_t1_squat', 'exercise_t1_bench', 'exercise_t1_deadlift', 'exercise_t1_ohp',
+      'exercise_t2a_rdl', 'exercise_t2a_bss', 'exercise_t2a_db_bench', 'exercise_t2a_db_ohp',
+    ]);
+
     const EXERCISE_SLOT_LABELS = {
       t1_squat:     'Squat Day — T1',      t1_bench:     'Bench Day — T1',
       t1_deadlift:  'Deadlift Day — T1',   t1_ohp:       'OHP Day — T1',
@@ -4578,7 +4583,11 @@
           const updates = {};
           container.querySelectorAll('[data-slot]').forEach(el => {
             const val = el.tagName === 'SELECT' ? getExerciseFieldValue(el) : el.value.trim();
-            if (val) updates['exercise_' + el.dataset.slot] = val;
+            const key = 'exercise_' + el.dataset.slot;
+            // Send always for optional slots (including val=""); skip required only if blank
+            if (val || !REQUIRED_EXERCISE_SLOTS.has(key)) {
+              updates[key] = val;
+            }
           });
           try {
             const resp = await apiWrite('/api/v1/blocks/' + blockId + '/exercises', 'PUT', updates);
