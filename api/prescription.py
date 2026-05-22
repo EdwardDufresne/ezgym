@@ -405,8 +405,18 @@ def build_prescription(week: int, day: int, block: dict) -> dict:
 
     # --- T3 prescription ---
     t3 = get_t3_prescription(week, day)
-    t3["t3a"]["display_name"] = block.get(f"exercise_t3a_{lift}", EXERCISE_DEFAULTS[f"t3a_{lift}"])
-    t3["t3b"]["display_name"] = block.get(f"exercise_t3b_{lift}", EXERCISE_DEFAULTS[f"t3b_{lift}"])
+    t3a_col = f"exercise_t3a_{lift}"
+    t3b_col = f"exercise_t3b_{lift}"
+
+    if block.get(t3a_col):
+        t3["t3a"]["display_name"] = block.get(t3a_col)
+    else:
+        t3["t3a"]["skip"] = True
+
+    if block.get(t3b_col):
+        t3["t3b"]["display_name"] = block.get(t3b_col)
+    else:
+        t3["t3b"]["skip"] = True
 
     # --- T2b prescription (D-02 through D-12) ---
     t2b_row = T2B_TABLE[week]
