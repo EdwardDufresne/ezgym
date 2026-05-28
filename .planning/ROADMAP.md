@@ -99,8 +99,8 @@ Plans:
 | 19. T2b Working Sets Display | v1.2 | 1/1 | Complete   | 2026-05-22 |
 | 20. Workout Timer | v1.2 | 3/3 | Complete   | 2026-05-21 |
 | 21. Remove T2b Exercise Assignment | v1.2 | 4/4 | Complete    | 2026-05-22 |
-| 22. Workout Stopwatch Pause Button Fix | v1.2 | 0/? | 🔲 Planned | — |
-| 23. Editable Workout Duration Display | v1.2 | 0/? | 🔲 Planned | — |
+| 22. Workout Stopwatch Pause Button Fix | v1.2 | 1/1 | Complete | 2026-05-28 |
+| 23. Editable Workout Duration Display | v1.2 | 1/1 | Complete | 2026-05-28 |
 
 ### Phase 15: Settings & UX Polish
 
@@ -238,10 +238,12 @@ Plans:
 
 **Goal:** Fix bug where the pause button does not appear on the workout stopwatch after the timer has been started.
 **Depends on:** Phase 20
-**Plans:** 0 plans
+**Plans:** 1 plan
 
 Plans:
-- [ ] TBD
+
+**Wave 1**
+- [x] 22-01-PLAN.md — Frontend: fix `pauseBtn.style.display = ''` → `'inline-block'` at two locations
 
 ---
 
@@ -249,10 +251,12 @@ Plans:
 
 **Goal:** Replace the "Adjust duration (minutes)" input at the end of workout with a live elapsed-time display that is also directly editable — up/down arrows for incremental changes plus free-text input for manual entry.
 **Depends on:** Phase 20
-**Plans:** 0 plans
+**Plans:** 1 plan
 
 Plans:
-- [ ] TBD
+
+**Wave 1**
+- [x] 23-01-PLAN.md — Frontend: Replace minutes input with MM:SS display + −/+ buttons + free-text in Complete Workout modal
 
 ---
 
@@ -323,3 +327,58 @@ Plans:
 - Covers mid-session disconnects and backgrounded PWA sessions where the page was unloaded
 - Does not require replicating prescription math client-side — server remains single source of truth
 - ~10 line change in `startWorkout` + offline fallback path in the catch block
+
+---
+
+### 999.7 — Fix: handleSaveT1TMs discards server response body
+
+**Goal:** Make the T1 TM save path consistent with T2a — parse the server's full block response and merge it into `appState.block`.
+
+- `handleSaveT1TMs` (index.html:5242) calls `apiWrite` but never calls `.json()` on the response
+- `Object.assign(appState.block, payload)` patches only the 4 TM fields; any other field the server returns or modifies is silently dropped
+- `handleSaveT2TMs` uses `putT2aTMs()` which does `response.json()` and merges the full block — match that pattern
+- Fix: either add a `putT1TMs()` wrapper or inline `const result = await response.json(); Object.assign(appState.block, result)`
+
+---
+
+### 999.8 — Fix: T1TmUpdate model should use int not float
+
+**Goal:** Align the T1 TM update endpoint's Pydantic model with `BlockCreate` and the DB schema so fractional TM values are rejected at the API boundary.
+
+- `T1TmUpdate` (main.py:127) declares `tm_squat`, `tm_bench`, `tm_deadlift`, `tm_ohp` as `float = Field(gt=0)`
+- `BlockCreate` declares the same fields as `int`; DB schema columns are `INTEGER NOT NULL`
+- Fractional values like `225.5` pass validation, persist as REAL in INTEGER-affinity columns, and return as floats inconsistently with block-creation values
+- Fix: change `T1TmUpdate` field types from `float` to `int` (T2a TMs stay `float` — they derive from percentage calculations)
+
+---
+
+### 999.9 — Fix: t2b_payload["exercise"] set to column key instead of exercise name
+
+**Goal:** Correct a latent data bug in `build_prescription` where `t2b_payload["exercise"]` holds the DB column name string rather than the actual exercise name.
+
+- `prescription.py:440` sets `"exercise": t2b_exercise_col` where `t2b_exercise_col` is `"exercise_t2b_squat"` (the key), not `block.get(t2b_exercise_col)` (the value)
+- `display_name` is correct; frontend currently never reads `t2b.exercise` so no visible symptom today
+- Any future consumer of `prescription.t2b.exercise` (logging, history, API client) receives the column name string
+- Fix: change to `"exercise": block.get(t2b_exercise_col)` — one-character fix
+
+---
+
+### 999.10 — Fix: CSP script-src unsafe-inline — externalize inline JS
+
+**Goal:** Remove `'unsafe-inline'` from `script-src` by moving the monolithic inline `<script>` block in `index.html` to an external `.js` file.
+
+- `nginx.conf:8` adds `'unsafe-inline'` to `script-src`; the comment attributes this to inline `<style>` blocks (WR-03) but that's covered by `style-src` — the actual driver is the large inline `<script>` at `index.html:1680`
+- `'unsafe-inline'` in `script-src` defeats CSP's XSS protection: any injected inline script executes without restriction
+- Correct fix is extracting the script to `app.js` and serving it as a static asset — `script-src 'self'` then covers it without `unsafe-inline`
+- A nonce-based approach is an alternative but requires nginx templating; static file extraction is simpler
+
+---
+
+### 999.11 — Fix: healthcheck urlopen has no Python-level timeout
+
+**Goal:** Add an explicit timeout to the `urllib.request.urlopen` call in the Docker healthcheck so the probe fails fast instead of relying entirely on Docker's SIGKILL.
+
+- `docker-compose.yml:10` uses `urlopen('http://localhost:8000/api/v1/health')` with no timeout
+- Default socket timeout is `None` (blocking indefinitely); Docker's `timeout: 5s` provides the only bound via SIGKILL
+- If the API is alive but a handler is deadlocked, the probe hangs for 5s before Docker kills it and the subprocess holds an open socket during that window
+- Fix: `urlopen('http://localhost:8000/api/v1/health', timeout=4)` — raises `socket.timeout` cleanly before Docker's kill fires

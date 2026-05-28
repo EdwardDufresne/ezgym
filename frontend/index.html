@@ -1603,10 +1603,13 @@
   <dialog id="dialog-complete-workout" style="max-width:min(360px,90vw);padding:var(--space-lg);">
     <div class="modal-content">
       <h2>Complete Workout?</h2>
-      <p id="complete-workout-duration-display" style="color:var(--color-text-secondary);font-size:14px;margin-bottom:var(--space-md);"></p>
       <div style="margin-bottom:var(--space-lg);">
-        <label for="input-duration-minutes" style="display:block;font-size:14px;color:var(--color-text-secondary);margin-bottom:var(--space-xs);">Adjust duration (minutes)</label>
-        <input id="input-duration-minutes" type="number" min="0" inputmode="numeric" style="width:100%;padding:var(--space-sm) var(--space-md);background:var(--color-bg);color:var(--color-text);border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:1rem;" />
+        <label style="display:block;font-size:14px;color:var(--color-text-secondary);margin-bottom:var(--space-xs);">Duration</label>
+        <div style="display:flex;align-items:center;gap:var(--space-sm);">
+          <button id="btn-duration-dec" type="button" class="btn-secondary" style="font-size:1.25rem;min-width:44px;min-height:44px;" aria-label="Decrease duration by 1 minute">−</button>
+          <input id="input-duration-display" type="text" inputmode="numeric" style="flex:1;text-align:center;padding:var(--space-sm);background:var(--color-bg);color:var(--color-text);border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:1.1rem;font-variant-numeric:tabular-nums;" aria-label="Workout duration in minutes and seconds" />
+          <button id="btn-duration-inc" type="button" class="btn-secondary" style="font-size:1.25rem;min-width:44px;min-height:44px;" aria-label="Increase duration by 1 minute">+</button>
+        </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:var(--space-sm);">
         <button id="btn-confirm-complete-workout" class="btn-primary" style="min-height:48px;">Complete Workout</button>
@@ -1817,7 +1820,7 @@
           pauseBtn.textContent = workoutTimer.running ? 'Pause' : 'Resume';
           // Show button if timer has been used before (elapsed > 0 means workout was in progress)
           if (wState.accumulatedMs > 0 || wState.startedAt) {
-            pauseBtn.style.display = '';
+            pauseBtn.style.display = 'inline-block';
           }
         }
       }
@@ -3797,21 +3800,47 @@
           ...(draft.workout_id != null && { workout_id: draft.workout_id })
         };
 
-        // D-09 (Phase 20): Open Complete Workout modal for duration confirmation before saving
-        const elapsedSeconds = workoutTimer.elapsedSeconds;
-        document.getElementById('complete-workout-duration-display').textContent =
-          'Workout duration: ' + formatDuration(elapsedSeconds);
-        document.getElementById('input-duration-minutes').value = Math.round(elapsedSeconds / 60);
+        // D-09 (Phase 20/23): Open Complete Workout modal — editable MM:SS duration (Phase 23)
+        let adjustedSeconds = workoutTimer.elapsedSeconds;
+
+        function parseDurInput(val, fallback) {
+          if (!val) return fallback;
+          if (val.includes(':')) {
+            const parts = val.split(':');
+            const m = parseInt(parts[0], 10) || 0;
+            const s = parseInt(parts[1], 10) || 0;
+            return Math.max(0, m * 60 + s);
+          }
+          const mins = parseInt(val, 10);
+          return isNaN(mins) ? fallback : Math.max(0, mins * 60);
+        }
+
+        const durInput = document.getElementById('input-duration-display');
+        function updateDurDisplay() {
+          durInput.value = formatTime(adjustedSeconds);
+        }
+        updateDurDisplay();
+
+        document.getElementById('btn-duration-dec').onclick = () => {
+          adjustedSeconds = Math.max(0, adjustedSeconds - 60);
+          updateDurDisplay();
+        };
+        document.getElementById('btn-duration-inc').onclick = () => {
+          adjustedSeconds += 60;
+          updateDurDisplay();
+        };
+        durInput.addEventListener('change', () => {
+          adjustedSeconds = parseDurInput(durInput.value.trim(), adjustedSeconds);
+          updateDurDisplay();
+        });
+
         document.getElementById('dialog-complete-workout').showModal();
 
-        // Confirmation and cancellation are handled via btn-confirm-complete-workout / btn-cancel-complete-workout
-        // (handlers wired below at module scope — use .onclick to avoid duplicate listeners)
+        // Confirmation and cancellation handled via onclick — use .onclick to avoid duplicate listeners
         await new Promise((resolve, reject) => {
           document.getElementById('btn-confirm-complete-workout').onclick = () => {
             document.getElementById('dialog-complete-workout').close();
-            const rawMinutes = parseInt(document.getElementById('input-duration-minutes').value, 10);
-            const minutes = isNaN(rawMinutes) ? Math.round(elapsedSeconds / 60) : rawMinutes;
-            payload.duration_seconds = minutes * 60;
+            payload.duration_seconds = parseDurInput(durInput.value.trim(), adjustedSeconds);
             resolve();
           };
           document.getElementById('btn-cancel-complete-workout').onclick = () => {
@@ -4223,7 +4252,7 @@
       saveWorkoutTimerToDraft();
       // Show pause button on first start — stays visible for the rest of the workout
       const pauseBtn = document.getElementById('btn-workout-timer-pause');
-      if (pauseBtn) pauseBtn.style.display = '';
+      if (pauseBtn) pauseBtn.style.display = 'inline-block';
     };
 
     const _wtPause = workoutTimer.pause.bind(workoutTimer);
