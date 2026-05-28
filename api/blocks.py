@@ -509,6 +509,9 @@ def transition_to_block_2(block_id: int, t2a_tms: dict) -> dict:
             "SELECT * FROM blocks WHERE id = ?", (block_id,)
         ).fetchone()
         return row_to_dict(updated)
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -551,6 +554,50 @@ def update_t2a_tms(block_id: int, t2a_tms: dict) -> dict:
             "SELECT * FROM blocks WHERE id = ?", (block_id,)
         ).fetchone()
         return row_to_dict(row)
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def update_t1_tms(block_id: int, t1_tms: dict) -> dict:
+    """Update the four T1 TM fields on a block.
+
+    Args:
+        block_id: The block's primary key.
+        t1_tms: dict with keys: tm_squat, tm_bench, tm_deadlift, tm_ohp
+
+    Returns:
+        The updated block as a dict.
+    """
+    conn = db.get_connection()
+    try:
+        conn.execute(
+            """
+            UPDATE blocks
+            SET tm_squat = ?,
+                tm_bench = ?,
+                tm_deadlift = ?,
+                tm_ohp = ?
+            WHERE id = ?
+            """,
+            (
+                t1_tms["tm_squat"],
+                t1_tms["tm_bench"],
+                t1_tms["tm_deadlift"],
+                t1_tms["tm_ohp"],
+                block_id,
+            ),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT * FROM blocks WHERE id = ?", (block_id,)
+        ).fetchone()
+        return row_to_dict(row)
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -589,5 +636,8 @@ def update_exercises(block_id: int, exercises: dict) -> dict:
             "SELECT * FROM blocks WHERE id = ?", (block_id,)
         ).fetchone()
         return row_to_dict(row)
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()

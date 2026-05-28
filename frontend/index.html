@@ -1701,9 +1701,9 @@
       1:{reps:10,sets:4,pct:0.50}, 2:{reps:8,sets:4,pct:0.60},
       3:{reps:6,sets:4,pct:0.70},  4:{reps:4,sets:5,pct:0.75},
       5:{reps:2,sets:7,pct:0.80},  6:null,
-      7:{reps:10,sets:4,pct:0.50}, 8:{reps:8,sets:4,pct:0.60},
-      9:{reps:6,sets:4,pct:0.70},  10:{reps:4,sets:5,pct:0.75},
-      11:{reps:2,sets:7,pct:0.80}, 12:null,
+      7:{reps:6,sets:5,pct:0.70},  8:{reps:5,sets:5,pct:0.75},
+      9:{reps:4,sets:5,pct:0.80},  10:{reps:3,sets:6,pct:0.825},
+      11:{reps:2,sets:7,pct:0.85}, 12:null,
     };
 
     // Timer persistence interval handle — cleared on clearDraft() (Pitfall 7)
@@ -2129,6 +2129,7 @@
     const VIEWS = ['home', 'workout', 'settings', 'pr-board', 'block-summary', 'block-history', 'workout-detail'];
 
     let pendingDay = null;
+    let pendingWorkoutId = null;
 
     function showView(name, pushToHistory = true) {
       VIEWS.forEach(v => {
@@ -2309,6 +2310,14 @@
         document.getElementById('modal-confirm-body').textContent =
           `You already logged ${dayName} this week. Start again?`;
         pendingDay = day;
+        // Look up existing workout_id for this block+week+day so overwrite path fires correctly
+        pendingWorkoutId = null;
+        apiFetch(`/api/v1/blocks/${appState.block.id}/workouts`).then(workouts => {
+          if (Array.isArray(workouts)) {
+            const match = workouts.find(w => w.week === appState.block.current_week && w.day === day);
+            if (match) pendingWorkoutId = match.id;
+          }
+        }).catch(() => { /* non-fatal — overwrite path just won't fire */ });
         document.getElementById('modal-confirm-day').showModal();
       } else {
         startWorkout(day);
@@ -2513,8 +2522,9 @@
     document.getElementById('btn-modal-confirm').addEventListener('click', () => {
       document.getElementById('modal-confirm-day').close();
       if (pendingDay !== null) {
-        startWorkout(pendingDay);
+        startWorkout(pendingDay, pendingWorkoutId);
         pendingDay = null;
+        pendingWorkoutId = null;
       }
     });
 
@@ -2546,7 +2556,7 @@
       return str.charAt(0).toUpperCase() + str.slice(1).replace(/_/g, ' ');
     }
 
-    async function startWorkout(day) {
+    async function startWorkout(day, existingWorkoutId = null) {
       // Show loading state in workout view
       document.getElementById('workout-title').textContent = 'Loading...';
       document.getElementById('workout-sections').style.opacity = '0.5';
@@ -2570,6 +2580,7 @@
           lift: prescription.t1.lift,
           dayLabel: 'Day ' + day + ' (' + (dayLabelMap[day] || capitalize(prescription.t1.lift)) + ')',
           liftName: t1DisplayName,
+          workout_id: existingWorkoutId,
           t1: { workUpSets: [], dropSets: [] },
           t2a: { exercise: prescription.t2a.exercise, weight: prescription.t2a.weight, sets: [] },
           t2b: { workUpSets: [], workingSets: [] },
@@ -2639,11 +2650,14 @@
         document.getElementById('section-t3').style.display = 'none';
       }
 
-      // Open only work-up section, close all others
+      // Open only work-up section, close all others; clear stale completion state
       const sectionIds = ['section-work-up', 'section-drops', 'section-t2a', 'section-t2b', 'section-t2b-working', 'section-t3', 'section-notes'];
       sectionIds.forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
+        delete el.dataset.complete;
+        const summary = el.querySelector('.section-summary');
+        if (summary) summary.textContent = '';
         if (id === 'section-work-up') {
           el.setAttribute('open', '');
         } else {
@@ -3375,16 +3389,9 @@
         content.appendChild(t3bContainer);
       }
 
-      // T3C: render sub-block automatically if pre-configured, otherwise show + Add T3C button (D-13/D-15)
-      if (appState.prescription && appState.prescription.t3c_exercise !== null && appState.prescription.t3c_exercise !== undefined) {
+      // T3C: only render when pre-configured in block settings
+      if (appState.prescription && appState.prescription.t3c_exercise) {
         renderT3cSubblock(appState.prescription.t3c_exercise);
-      } else {
-        const addT3cBtn = document.createElement('button');
-        addT3cBtn.className = 'btn-add-t3c';
-        addT3cBtn.style.cssText = 'background:none;color:var(--color-accent);font-size:var(--font-size-label);font-weight:var(--font-weight-semibold);min-height:44px;width:100%;border:1px dashed var(--color-border);border-radius:var(--radius-sm);padding:var(--space-sm) var(--space-md);cursor:pointer;margin-top:var(--space-sm);';
-        addT3cBtn.textContent = '+ Add T3C';
-        addT3cBtn.addEventListener('click', () => showT3cModal());
-        content.appendChild(addT3cBtn);
       }
 
       const markBtn = document.createElement('button');
@@ -3721,7 +3728,8 @@
             } else if (el.classList.contains('set-row')) {
               if (!pastDivider) {
                 t3aRows.push(el);
-              } else {
+              } else if (!el.closest('.t3c-subblock')) {
+                // Exclude T3C rows here — they are collected in the dedicated T3C pass below
                 t3bRows.push(el);
               }
             }
@@ -3785,7 +3793,8 @@
           notes: notesEl ? notesEl.value : '',
           t1_sets: t1Sets,
           t2a_sets: t2aSets,
-          t3_sets: t3Sets
+          t3_sets: t3Sets,
+          ...(draft.workout_id != null && { workout_id: draft.workout_id })
         };
 
         // D-09 (Phase 20): Open Complete Workout modal for duration confirmation before saving
@@ -3812,6 +3821,13 @@
         });
 
         const result = await postWorkout(payload);
+        if (result === null) {
+          // Queued for offline sync — keep draft intact so it can be recovered
+          showToast('Workout queued. Will sync when back online.', 'success');
+          btn.disabled = false;
+          btn.textContent = 'Complete Workout';
+          return;
+        }
         clearDraft();
         workoutTimer.stop(); // Reset elapsed timer when workout completes (Phase 20)
         const pauseBtn = document.getElementById('btn-workout-timer-pause');
@@ -5140,7 +5156,7 @@
                 isDestructive: true,
                 onConfirm: async function() {
                   try {
-                    await apiFetch('/api/v1/workouts/' + workout.id, { method: 'DELETE' });
+                    await apiWrite('/api/v1/workouts/' + workout.id, 'DELETE', null);
                     showToast('Workout entry deleted.', 'success');
                     openBlockHistory();
                   } catch (err) {
@@ -5275,10 +5291,25 @@
     window.addEventListener('DOMContentLoaded', async () => {
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').catch(err => console.error('SW registration failed:', err));
+        // When a new SW takes control, reload so the page always runs fresh JS.
+        // This handles the case where the PWA was backgrounded when the SW updated.
+        navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload());
       }
       generateIcons();
-      history.replaceState({ view: 'home' }, '', '/');
-      window.addEventListener('popstate', (e) => showView(e.state?.view ?? 'home', false));
+      // Guard entry sits at the bottom of the history stack. When the user presses
+      // Android back from home, popstate fires on 'guard' instead of closing the app.
+      history.replaceState({ view: 'guard' }, '', '/');
+      history.pushState({ view: 'home' }, '', '/');
+      window.addEventListener('popstate', (e) => {
+        const view = e.state?.view ?? 'guard';
+        if (view === 'guard') {
+          // Bottom of stack reached — stay on home and re-push so next back also stays
+          showView('home', false);
+          history.pushState({ view: 'home' }, '', '/');
+        } else {
+          showView(view, false);
+        }
+      });
       // Phase 4: check for recoverable draft before showing home screen (D-07/D-10/D-11)
       const draft = checkAndLoadDraft();
       if (draft) {

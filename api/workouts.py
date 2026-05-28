@@ -143,9 +143,9 @@ def update_rep_maxes(
             (block_id, lift, reps_actual),
         ).fetchone()
 
-        # Only record if this is a block PR (beats or ties the block record)
+        # Only record if this is a strict new block PR (skip ties to avoid duplicate rows)
         existing_best_weight = float(existing_block_best["weight"]) if existing_block_best else None
-        if existing_best_weight is not None and weight < existing_best_weight:
+        if existing_best_weight is not None and weight <= existing_best_weight:
             # Not a block PR — skip
             continue
 
@@ -425,8 +425,10 @@ def _refresh_alltime(conn, lift: str, reps: int) -> None:
     # Find the new global max across all blocks
     best = conn.execute(
         """
-        SELECT id, MAX(weight) AS weight FROM rep_maxes
+        SELECT id, weight FROM rep_maxes
         WHERE lift = ? AND reps = ?
+        ORDER BY weight DESC, logged_at DESC
+        LIMIT 1
         """,
         (lift, reps),
     ).fetchone()

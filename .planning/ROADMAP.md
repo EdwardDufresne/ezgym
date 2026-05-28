@@ -311,3 +311,15 @@ Plans:
 - Compute server-side in the block workouts endpoint (or client-side from existing set data)
 - Display as a compact number (e.g., `12,450 lbs`) next to duration in Block History
 - Optionally show a running weekly tonnage total in Block Summary
+
+---
+
+### 999.6 — Offline Workout Resume (Save Prescription into Draft)
+
+**Goal:** Allow resuming a workout after a mid-session disconnect or PWA backgrounding without needing to re-fetch the prescription from the server.
+
+- When `startWorkout` succeeds online, serialize `appState.prescription` into the draft object
+- If the prescription fetch fails (offline/network error) and the draft already has a `prescription` field matching the current week/day, use it instead of failing
+- Covers mid-session disconnects and backgrounded PWA sessions where the page was unloaded
+- Does not require replicating prescription math client-side — server remains single source of truth
+- ~10 line change in `startWorkout` + offline fallback path in the catch block

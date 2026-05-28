@@ -1,7 +1,7 @@
 // Source: developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Tutorials/CycleTracker/Service_workers
 // Source: web.dev/articles/service-worker-lifecycle
 
-const CACHE_VERSION = 'v2';  // Increment on each deploy to bust old cache
+const CACHE_VERSION = 'v7';  // Increment on each deploy to bust old cache
 const CACHE_NAME = `jt20-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
@@ -22,14 +22,17 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activate: delete old caches, claim all clients (D-01)
+// Activate: delete old caches, claim clients, then notify open windows so they
+// can reload at a safe point (prevents forcibly reloading a tab mid-workout).
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
         keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
       ))
-      .then(() => clients.claim())  // D-01: claim all open tabs immediately
+      .then(() => clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window' }))
+      .then(windowClients => windowClients.forEach(c => c.postMessage({ type: 'SW_UPDATED' })))
   );
 });
 
