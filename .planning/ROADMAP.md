@@ -257,3 +257,57 @@ Plans:
 ---
 
 ## Backlog
+
+### 999.1 — 1RM Estimator
+
+**Goal:** After the user stars their RM attempt in the T1 work-up section, compute and display an estimated 1RM inline using the Brzycki formula (`weight × 36 / (37 - reps)`).
+
+- Pure frontend JS — no API changes required
+- Display estimated 1RM below the starred row in the work-up section
+- Update in real time when the starred row's weight or reps change
+- Handle edge case: reps ≥ 37 (formula breaks down) — show nothing or a warning
+
+---
+
+### 999.2 — Strength Progression Chart
+
+**Goal:** A chart view showing T1 RM weights across weeks and both blocks for all three main lifts (squat, bench, deadlift) as trend lines.
+
+- Use Chart.js via CDN — no build step, consistent with vanilla JS architecture
+- Data already exists in DB via workout history endpoints
+- Accessible from home screen or Block History
+- Each lift as a separate line; x-axis = week number; y-axis = RM weight
+- Show both blocks on same chart (continuity across 12 weeks + beyond)
+
+---
+
+### 999.3 — Workout Notes / Session RPE
+
+**Goal:** At "End Workout," capture an optional free-text notes field and a 1–5 fatigue/RPE rating, then surface both in Block History.
+
+- Add `notes TEXT` and `rpe INTEGER` columns to `workouts` table (migration)
+- Add optional notes textarea + 1–5 RPE selector to Complete Workout modal
+- Include notes snippet and RPE badge in Block History workout rows
+- Both fields fully optional — no validation required
+
+---
+
+### 999.4 — T2 TM Auto-Suggestion at Block Transition
+
+**Goal:** At the Block 1→2 TM update form, pre-populate each T2a TM field with the Block 1 ending prescribed weight plus a small increment as a non-binding suggestion.
+
+- Increment: +5 lbs for barbell movements (RDL), +2.5 lbs for dumbbell movements (per hand)
+- Reference weight = Block 1 Week 5 prescribed weight for that movement
+- User can freely override — suggestion is advisory only
+- No change to how the form submits or how TMs are stored
+
+---
+
+### 999.5 — Volume Tracking (Tonnage)
+
+**Goal:** Calculate and display total tonnage (weight × reps × sets) per workout as a summary stat in Block History, alongside duration.
+
+- Derived from existing logged sets — no new logging required
+- Compute server-side in the block workouts endpoint (or client-side from existing set data)
+- Display as a compact number (e.g., `12,450 lbs`) next to duration in Block History
+- Optionally show a running weekly tonnage total in Block Summary
