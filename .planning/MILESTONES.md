@@ -87,3 +87,51 @@ Completed two development tracks: (1) UX and lifecycle improvements across Phase
 
 - `.planning/milestones/v1.1-ROADMAP.md` — Full phase details and milestone summary
 - `.planning/milestones/v1.1-REQUIREMENTS.md` — All 7 v1.1 requirements marked complete with phase references
+
+---
+
+## v1.2 Supplemental Lift Customization — Shipped 2026-05-28
+
+**Phases:** 13–23 | **Plans:** 25 | **Commits:** 163
+**Timeline:** 2026-05-19 → 2026-05-28 (9 days)
+**Git range:** 2007f80 → 10bb027
+**LOC shipped:** ~8,347 (Python FastAPI + vanilla HTML/JS)
+
+### Delivered
+
+Added T2b (second secondary lift) and T3C (optional third accessory slot) as fully configurable supplemental slots — DB schema, prescription engine, workout sections, Edit Exercises management, and clearable blank-state support. Rebuilt Settings as collapsible UX sections with T2 TM editable at any time. Added a full workout timer (pauseable, saved to DB, displayed in Block History with inline MM:SS edit). Made the PWA properly installable with correct barbell icons. Shipped display/accuracy fixes: T2b exercise names, T2a/T2b label disambiguation, T2b working-sets UX parity with T1, pause button visibility fix.
+
+### Key Accomplishments
+
+1. **T2b + T3C supplemental lift system (Phase 13)** — End-to-end: `T2B_TABLE` prescription constants, `build_prescription()` extension, DB schema (`exercise_t2b_*`, `exercise_t3c` columns), frontend workout sections, Edit Exercises dropdowns
+2. **Settings UX overhaul (Phase 15)** — Collapsible 4-section Settings (Active Block / Edit Exercises / Display / About); T2 TM editable at any time with split Save buttons; View Progress made fully read-only
+3. **Workout timer system (Phases 20, 22, 23)** — `createElapsedTimer` factory; sticky timer bar; `duration_seconds` in DB; Block History duration display; inline MM:SS PATCH edit; pause button fix; editable MM:SS widget in Complete Workout modal
+4. **PWA installability (Phase 16)** — `tools/generate-icons.py` generates 192×192, 512×512, maskable barbell SVG icons; manifest updated; app meets browser install criteria
+5. **Clearable optional exercise slots (Phase 21)** — T2b/T3A/T3B can be blanked to "— none —"; backend prescription skip propagated through to frontend section rendering
+6. **T2b display accuracy + T2b UX parity (Phases 18, 19)** — Exercise name shown in section header and body; T2a/T2b label disambiguation; T2b working sets use `editableDefault` (same as T1, not ghost-value read-only)
+
+### Stats
+
+| Metric | Value |
+|--------|-------|
+| Phases | 11 (13–23) |
+| Plans | 25 |
+| Commits | 163 |
+| Files changed | 234 |
+| Lines added | ~19,518 |
+| Lines removed | ~524 |
+| Source LOC | ~8,347 |
+| Timeline | 9 days |
+
+### Known Gaps at Close
+
+- `handleSaveT1TMs` discards server response body (999.7)
+- `T1TmUpdate` model uses `float` instead of `int` (999.8)
+- `t2b_payload["exercise"]` holds column key not exercise name (999.9)
+- CSP `script-src unsafe-inline` not yet removed (999.10)
+- Docker healthcheck has no Python-level timeout (999.11)
+
+### Archive
+
+- `.planning/milestones/v1.2-ROADMAP.md` — Full phase details and milestone summary
+- `.planning/milestones/v1.2-REQUIREMENTS.md` — All 13 v1.2 requirements marked complete with phase references

@@ -1,22 +1,22 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.2
-milestone_name: Supplemental Lift Customization
+milestone: v1.3
+milestone_name: TBD
 status: ready_to_plan
-last_updated: "2026-05-22T23:34:33.134Z"
+last_updated: "2026-05-28T00:00:00.000Z"
 progress:
-  total_phases: 11
-  completed_phases: 9
-  total_plans: 23
-  completed_plans: 23
-  percent: 82
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # JT2.0 Tracker — Project State
 
 ## Current Status
 
-**Milestone:** v1.1 Program Scheme Alignment — ✅ COMPLETE (archived 2026-05-19)
+**Milestone:** v1.2 Supplemental Lift Customization — ✅ COMPLETE (archived 2026-05-28)
 
 **Milestones:**
 
@@ -32,15 +32,27 @@ progress:
 - [x] Phase 11 execution — T2a & T3 Prescription Audit
 - [x] Phase 12 execution — T1 Drop Set Count Audit
 - [x] v1.1 milestone archived (2026-05-19)
+- [x] Phase 13 execution — T2b/T3C supplemental lift system
+- [x] Phase 14 execution — Bug Fixes & Quick Wins
+- [x] Phase 15 execution — Settings & UX Polish
+- [x] Phase 16 execution — PWA Installability Fix
+- [x] Phase 17 execution — View Progression Button Color
+- [x] Phase 18 execution — T2b/T2a Display Fixes + Edit Exercises Collapsible
+- [x] Phase 19 execution — T2b Working Sets Display
+- [x] Phase 20 execution — Workout Timer
+- [x] Phase 21 execution — Remove T2b Exercise Assignment
+- [x] Phase 22 execution — Workout Stopwatch Pause Button Fix
+- [x] Phase 23 execution — Editable Workout Duration Display
+- [x] v1.2 milestone archived (2026-05-28)
 
-**Progress:** [██████████] 100%
+**Progress:** [          ] 0% (v1.3 not yet scoped)
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
+See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 22 — workout stopwatch pause button not visible
+**Current focus:** v1.3 requirements definition
 
 ## Key Artifacts
 
@@ -102,22 +114,21 @@ See: `.planning/PROJECT.md` (updated 2026-05-19 after v1.1)
 
 ## Next Steps
 
-1. Execute Phase 15 (Settings & UX Polish) — 4 plans, 3 waves
+1. Define v1.3 requirements — promote items from backlog (999.1–999.11)
+2. Create v1.3 roadmap
 
 ---
 
-### Pending Todos (3)
+### Completed (v1.2) ✅
 
-- Make T2 TM editable at any time + rename from "Starting Weight" to "T2 TM"
-- Refactor View Progress to read-only — move Edit Exercises + block controls to Settings
-- Fix PWA installability (app opens as browser tab)
-
-### Completed (Phase 14) ✅
-
-- Fix Custom… dropdown in Edit Exercises (T2b — no text input appears) → already working; confirmed
-- Show T3C slots in Edit Exercises so user can add T3C to block → already working; confirmed
-- Fix confirm dialog top-left positioning on mobile → already correct from Phase 7; confirmed
-- Style day buttons as primary CTAs on home screen → `.day-btn` accent styling applied
-- Remove supersetting mentions from T3 section → 6 string replacements; 0 superset references remain
+- T2b + T3C supplemental lift system (Phases 13–14)
+- Settings UX overhaul: collapsible sections, T2 TM editable, View Progress read-only (Phase 15)
+- PWA installability: correct barbell icons (Phase 16)
+- View Progression button color consistency (Phase 17)
+- T2b/T2a display fixes + Edit Exercises collapsible (Phase 18)
+- T2b working sets UX parity with T1 (Phase 19)
+- Workout timer: pauseable, saved to DB, Block History display + MM:SS edit (Phases 20, 23)
+- Clearable optional exercise slots: T2b/T3A/T3B "— none —" (Phase 21)
+- Pause button visibility fix (Phase 22)
 
 *Last updated: 2026-05-22 — Phase 21 plan 04 executed: renderT3Section skip-flag handling + outer render guard update*

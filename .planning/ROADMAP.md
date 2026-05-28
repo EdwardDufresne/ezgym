@@ -4,7 +4,8 @@
 
 - ✅ **v1.0 MVP** — Phases 1–4 (shipped 2026-05-17)
 - ✅ **v1.1 Program Scheme Alignment** — Phases 5–12 (shipped 2026-05-19)
-- 🔄 **v1.2 Supplemental Lift Customization** — Phases 13+ (in progress)
+- ✅ **v1.2 Supplemental Lift Customization** — Phases 13–23 (shipped 2026-05-28)
+- 🔄 **v1.3** — in progress
 
 ---
 
@@ -38,39 +39,28 @@ Full details: `.planning/milestones/v1.1-ROADMAP.md`
 
 </details>
 
-### v1.2 Supplemental Lift Customization (Phase 13+)
+<details>
+<summary>✅ v1.2 Supplemental Lift Customization (Phases 13–23) — SHIPPED 2026-05-28</summary>
 
-### Phase 13: Mid-Program Supplemental Lift Customization ✅
+- [x] Phase 13: Mid-Program Supplemental Lift Customization (4/4 plans) — completed 2026-05-20
+- [x] Phase 14: Bug Fixes & Quick Wins (2/2 plans) — completed 2026-05-20
+- [x] Phase 15: Settings & UX Polish (4/4 plans) — completed 2026-05-20
+- [x] Phase 16: PWA Installability Fix (1/1 plans) — completed 2026-05-20
+- [x] Phase 17: View Progression Button Color (1/1 plans) — completed 2026-05-21
+- [x] Phase 18: T2b/T2a Display Fixes + Edit Exercises Collapsible (3/3 plans) — completed 2026-05-21
+- [x] Phase 19: T2b Working Sets Display (1/1 plans) — completed 2026-05-22
+- [x] Phase 20: Workout Timer (3/3 plans) — completed 2026-05-21
+- [x] Phase 21: Remove T2b Exercise Assignment (4/4 plans) — completed 2026-05-22
+- [x] Phase 22: Workout Stopwatch Pause Button Fix (1/1 plans) — completed 2026-05-28
+- [x] Phase 23: Editable Workout Duration Display (1/1 plans) — completed 2026-05-28
 
-**Goal:** Add T2b (second secondary lift) and T3C (optional third accessory slot) to the workout system, plus mid-block exercise swapping via the Manage Block screen.
-**Plans:** 4/4 plans executed
+Full details: `.planning/milestones/v1.2-ROADMAP.md`
 
-Plans:
+</details>
 
-**Wave 1**
-- [x] 013-01-PLAN.md — DB schema + T2B_TABLE + build_prescription() extension
+### v1.3 (Phase 24+)
 
-**Wave 2** *(blocked on Wave 1 completion)*
-- [x] 013-02-PLAN.md — blocks.py/main.py: create_block, restart_block, update_exercises, PUT endpoint
-
-**Wave 3** *(blocked on Wave 2 completion)*
-- [x] 013-03-PLAN.md — Frontend: T2b workout section + T3C inline add flow
-
-**Wave 4** *(blocked on Wave 3 completion)*
-- [x] 013-04-PLAN.md — Frontend: Edit Exercises (Manage Block) + T2b block creation slots
-
----
-
-### Phase 14: Bug Fixes & Quick Wins
-
-**Goal:** Fix four UAT-identified bugs and UI polish items — confirm dialog positioning, T2b custom dropdown input bug, T3C slot visibility in Edit Exercises, day button CTA styling, and supersetting copy removal.
-**Plans:** 2/2 plans complete
-
-Plans:
-
-**Wave 1** *(both plans parallel — no shared state)*
-- [x] 014-01-PLAN.md — Dialog centering fix + day button CTA styling
-- [x] 014-02-PLAN.md — T2b custom dropdown fix, T3C Edit Exercises slots, supersetting copy removal
+*Requirements TBD — see backlog below for candidates*
 
 ---
 
@@ -93,170 +83,14 @@ Plans:
 | 13. Mid-program Supplemental Lift Customization | v1.2 | 4/4 | ✅ Complete | 2026-05-20 |
 | 14. Bug Fixes & Quick Wins | v1.2 | 2/2 | ✅ Complete | 2026-05-20 |
 | 15. Settings & UX Polish | v1.2 | 4/4 | ✅ Complete | 2026-05-20 |
-| 16. PWA Installability Fix | v1.2 | 1/1 | Complete   | 2026-05-20 |
-| 17. View Progression Button Color | v1.2 | 1/1 | Complete    | 2026-05-21 |
-| 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 3/3 | Complete    | 2026-05-21 |
-| 19. T2b Working Sets Display | v1.2 | 1/1 | Complete   | 2026-05-22 |
-| 20. Workout Timer | v1.2 | 3/3 | Complete   | 2026-05-21 |
-| 21. Remove T2b Exercise Assignment | v1.2 | 4/4 | Complete    | 2026-05-22 |
-| 22. Workout Stopwatch Pause Button Fix | v1.2 | 1/1 | Complete | 2026-05-28 |
-| 23. Editable Workout Duration Display | v1.2 | 1/1 | Complete | 2026-05-28 |
-
-### Phase 15: Settings & UX Polish
-
-**Goal:** Refactor Settings into collapsible sections, add T2 TM editing, move block management out of View Progress, and add Block History delete.
-**Requirements:** D-01, D-02, D-03, D-04, D-05
-**Depends on:** Phase 14
-**Plans:** 4/4 plans complete
-
-Plans:
-
-**Wave 1**
-- [x] 015-01-PLAN.md — T2 TM editable inputs + rename labels + split Save TM buttons (D-01, D-02)
-
-**Wave 2** *(blocked on Wave 1 completion)*
-- [x] 015-02-PLAN.md — Block History delete with confirmation dialog (D-04)
-- [x] 015-03-PLAN.md — Collapsible Settings sections (D-03)
-
-**Wave 3** *(blocked on Wave 2 completion)*
-- [x] 015-04-PLAN.md — View Progress read-only + Active Block section in Settings (D-05)
-
----
-
-### Phase 16: PWA Installability Fix
-
-**Goal:** Replace 1×1 placeholder icons with correctly-dimensioned barbell SVG icons (192×192, 512×512, maskable) so browser PWA install criteria are met and the app installs as standalone on mobile.
-**Depends on:** Phase 15
-**Plans:** 1/1 plans complete
-
-Plans:
-
-- [x] 016-01-PLAN.md — Generate barbell icons, update manifest.json, update sw.js cache
-
----
-
-### Phase 17: View Progression Button Color Consistency
-
-**Goal:** Match the View Progression button color and style to the Block History and View PRs buttons for visual consistency.
-**Depends on:** Phase 16
-**Plans:** 1/1 plans complete
-
-Items:
-- The View Progression button should use the same color/style as the Block History and View PRs buttons
-
-Plans:
-
-**Wave 1**
-- [x] 17-01-PLAN.md — Switch View progress button to btn-secondary styling (matches View PRs / Block History)
-
----
-
-### Phase 18: T2b/T2a Display Fixes + Edit Exercises Collapsible
-
-**Goal:** Fix T2b exercise name display on the active exercise page, add T2a visual rename when T2b exists for the day, and move Edit Exercises to its own collapsible section in Settings.
-**Depends on:** Phase 16
-**Plans:** 3/3 plans complete
-
-Items:
-- T2b isn't showing the exercise name on the active exercise page — should display it
-- When a T2b exists for the day, label the T2 lift as "T2a" visually throughout
-- Move the Edit Exercises section to its own collapsible section within Settings
-
-Plans:
-
-**Wave 1**
-- [x] 018-01-PLAN.md — API: T2b display_name fallback to EXERCISE_DEFAULTS in build_prescription()
-
-**Wave 2** *(blocked on Wave 1 completion)*
-- [x] 018-02-PLAN.md — Frontend: T2b title with name, T2a label toggle, Edit Exercises top-level collapsible
-
-**Wave 3** *(design amendment from UAT)*
-- [x] 018-03-PLAN.md — Frontend: T2b/T1 exercise name inside section body (T2a pattern); generic banners
-
----
-
-### Phase 19: T2b Working Sets Display
-
-**Goal:** T2b working sets on the mid-workout page use the same display logic as T1 working sets.
-**Depends on:** Phase 18
-**Plans:** 1/1 plans complete
-
-Items:
-- T2b working sets on the mid-workout page should use the same logic as T1 working sets for rendering/display
-
-Plans:
-
-**Wave 1**
-- [x] 19-01-PLAN.md — Frontend: add editableDefault option to makeSetRow + wire updateT2bWorkingSection (editableDefault + makeAddSetRow)
-
----
-
-### Phase 20: Workout Timer
-
-**Goal:** Add a pauseable, editable workout timer anchored at the top of the active workout page; save duration to DB and display it in Block History.
-**Depends on:** Phase 16
-**Plans:** 3/3 plans complete
-
-Items:
-- Timer starts on first set completion, ends when user ends workout
-- Anchored at the top of the active workout page
-- Pauseable during the workout
-- Editable after the workout is complete
-- Displayed per workout in the Block History page
-- Workout duration saved to DB for future reporting
-
-Plans:
-
-**Wave 1** *(parallel — disjoint files: api/* vs frontend/index.html)*
-- [x] 20-01-PLAN.md — Backend: duration_seconds column + migration, WorkoutCreate/save_workout/get_block_workouts, PATCH duration endpoint
-- [x] 20-02-PLAN.md — Frontend: createElapsedTimer factory, sticky timer bar, work-up checkmark button, first-tap start trigger, pause/resume, draft persistence
-
-**Wave 2** *(blocked on Wave 1 — uses backend API + timer core)*
-- [x] 20-03-PLAN.md — Frontend: Complete Workout modal, duration in POST payload, Block History duration line + inline PATCH edit
-
----
-
-### Phase 21: Remove T2b Exercise Assignment
-
-**Goal:** Allow users to blank out optional supplemental exercise assignments (T2b, T3A, T3B) in the Edit Exercises section, reverting that slot to an absent state. Currently there is no way to remove a selection once set. Blanking an optional slot should also remove that section from the workout page for all future workouts. T3C clearability is deferred pending verification that "" vs NULL suppression is safe.
-**Depends on:** Phase 20
-**Plans:** 4/4 plans complete
-
-Plans:
-
-**Wave 1** *(parallel — disjoint files: api/prescription.py vs frontend/index.html)*
-- [x] 21-01-PLAN.md — Backend: T2b prescription skip when exercise_t2b column is blank
-- [x] 21-02-PLAN.md — Frontend: "— none —" option for T2b/T3A/T3B dropdowns + save-guard fix
-
-**Wave 2** *(blocked on Wave 1 — shared files)*
-- [x] 21-03-PLAN.md — Backend: T3A/T3B prescription skip-or-set pattern (depends on 21-01)
-- [x] 21-04-PLAN.md — Frontend: renderT3Section skip-flag handler + outer guard (depends on 21-02, 21-03)
-
----
-
-### Phase 22: Workout Stopwatch Pause Button Fix
-
-**Goal:** Fix bug where the pause button does not appear on the workout stopwatch after the timer has been started.
-**Depends on:** Phase 20
-**Plans:** 1 plan
-
-Plans:
-
-**Wave 1**
-- [x] 22-01-PLAN.md — Frontend: fix `pauseBtn.style.display = ''` → `'inline-block'` at two locations
-
----
-
-### Phase 23: Editable Workout Duration Display
-
-**Goal:** Replace the "Adjust duration (minutes)" input at the end of workout with a live elapsed-time display that is also directly editable — up/down arrows for incremental changes plus free-text input for manual entry.
-**Depends on:** Phase 20
-**Plans:** 1 plan
-
-Plans:
-
-**Wave 1**
-- [x] 23-01-PLAN.md — Frontend: Replace minutes input with MM:SS display + −/+ buttons + free-text in Complete Workout modal
+| 16. PWA Installability Fix | v1.2 | 1/1 | ✅ Complete | 2026-05-20 |
+| 17. View Progression Button Color | v1.2 | 1/1 | ✅ Complete | 2026-05-21 |
+| 18. T2b/T2a Display Fixes + Edit Exercises Collapsible | v1.2 | 3/3 | ✅ Complete | 2026-05-21 |
+| 19. T2b Working Sets Display | v1.2 | 1/1 | ✅ Complete | 2026-05-22 |
+| 20. Workout Timer | v1.2 | 3/3 | ✅ Complete | 2026-05-21 |
+| 21. Remove T2b Exercise Assignment | v1.2 | 4/4 | ✅ Complete | 2026-05-22 |
+| 22. Workout Stopwatch Pause Button Fix | v1.2 | 1/1 | ✅ Complete | 2026-05-28 |
+| 23. Editable Workout Duration Display | v1.2 | 1/1 | ✅ Complete | 2026-05-28 |
 
 ---
 
