@@ -409,7 +409,17 @@ def build_prescription(week: int, day: int, block: dict) -> dict:
     t3b_col = f"exercise_t3b_{lift}"
 
     if block.get(t3a_col):
-        t3["t3a"]["display_name"] = block.get(t3a_col)
+        custom_exercise = block.get(t3a_col)
+        t3["t3a"]["display_name"] = custom_exercise
+        # PROG-07 only applies to actual nordic curls. If a non-nordic exercise is
+        # configured on a day that defaults to nordic, apply normal weight+rep prescription.
+        if t3["t3a"].get("prescribed") is False and "nordic" not in custom_exercise.lower():
+            t3_row = T3_TABLE[week]
+            t3["t3a"].pop("prescribed", None)
+            t3["t3a"].pop("structure", None)
+            if t3_row["rep_target"] is not None:
+                t3["t3a"]["rep_target"] = t3_row["rep_target"]
+                t3["t3a"]["mrs_count"] = t3_row["mrs_count"]
     else:
         t3["t3a"]["skip"] = True
 

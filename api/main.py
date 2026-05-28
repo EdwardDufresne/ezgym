@@ -45,6 +45,7 @@ from blocks import (
     rewind_week,
     transition_to_block_2,
     update_exercises,
+    update_t1_tms,
     update_t2a_tms,
 )
 from db import get_connection, init_db
@@ -115,6 +116,18 @@ class BlockCreate(BaseModel):
     exercise_t2b_deadlift:  str = ""
     exercise_t2b_ohp:       str = ""
     # T3C is NOT included here — T3C is workout-time add-only per D-13
+
+
+class T1TmUpdate(BaseModel):
+    """Request body for PUT /api/v1/blocks/{id}/tms.
+
+    All four T1 TM fields must be positive.
+    """
+
+    tm_squat: float = Field(gt=0)
+    tm_bench: float = Field(gt=0)
+    tm_deadlift: float = Field(gt=0)
+    tm_ohp: float = Field(gt=0)
 
 
 class T2aTmUpdate(BaseModel):
@@ -451,6 +464,18 @@ def post_restart_block(id: int, body: BlockRestart) -> dict:
     if block is None:
         raise HTTPException(status_code=404, detail="block not found")
     return restart_block(id, body.model_dump())
+
+
+@app.put(f"{API_PREFIX}/blocks/{{id}}/tms")
+def put_t1_tms(id: int, body: T1TmUpdate) -> dict:
+    """Update the four T1 training max fields on a block.
+
+    Returns the updated block.
+    """
+    block = get_block(id)
+    if block is None:
+        raise HTTPException(status_code=404, detail="block not found")
+    return update_t1_tms(id, body.model_dump())
 
 
 @app.put(f"{API_PREFIX}/blocks/{{id}}/t2a-tms")
