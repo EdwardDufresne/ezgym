@@ -58,9 +58,19 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 
 </details>
 
-### v1.3 (Phase 24+)
+### v1.3 (Phases 24–34)
 
-*Requirements TBD — see backlog below for candidates*
+- [ ] Phase 24: 1RM Estimator
+- [ ] Phase 25: Strength Progression Chart
+- [ ] Phase 26: Workout Notes / Session RPE
+- [ ] Phase 27: T2 TM Auto-Suggestion at Block Transition
+- [ ] Phase 28: Volume Tracking (Tonnage)
+- [ ] Phase 29: Offline Workout Resume
+- [ ] Phase 30: Fix — handleSaveT1TMs discards server response body
+- [ ] Phase 31: Fix — T1TmUpdate model should use int not float
+- [ ] Phase 32: Fix — t2b_payload["exercise"] set to column key instead of exercise name
+- [ ] Phase 33: Fix — CSP script-src unsafe-inline: externalize inline JS
+- [ ] Phase 34: Fix — healthcheck urlopen has no Python-level timeout
 
 ---
 
@@ -91,128 +101,20 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 | 21. Remove T2b Exercise Assignment | v1.2 | 4/4 | ✅ Complete | 2026-05-22 |
 | 22. Workout Stopwatch Pause Button Fix | v1.2 | 1/1 | ✅ Complete | 2026-05-28 |
 | 23. Editable Workout Duration Display | v1.2 | 1/1 | ✅ Complete | 2026-05-28 |
+| 24. 1RM Estimator | v1.3 | 0/? | 🔲 Not started | — |
+| 25. Strength Progression Chart | v1.3 | 0/? | 🔲 Not started | — |
+| 26. Workout Notes / Session RPE | v1.3 | 0/? | 🔲 Not started | — |
+| 27. T2 TM Auto-Suggestion at Block Transition | v1.3 | 0/? | 🔲 Not started | — |
+| 28. Volume Tracking (Tonnage) | v1.3 | 0/? | 🔲 Not started | — |
+| 29. Offline Workout Resume | v1.3 | 0/? | 🔲 Not started | — |
+| 30. Fix — handleSaveT1TMs discards server response body | v1.3 | 0/? | 🔲 Not started | — |
+| 31. Fix — T1TmUpdate model should use int not float | v1.3 | 0/? | 🔲 Not started | — |
+| 32. Fix — t2b_payload["exercise"] set to column key instead of name | v1.3 | 0/? | 🔲 Not started | — |
+| 33. Fix — CSP script-src unsafe-inline: externalize inline JS | v1.3 | 0/? | 🔲 Not started | — |
+| 34. Fix — healthcheck urlopen has no Python-level timeout | v1.3 | 0/? | 🔲 Not started | — |
 
 ---
 
 ## Backlog
 
-### 999.1 — 1RM Estimator
-
-**Goal:** After the user stars their RM attempt in the T1 work-up section, compute and display an estimated 1RM inline using the Brzycki formula (`weight × 36 / (37 - reps)`).
-
-- Pure frontend JS — no API changes required
-- Display estimated 1RM below the starred row in the work-up section
-- Update in real time when the starred row's weight or reps change
-- Handle edge case: reps ≥ 37 (formula breaks down) — show nothing or a warning
-
----
-
-### 999.2 — Strength Progression Chart
-
-**Goal:** A chart view showing T1 RM weights across weeks and both blocks for all three main lifts (squat, bench, deadlift) as trend lines.
-
-- Use Chart.js via CDN — no build step, consistent with vanilla JS architecture
-- Data already exists in DB via workout history endpoints
-- Accessible from home screen or Block History
-- Each lift as a separate line; x-axis = week number; y-axis = RM weight
-- Show both blocks on same chart (continuity across 12 weeks + beyond)
-
----
-
-### 999.3 — Workout Notes / Session RPE
-
-**Goal:** At "End Workout," capture an optional free-text notes field and a 1–5 fatigue/RPE rating, then surface both in Block History.
-
-- Add `notes TEXT` and `rpe INTEGER` columns to `workouts` table (migration)
-- Add optional notes textarea + 1–5 RPE selector to Complete Workout modal
-- Include notes snippet and RPE badge in Block History workout rows
-- Both fields fully optional — no validation required
-
----
-
-### 999.4 — T2 TM Auto-Suggestion at Block Transition
-
-**Goal:** At the Block 1→2 TM update form, pre-populate each T2a TM field with the Block 1 ending prescribed weight plus a small increment as a non-binding suggestion.
-
-- Increment: +5 lbs for barbell movements (RDL), +2.5 lbs for dumbbell movements (per hand)
-- Reference weight = Block 1 Week 5 prescribed weight for that movement
-- User can freely override — suggestion is advisory only
-- No change to how the form submits or how TMs are stored
-
----
-
-### 999.5 — Volume Tracking (Tonnage)
-
-**Goal:** Calculate and display total tonnage (weight × reps × sets) per workout as a summary stat in Block History, alongside duration.
-
-- Derived from existing logged sets — no new logging required
-- Compute server-side in the block workouts endpoint (or client-side from existing set data)
-- Display as a compact number (e.g., `12,450 lbs`) next to duration in Block History
-- Optionally show a running weekly tonnage total in Block Summary
-
----
-
-### 999.6 — Offline Workout Resume (Save Prescription into Draft)
-
-**Goal:** Allow resuming a workout after a mid-session disconnect or PWA backgrounding without needing to re-fetch the prescription from the server.
-
-- When `startWorkout` succeeds online, serialize `appState.prescription` into the draft object
-- If the prescription fetch fails (offline/network error) and the draft already has a `prescription` field matching the current week/day, use it instead of failing
-- Covers mid-session disconnects and backgrounded PWA sessions where the page was unloaded
-- Does not require replicating prescription math client-side — server remains single source of truth
-- ~10 line change in `startWorkout` + offline fallback path in the catch block
-
----
-
-### 999.7 — Fix: handleSaveT1TMs discards server response body
-
-**Goal:** Make the T1 TM save path consistent with T2a — parse the server's full block response and merge it into `appState.block`.
-
-- `handleSaveT1TMs` (index.html:5242) calls `apiWrite` but never calls `.json()` on the response
-- `Object.assign(appState.block, payload)` patches only the 4 TM fields; any other field the server returns or modifies is silently dropped
-- `handleSaveT2TMs` uses `putT2aTMs()` which does `response.json()` and merges the full block — match that pattern
-- Fix: either add a `putT1TMs()` wrapper or inline `const result = await response.json(); Object.assign(appState.block, result)`
-
----
-
-### 999.8 — Fix: T1TmUpdate model should use int not float
-
-**Goal:** Align the T1 TM update endpoint's Pydantic model with `BlockCreate` and the DB schema so fractional TM values are rejected at the API boundary.
-
-- `T1TmUpdate` (main.py:127) declares `tm_squat`, `tm_bench`, `tm_deadlift`, `tm_ohp` as `float = Field(gt=0)`
-- `BlockCreate` declares the same fields as `int`; DB schema columns are `INTEGER NOT NULL`
-- Fractional values like `225.5` pass validation, persist as REAL in INTEGER-affinity columns, and return as floats inconsistently with block-creation values
-- Fix: change `T1TmUpdate` field types from `float` to `int` (T2a TMs stay `float` — they derive from percentage calculations)
-
----
-
-### 999.9 — Fix: t2b_payload["exercise"] set to column key instead of exercise name
-
-**Goal:** Correct a latent data bug in `build_prescription` where `t2b_payload["exercise"]` holds the DB column name string rather than the actual exercise name.
-
-- `prescription.py:440` sets `"exercise": t2b_exercise_col` where `t2b_exercise_col` is `"exercise_t2b_squat"` (the key), not `block.get(t2b_exercise_col)` (the value)
-- `display_name` is correct; frontend currently never reads `t2b.exercise` so no visible symptom today
-- Any future consumer of `prescription.t2b.exercise` (logging, history, API client) receives the column name string
-- Fix: change to `"exercise": block.get(t2b_exercise_col)` — one-character fix
-
----
-
-### 999.10 — Fix: CSP script-src unsafe-inline — externalize inline JS
-
-**Goal:** Remove `'unsafe-inline'` from `script-src` by moving the monolithic inline `<script>` block in `index.html` to an external `.js` file.
-
-- `nginx.conf:8` adds `'unsafe-inline'` to `script-src`; the comment attributes this to inline `<style>` blocks (WR-03) but that's covered by `style-src` — the actual driver is the large inline `<script>` at `index.html:1680`
-- `'unsafe-inline'` in `script-src` defeats CSP's XSS protection: any injected inline script executes without restriction
-- Correct fix is extracting the script to `app.js` and serving it as a static asset — `script-src 'self'` then covers it without `unsafe-inline`
-- A nonce-based approach is an alternative but requires nginx templating; static file extraction is simpler
-
----
-
-### 999.11 — Fix: healthcheck urlopen has no Python-level timeout
-
-**Goal:** Add an explicit timeout to the `urllib.request.urlopen` call in the Docker healthcheck so the probe fails fast instead of relying entirely on Docker's SIGKILL.
-
-- `docker-compose.yml:10` uses `urlopen('http://localhost:8000/api/v1/health')` with no timeout
-- Default socket timeout is `None` (blocking indefinitely); Docker's `timeout: 5s` provides the only bound via SIGKILL
-- If the API is alive but a handler is deadlocked, the probe hangs for 5s before Docker kills it and the subprocess holds an open socket during that window
-- Fix: `urlopen('http://localhost:8000/api/v1/health', timeout=4)` — raises `socket.timeout` cleanly before Docker's kill fires
+*Empty — all items promoted to v1.3 (Phases 24–34).*
