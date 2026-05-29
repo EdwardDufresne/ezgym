@@ -3409,6 +3409,12 @@
       return Math.round(weight / 5) * 5;
     }
 
+    function estimateOneRM(w, r) {
+      if (!isFinite(w) || !isFinite(r) || w <= 0 || r <= 0 || r > 15) return null;
+      if (r === 1) return Math.round(w);
+      return Math.round(w * (1 + r / 30));
+    }
+
     function makeEditableDefault(inputEl) {
       function setDefault(value) {
         inputEl.dataset.default = String(value);
