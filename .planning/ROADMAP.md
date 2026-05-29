@@ -101,7 +101,7 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 | 21. Remove T2b Exercise Assignment | v1.2 | 4/4 | ✅ Complete | 2026-05-22 |
 | 22. Workout Stopwatch Pause Button Fix | v1.2 | 1/1 | ✅ Complete | 2026-05-28 |
 | 23. Editable Workout Duration Display | v1.2 | 1/1 | ✅ Complete | 2026-05-28 |
-| 24. 1RM Estimator | v1.3 | 1/1 | Complete   | 2026-05-29 |
+| 24. 1RM Estimator | v1.3 | 1/1 | Complete    | 2026-05-29 |
 | 25. Strength Progression Chart | v1.3 | 0/? | 🔲 Not started | — |
 | 26. Workout Notes / Session RPE | v1.3 | 0/? | 🔲 Not started | — |
 | 27. T2 TM Auto-Suggestion at Block Transition | v1.3 | 0/? | 🔲 Not started | — |
