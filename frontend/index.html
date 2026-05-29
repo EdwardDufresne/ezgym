@@ -1468,6 +1468,7 @@
               <th>Weight</th>
               <th>Date</th>
               <th>Block</th>
+              <th>Proj. 1RM</th>
             </tr>
           </thead>
           <tbody id="pr-board-tbody"></tbody>
@@ -2851,11 +2852,13 @@
           workUpSets[idx].weight = weightInput.value;
           workUpSets[idx].reps = repsInput.value;
           saveDraft();
+          updateProjRMDisplay();
         });
         inp.addEventListener('blur', () => {
           workUpSets[idx].weight = weightInput.value;
           workUpSets[idx].reps = repsInput.value;
           saveDraft();
+          updateProjRMDisplay();
         });
       });
 
@@ -2955,6 +2958,14 @@
       markBtn.textContent = 'Mark Complete';
       markBtn.addEventListener('mousedown', e => e.preventDefault());
       content.appendChild(markBtn);
+
+      const projRMEl = document.createElement('div');
+      projRMEl.id = 't1-proj-rm';
+      projRMEl.style.color = 'var(--color-text-secondary)';
+      projRMEl.style.fontSize = 'var(--font-size-label)';
+      projRMEl.style.marginTop = 'var(--space-sm)';
+      content.appendChild(projRMEl);
+      updateProjRMDisplay();
 
       if (t1.drop_set_basis === null) {
         dropsEl.style.display = 'none';
@@ -3407,6 +3418,30 @@
 
     function roundToNearest5(weight) {
       return Math.round(weight / 5) * 5;
+    }
+
+    function estimateOneRM(w, r) {
+      if (!isFinite(w) || !isFinite(r) || w <= 0 || r <= 0 || r > 15) return null;
+      if (r === 1) return Math.round(w);
+      return Math.round(w * (1 + r / 30));
+    }
+
+    function updateProjRMDisplay() {
+      const el = document.getElementById('t1-proj-rm');
+      if (!el) return;
+      const starredSet = workUpSets.find(s => s.isRM);
+      if (!starredSet) {
+        el.textContent = '';
+        return;
+      }
+      const w = parseFloat(starredSet.weight);
+      const r = parseInt(starredSet.reps, 10);
+      const proj = estimateOneRM(w, r);
+      if (proj === null) {
+        el.textContent = '';
+      } else {
+        el.textContent = 'Projected 1RM: ~' + proj + ' lbs';
+      }
     }
 
     function makeEditableDefault(inputEl) {
@@ -4360,7 +4395,7 @@
 
     async function renderPRBoard(lift) {
       const tbody = document.getElementById('pr-board-tbody');
-      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--color-text-secondary);padding:var(--space-md);">Loading...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--color-text-secondary);padding:var(--space-md);">Loading...</td></tr>';
 
       let recordsMap = {};
       try {
@@ -4370,7 +4405,7 @@
         }
       } catch (err) {
         tbody.innerHTML =
-          '<tr><td colspan="4" style="color:var(--color-text-secondary);padding:var(--space-md);">' +
+          '<tr><td colspan="5" style="color:var(--color-text-secondary);padding:var(--space-md);">' +
           "Couldn't load data. Check your connection and try refreshing." +
           '</td></tr>';
         return;
@@ -4402,8 +4437,15 @@
           tdBlock.style.fontSize = 'var(--font-size-label)';
           tdBlock.textContent = record.block_number != null ? 'Block ' + record.block_number : '—';
           tr.appendChild(tdBlock);
+
+          const tdProj = document.createElement('td');
+          tdProj.className = 'pr-secondary';
+          tdProj.style.fontSize = 'var(--font-size-label)';
+          const proj = estimateOneRM(parseFloat(record.weight), reps);
+          tdProj.textContent = proj !== null ? proj + ' lbs' : '—';
+          tr.appendChild(tdProj);
         } else {
-          ['—', '—', '—'].forEach(dash => {
+          ['—', '—', '—', '—'].forEach(dash => {
             const td = document.createElement('td');
             td.className = 'pr-secondary';
             td.textContent = dash;
