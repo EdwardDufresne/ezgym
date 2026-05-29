@@ -4367,7 +4367,7 @@
 
     async function renderPRBoard(lift) {
       const tbody = document.getElementById('pr-board-tbody');
-      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--color-text-secondary);padding:var(--space-md);">Loading...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--color-text-secondary);padding:var(--space-md);">Loading...</td></tr>';
 
       let recordsMap = {};
       try {
@@ -4377,7 +4377,7 @@
         }
       } catch (err) {
         tbody.innerHTML =
-          '<tr><td colspan="4" style="color:var(--color-text-secondary);padding:var(--space-md);">' +
+          '<tr><td colspan="5" style="color:var(--color-text-secondary);padding:var(--space-md);">' +
           "Couldn't load data. Check your connection and try refreshing." +
           '</td></tr>';
         return;
@@ -4409,8 +4409,15 @@
           tdBlock.style.fontSize = 'var(--font-size-label)';
           tdBlock.textContent = record.block_number != null ? 'Block ' + record.block_number : '—';
           tr.appendChild(tdBlock);
+
+          const tdProj = document.createElement('td');
+          tdProj.className = 'pr-secondary';
+          tdProj.style.fontSize = 'var(--font-size-label)';
+          const proj = estimateOneRM(parseFloat(record.weight), reps);
+          tdProj.textContent = proj !== null ? proj + ' lbs' : '—';
+          tr.appendChild(tdProj);
         } else {
-          ['—', '—', '—'].forEach(dash => {
+          ['—', '—', '—', '—'].forEach(dash => {
             const td = document.createElement('td');
             td.className = 'pr-secondary';
             td.textContent = dash;
