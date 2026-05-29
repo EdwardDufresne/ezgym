@@ -3416,6 +3416,24 @@
       return Math.round(w * (1 + r / 30));
     }
 
+    function updateProjRMDisplay() {
+      const el = document.getElementById('t1-proj-rm');
+      if (!el) return;
+      const starredSet = workUpSets.find(s => s.isRM);
+      if (!starredSet) {
+        el.textContent = '';
+        return;
+      }
+      const w = parseFloat(starredSet.weight);
+      const r = parseInt(starredSet.reps, 10);
+      const proj = estimateOneRM(w, r);
+      if (proj === null) {
+        el.textContent = '';
+      } else {
+        el.textContent = 'Projected 1RM: ~' + proj + ' lbs';
+      }
+    }
+
     function makeEditableDefault(inputEl) {
       function setDefault(value) {
         inputEl.dataset.default = String(value);
