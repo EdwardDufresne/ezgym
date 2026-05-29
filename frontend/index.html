@@ -2959,6 +2959,14 @@
       markBtn.addEventListener('mousedown', e => e.preventDefault());
       content.appendChild(markBtn);
 
+      const projRMEl = document.createElement('div');
+      projRMEl.id = 't1-proj-rm';
+      projRMEl.style.color = 'var(--color-text-secondary)';
+      projRMEl.style.fontSize = 'var(--font-size-label)';
+      projRMEl.style.marginTop = 'var(--space-sm)';
+      content.appendChild(projRMEl);
+      updateProjRMDisplay();
+
       if (t1.drop_set_basis === null) {
         dropsEl.style.display = 'none';
       } else {
