@@ -58,23 +58,24 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 
 </details>
 
-### v1.3 (Phases 24–34)
+### v1.3 (Phases 24–30)
 
 - [x] Phase 24: 1RM Estimator (completed 2026-05-29)
 - [x] Phase 25: Strength Progression Chart (2 plans) (completed 2026-05-30)
   - [x] 025-01-PLAN.md — HTML containers, .rep-tab CSS, getProgressionData helper, currentRepTarget
   - [x] 025-02-PLAN.md — renderProgressionChart, renderRepTargetPills, renderPRBoard wiring
-- [ ] Phase 26: Workout Notes / Session RPE (2 plans)
-  - [ ] 026-01-PLAN.md — DB migration, WorkoutCreate model + validator, save_workout INSERT/UPDATE, get_block_workouts SELECT expansion
-  - [ ] 026-02-PLAN.md — RPE button row, section rename, notes draft restoration, Block History + Workout Detail display, orphaned .input-rpe removal
+- [x] Phase 26: Workout Notes / Session RPE (2 plans) (completed 2026-05-30)
+  - [x] 026-01-PLAN.md — DB migration, WorkoutCreate model + validator, save_workout INSERT/UPDATE, get_block_workouts SELECT expansion
+  - [x] 026-02-PLAN.md — RPE button row, section rename, notes draft restoration, Block History + Workout Detail display, orphaned .input-rpe removal
 - [ ] Phase 27: T2 TM Auto-Suggestion at Block Transition
 - [ ] Phase 28: Volume Tracking (Tonnage)
 - [ ] Phase 29: Offline Workout Resume
-- [ ] Phase 30: Fix — handleSaveT1TMs discards server response body
-- [ ] Phase 31: Fix — T1TmUpdate model should use int not float
-- [ ] Phase 32: Fix — t2b_payload["exercise"] set to column key instead of exercise name
-- [ ] Phase 33: Fix — CSP script-src unsafe-inline: externalize inline JS
-- [ ] Phase 34: Fix — healthcheck urlopen has no Python-level timeout
+- [ ] Phase 30: Bug Fixes (5 plans)
+  - [ ] 030-01-PLAN.md — Fix: handleSaveT1TMs discards server response body
+  - [ ] 030-02-PLAN.md — Fix: T1TmUpdate model should use int not float
+  - [ ] 030-03-PLAN.md — Fix: t2b_payload["exercise"] set to column key instead of exercise name
+  - [ ] 030-04-PLAN.md — Fix: CSP script-src unsafe-inline — externalize inline JS
+  - [ ] 030-05-PLAN.md — Fix: healthcheck urlopen has no Python-level timeout
 
 ---
 
@@ -107,18 +108,14 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 | 23. Editable Workout Duration Display | v1.2 | 1/1 | ✅ Complete | 2026-05-28 |
 | 24. 1RM Estimator | v1.3 | 1/1 | Complete    | 2026-05-29 |
 | 25. Strength Progression Chart | v1.3 | 2/2 | Complete    | 2026-05-30 |
-| 26. Workout Notes / Session RPE | v1.3 | 0/2 | 🔲 Planned | — |
+| 26. Workout Notes / Session RPE | v1.3 | 2/2 | Complete   | 2026-05-30 |
 | 27. T2 TM Auto-Suggestion at Block Transition | v1.3 | 0/? | 🔲 Not started | — |
 | 28. Volume Tracking (Tonnage) | v1.3 | 0/? | 🔲 Not started | — |
 | 29. Offline Workout Resume | v1.3 | 0/? | 🔲 Not started | — |
-| 30. Fix — handleSaveT1TMs discards server response body | v1.3 | 0/? | 🔲 Not started | — |
-| 31. Fix — T1TmUpdate model should use int not float | v1.3 | 0/? | 🔲 Not started | — |
-| 32. Fix — t2b_payload["exercise"] set to column key instead of name | v1.3 | 0/? | 🔲 Not started | — |
-| 33. Fix — CSP script-src unsafe-inline: externalize inline JS | v1.3 | 0/? | 🔲 Not started | — |
-| 34. Fix — healthcheck urlopen has no Python-level timeout | v1.3 | 0/? | 🔲 Not started | — |
+| 30. Bug Fixes (5 fixes) | v1.3 | 0/5 | 🔲 Not started | — |
 
 ---
 
 ## Backlog
 
-*Empty — all items promoted to v1.3 (Phases 24–34).*
+*Empty — all items promoted to v1.3 (Phases 24–30).*
