@@ -400,6 +400,8 @@ def get_workout_sets(workout_id: int) -> dict:
             "day": workout["day"],
             "lift": workout["lift"],
             "logged_at": workout["logged_at"],
+            "notes": workout["notes"],
+            "session_rpe": workout["session_rpe"],
             "t1_sets": [dict(r) for r in t1_rows],
             "t2a_sets": [dict(r) for r in t2a_rows],
             "t3_sets": [dict(r) for r in t3_rows],
