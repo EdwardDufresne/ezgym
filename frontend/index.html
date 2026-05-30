@@ -1734,6 +1734,8 @@
       if (!appState.draft) return;
       try {
         const draft = { ...appState.draft, savedAt: Date.now() };
+        // Snapshot session RPE (lives on appState, not appState.draft) so it survives resume (D-04)
+        draft.selectedRpe = appState.selectedRpe ?? null;
         localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
       } catch (e) {
         console.warn('Draft save failed:', e);
@@ -1848,6 +1850,27 @@
 
       // Show the workout view (push to history so back button works)
       showView('workout');
+
+      // Restore notes textarea from draft (D-04)
+      const notesEl = document.getElementById('workout-notes');
+      if (notesEl && draft.notes) {
+        notesEl.value = draft.notes;
+      }
+
+      // Restore session RPE selection from draft (D-04 extension)
+      if (typeof draft.selectedRpe !== 'undefined' && draft.selectedRpe !== null) {
+        appState.selectedRpe = draft.selectedRpe;
+        // Re-apply active class to the matching RPE button once the RPE row is rendered
+        // renderRpeRow() reads appState.selectedRpe to set initial active state, so we just
+        // need the row to be (re)rendered. If the row already exists, update it directly.
+        const rpeBtn = document.querySelector('#section-notes .section-content button[data-rpe="' + appState.selectedRpe + '"]');
+        if (rpeBtn) {
+          document.querySelectorAll('#section-notes .section-content .rep-tab').forEach(b => b.classList.remove('active'));
+          rpeBtn.classList.add('active');
+        }
+      } else {
+        appState.selectedRpe = null;
+      }
 
       // Update title from draft data
       const titleEl = document.getElementById('workout-title');
@@ -5069,6 +5092,26 @@
       }
 
       setsEl.innerHTML = '';
+
+      // D-01, D-02, D-08 point 2: Show notes and/or RPE above the set list when present
+      if (data.notes || data.session_rpe != null) {
+        const notesSection = document.createElement('div');
+        notesSection.style.cssText = 'margin-bottom:var(--space-lg); padding:var(--space-md); background:var(--color-bg-secondary); border-radius:var(--radius-sm);';
+        if (data.session_rpe != null) {
+          const rpeLabel = document.createElement('p');
+          rpeLabel.style.cssText = 'margin:0 0 var(--space-sm) 0; font-size:var(--font-size-label); color:var(--color-text-secondary);';
+          rpeLabel.textContent = 'RPE ' + data.session_rpe;
+          notesSection.appendChild(rpeLabel);
+        }
+        if (data.notes) {
+          const notesText = document.createElement('p');
+          notesText.style.cssText = 'margin:0; word-break:break-word; white-space:pre-wrap;';
+          notesText.textContent = data.notes; // textContent — no XSS risk (T-26-03)
+          notesSection.appendChild(notesText);
+        }
+        setsEl.appendChild(notesSection);
+      }
+
       let currentEditRow = null;
 
       function renderSetRow(setData, type, displayNum) {
@@ -5394,6 +5437,14 @@
                 });
               });
               card.appendChild(durationLine);
+            }
+
+            // D-08 point 1: Show session RPE below duration line when non-null
+            if (workout.session_rpe != null) {
+              const rpeLine = document.createElement('p');
+              rpeLine.className = 'block-card-line';
+              rpeLine.textContent = 'RPE ' + workout.session_rpe;
+              card.appendChild(rpeLine);
             }
 
             const deleteBtn = document.createElement('button');
