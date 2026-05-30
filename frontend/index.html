@@ -1824,7 +1824,9 @@
       const modal = document.getElementById('modal-draft-recovery');
 
       // Hide Resume button — only Dismiss is shown for pending-sync state (D-07)
-      document.getElementById('btn-resume-draft').style.display = 'none';
+      const resumeBtn = document.getElementById('btn-resume-draft');
+      resumeBtn.style.display = 'none';
+      resumeBtn.onclick = null; // CR-02: neutralise stale handler — button is hidden but accessible via AT
       document.getElementById('btn-discard-draft').textContent = 'Dismiss';
 
       // Dismiss handler: close modal and navigate home — do NOT clear draft (D-08)
