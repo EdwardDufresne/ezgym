@@ -168,11 +168,6 @@
       flex-shrink: 0;
     }
 
-    .input-rpe {
-      width: 52px;
-      flex-shrink: 0;
-    }
-
     .badge-alltime {
       display: inline-block;
       background-color: var(--color-accent);
@@ -1351,7 +1346,7 @@
 
         <details id="section-notes" class="workout-section">
           <summary class="section-header">
-            <span class="section-title">Notes</span>
+            <span class="section-title">Notes & RPE</span>
             <span class="section-summary"></span>
             <span class="section-chevron">&#9662;</span>
           </summary>
@@ -1739,6 +1734,8 @@
       if (!appState.draft) return;
       try {
         const draft = { ...appState.draft, savedAt: Date.now() };
+        // Snapshot session RPE (lives on appState, not appState.draft) so it survives resume (D-04)
+        draft.selectedRpe = appState.selectedRpe ?? null;
         localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
       } catch (e) {
         console.warn('Draft save failed:', e);
@@ -1853,6 +1850,27 @@
 
       // Show the workout view (push to history so back button works)
       showView('workout');
+
+      // Restore notes textarea from draft (D-04)
+      const notesEl = document.getElementById('workout-notes');
+      if (notesEl && draft.notes) {
+        notesEl.value = draft.notes;
+      }
+
+      // Restore session RPE selection from draft (D-04 extension)
+      if (typeof draft.selectedRpe !== 'undefined' && draft.selectedRpe !== null) {
+        appState.selectedRpe = draft.selectedRpe;
+        // Re-apply active class to the matching RPE button once the RPE row is rendered
+        // renderRpeRow() reads appState.selectedRpe to set initial active state, so we just
+        // need the row to be (re)rendered. If the row already exists, update it directly.
+        const rpeBtn = document.querySelector('#section-notes .section-content button[data-rpe="' + appState.selectedRpe + '"]');
+        if (rpeBtn) {
+          document.querySelectorAll('#section-notes .section-content .rep-tab').forEach(b => b.classList.remove('active'));
+          rpeBtn.classList.add('active');
+        }
+      } else {
+        appState.selectedRpe = null;
+      }
 
       // Update title from draft data
       const titleEl = document.getElementById('workout-title');
@@ -2619,6 +2637,7 @@
           workoutTimerPausedAccumulatedMs: 0,
           workoutTimerRunning: false
         };
+        appState.selectedRpe = null;
         saveDraft();
         startTimerPersistInterval(); // D-12/DATA-14: begin persisting timer state every 5s
         workoutTimer.stop(); // Ensure elapsed timer starts fresh for new workout (Phase 20)
@@ -2632,6 +2651,49 @@
         showToast('Failed to load workout: ' + err.message);
         showView('home');
         await renderHome();
+      }
+    }
+
+    function renderRpeRow() {
+      // Build 1–10 session RPE button row inside #section-notes .section-content (D-05, D-06)
+      const sectionContent = document.querySelector('#section-notes .section-content');
+      if (!sectionContent) return;
+
+      // Remove any previously rendered RPE row to avoid duplicates on re-render
+      const existing = sectionContent.querySelector('.rpe-row-container');
+      if (existing) existing.remove();
+
+      const textarea = sectionContent.querySelector('textarea');
+      const rpeContainer = document.createElement('div');
+      rpeContainer.className = 'rpe-row-container';
+      rpeContainer.style.cssText = 'display:flex; gap:var(--space-xs); flex-wrap:wrap; margin-bottom:var(--space-md);';
+
+      for (let rpe = 1; rpe <= 10; rpe++) {
+        const btn = document.createElement('button');
+        btn.className = 'rep-tab';
+        btn.textContent = String(rpe);
+        btn.dataset.rpe = String(rpe);
+        if (appState.selectedRpe === rpe) {
+          btn.classList.add('active');
+        }
+        btn.addEventListener('click', () => {
+          // Remove active from all sibling buttons
+          rpeContainer.querySelectorAll('.rep-tab').forEach(b => b.classList.remove('active'));
+          if (appState.selectedRpe === rpe) {
+            // Toggle off — deselect
+            appState.selectedRpe = null;
+          } else {
+            appState.selectedRpe = rpe;
+            btn.classList.add('active');
+          }
+        });
+        rpeContainer.appendChild(btn);
+      }
+
+      if (textarea) {
+        sectionContent.insertBefore(rpeContainer, textarea);
+      } else {
+        sectionContent.appendChild(rpeContainer);
       }
     }
 
@@ -2695,6 +2757,9 @@
       const btn = document.getElementById('btn-complete-workout');
       btn.disabled = true;
       btn.textContent = 'Complete Workout';
+
+      // Render session RPE button row inside Notes section (D-05, D-06)
+      renderRpeRow();
     }
 
     function makeSetRow(setNumber, weightVal, repsVal, options) {
@@ -2764,14 +2829,6 @@
         }
         row.appendChild(repsInput);
 
-        if (!options.noRpe) {
-          const rpeInput = document.createElement('input');
-          rpeInput.type = 'text';
-          rpeInput.inputMode = 'numeric';
-          rpeInput.className = 'input-rpe';
-          rpeInput.placeholder = 'RPE';
-          row.appendChild(rpeInput);
-        }
       }
 
       const completeBtn = document.createElement('button');
@@ -3605,13 +3662,6 @@
           amrapRepsInput = repsInput;
         }
 
-        const rpeInput = document.createElement('input');
-        rpeInput.type = 'text';
-        rpeInput.inputMode = 'numeric';
-        rpeInput.className = 'input-rpe';
-        rpeInput.placeholder = 'RPE';
-        row.appendChild(rpeInput);
-
         const completeBtn = document.createElement('button');
         completeBtn.className = 'btn-complete-set';
         completeBtn.setAttribute('aria-label', 'Mark set complete');
@@ -3851,6 +3901,7 @@
           day: draft.day,
           lift: draft.lift,
           notes: notesEl ? notesEl.value : '',
+          session_rpe: appState.selectedRpe ?? null,
           t1_sets: t1Sets,
           t2a_sets: t2aSets,
           t3_sets: t3Sets,
@@ -5041,6 +5092,26 @@
       }
 
       setsEl.innerHTML = '';
+
+      // D-01, D-02, D-08 point 2: Show notes and/or RPE above the set list when present
+      if (data.notes || data.session_rpe != null) {
+        const notesSection = document.createElement('div');
+        notesSection.style.cssText = 'margin-bottom:var(--space-lg); padding:var(--space-md); background:var(--color-bg-secondary); border-radius:var(--radius-sm);';
+        if (data.session_rpe != null) {
+          const rpeLabel = document.createElement('p');
+          rpeLabel.style.cssText = 'margin:0 0 var(--space-sm) 0; font-size:var(--font-size-label); color:var(--color-text-secondary);';
+          rpeLabel.textContent = 'RPE ' + data.session_rpe;
+          notesSection.appendChild(rpeLabel);
+        }
+        if (data.notes) {
+          const notesText = document.createElement('p');
+          notesText.style.cssText = 'margin:0; word-break:break-word; white-space:pre-wrap;';
+          notesText.textContent = data.notes; // textContent — no XSS risk (T-26-03)
+          notesSection.appendChild(notesText);
+        }
+        setsEl.appendChild(notesSection);
+      }
+
       let currentEditRow = null;
 
       function renderSetRow(setData, type, displayNum) {
@@ -5366,6 +5437,14 @@
                 });
               });
               card.appendChild(durationLine);
+            }
+
+            // D-08 point 1: Show session RPE below duration line when non-null
+            if (workout.session_rpe != null) {
+              const rpeLine = document.createElement('p');
+              rpeLine.className = 'block-card-line';
+              rpeLine.textContent = 'RPE ' + workout.session_rpe;
+              card.appendChild(rpeLine);
             }
 
             const deleteBtn = document.createElement('button');
