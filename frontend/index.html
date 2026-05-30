@@ -168,11 +168,6 @@
       flex-shrink: 0;
     }
 
-    .input-rpe {
-      width: 52px;
-      flex-shrink: 0;
-    }
-
     .badge-alltime {
       display: inline-block;
       background-color: var(--color-accent);
@@ -1351,7 +1346,7 @@
 
         <details id="section-notes" class="workout-section">
           <summary class="section-header">
-            <span class="section-title">Notes</span>
+            <span class="section-title">Notes & RPE</span>
             <span class="section-summary"></span>
             <span class="section-chevron">&#9662;</span>
           </summary>
@@ -2619,6 +2614,7 @@
           workoutTimerPausedAccumulatedMs: 0,
           workoutTimerRunning: false
         };
+        appState.selectedRpe = null;
         saveDraft();
         startTimerPersistInterval(); // D-12/DATA-14: begin persisting timer state every 5s
         workoutTimer.stop(); // Ensure elapsed timer starts fresh for new workout (Phase 20)
@@ -2632,6 +2628,49 @@
         showToast('Failed to load workout: ' + err.message);
         showView('home');
         await renderHome();
+      }
+    }
+
+    function renderRpeRow() {
+      // Build 1–10 session RPE button row inside #section-notes .section-content (D-05, D-06)
+      const sectionContent = document.querySelector('#section-notes .section-content');
+      if (!sectionContent) return;
+
+      // Remove any previously rendered RPE row to avoid duplicates on re-render
+      const existing = sectionContent.querySelector('.rpe-row-container');
+      if (existing) existing.remove();
+
+      const textarea = sectionContent.querySelector('textarea');
+      const rpeContainer = document.createElement('div');
+      rpeContainer.className = 'rpe-row-container';
+      rpeContainer.style.cssText = 'display:flex; gap:var(--space-xs); flex-wrap:wrap; margin-bottom:var(--space-md);';
+
+      for (let rpe = 1; rpe <= 10; rpe++) {
+        const btn = document.createElement('button');
+        btn.className = 'rep-tab';
+        btn.textContent = String(rpe);
+        btn.dataset.rpe = String(rpe);
+        if (appState.selectedRpe === rpe) {
+          btn.classList.add('active');
+        }
+        btn.addEventListener('click', () => {
+          // Remove active from all sibling buttons
+          rpeContainer.querySelectorAll('.rep-tab').forEach(b => b.classList.remove('active'));
+          if (appState.selectedRpe === rpe) {
+            // Toggle off — deselect
+            appState.selectedRpe = null;
+          } else {
+            appState.selectedRpe = rpe;
+            btn.classList.add('active');
+          }
+        });
+        rpeContainer.appendChild(btn);
+      }
+
+      if (textarea) {
+        sectionContent.insertBefore(rpeContainer, textarea);
+      } else {
+        sectionContent.appendChild(rpeContainer);
       }
     }
 
@@ -2695,6 +2734,9 @@
       const btn = document.getElementById('btn-complete-workout');
       btn.disabled = true;
       btn.textContent = 'Complete Workout';
+
+      // Render session RPE button row inside Notes section (D-05, D-06)
+      renderRpeRow();
     }
 
     function makeSetRow(setNumber, weightVal, repsVal, options) {
@@ -2764,14 +2806,6 @@
         }
         row.appendChild(repsInput);
 
-        if (!options.noRpe) {
-          const rpeInput = document.createElement('input');
-          rpeInput.type = 'text';
-          rpeInput.inputMode = 'numeric';
-          rpeInput.className = 'input-rpe';
-          rpeInput.placeholder = 'RPE';
-          row.appendChild(rpeInput);
-        }
       }
 
       const completeBtn = document.createElement('button');
@@ -3605,13 +3639,6 @@
           amrapRepsInput = repsInput;
         }
 
-        const rpeInput = document.createElement('input');
-        rpeInput.type = 'text';
-        rpeInput.inputMode = 'numeric';
-        rpeInput.className = 'input-rpe';
-        rpeInput.placeholder = 'RPE';
-        row.appendChild(rpeInput);
-
         const completeBtn = document.createElement('button');
         completeBtn.className = 'btn-complete-set';
         completeBtn.setAttribute('aria-label', 'Mark set complete');
@@ -3851,6 +3878,7 @@
           day: draft.day,
           lift: draft.lift,
           notes: notesEl ? notesEl.value : '',
+          session_rpe: appState.selectedRpe ?? null,
           t1_sets: t1Sets,
           t2a_sets: t2aSets,
           t3_sets: t3Sets,
