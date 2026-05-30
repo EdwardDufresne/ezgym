@@ -54,7 +54,8 @@ CREATE TABLE IF NOT EXISTS workouts (
     day              INTEGER NOT NULL,
     lift             TEXT NOT NULL,
     notes            TEXT,
-    duration_seconds INTEGER
+    duration_seconds INTEGER,
+    session_rpe      INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_workouts_block_week_day
