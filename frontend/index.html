@@ -3705,7 +3705,7 @@
         row.appendChild(deleteBtn);
 
         // Wire inputs to saveDraft
-        [weightInput, repsInput, rpeInput].forEach(inp => {
+        [weightInput, repsInput].forEach(inp => {
           inp.addEventListener('change', saveDraft);
           inp.addEventListener('blur', saveDraft);
         });
