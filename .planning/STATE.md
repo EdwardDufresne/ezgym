@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: milestone
-status: Ready to execute
-last_updated: "2026-05-30T01:56:39.550Z"
+status: Executing Phase 25
+last_updated: "2026-05-30T01:58:27.605Z"
 progress:
   total_phases: 14
   completed_phases: 12
@@ -52,7 +52,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 24 — 1rm-estimator
+**Current focus:** Phase 25 — strength-progression-chart
 
 ## Key Artifacts
 
