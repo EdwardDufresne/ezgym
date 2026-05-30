@@ -17,12 +17,12 @@ The program spans 12 weeks across two 6-week blocks. Each block contains 4 train
 
 User logs sets, app calculates prescribed weights, tracks PRs automatically. Works offline if server unavailable. Resumes seamlessly when reconnected.
 
-## Current State (v1.3 in progress — Phase 25 complete 2026-05-30)
+## Current State (v1.3 in progress — Phase 26 complete 2026-05-30)
 
-- **Codebase:** ~8,347 LOC (Python FastAPI API + vanilla JS/HTML frontend)
-- **Tests:** 312 parametrized pytest cases (endpoints + prescription logic, full week-by-week table coverage)
+- **Codebase:** ~8,500 LOC (Python FastAPI API + vanilla JS/HTML frontend)
+- **Tests:** 330 parametrized pytest cases (endpoints + prescription logic + session_rpe validation)
 - **Hosting:** EZServer (home) → VPS Traefik → lift.dufresne.fun
-- **Status:** v1.3 in progress; Phase 25 complete — strength progression chart (inline SVG, rep-target pills, block_history API)
+- **Status:** v1.3 in progress; Phase 26 complete — workout notes & session RPE (1–10 tap row, draft persistence, Block History + Workout Detail display)
 
 ## Context
 
@@ -71,6 +71,14 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 - ✓ PR celebration screen on new PRs — v1.0
 - ✓ Block history and PR board screens — v1.0
 - ✓ Settings screen with TM editing — v1.0
+
+### Validated (v1.3)
+
+- ✓ Session RPE (1–10 tap row, toggle select/deselect, persisted to DB) — Phase 26
+- ✓ Workout notes draft restoration on resume — Phase 26
+- ✓ Block History shows "RPE N" when session RPE recorded — Phase 26
+- ✓ Workout Detail shows notes and RPE above set list — Phase 26
+- ✓ Orphaned per-set RPE inputs removed from T1/T2a rows — Phase 26
 
 ### Validated (v1.1)
 
@@ -135,4 +143,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-*Last updated: 2026-05-30 — Phase 25 complete; strength progression chart added to PR Board*
+*Last updated: 2026-05-30 — Phase 26 complete; workout notes & session RPE added (tap row, draft restore, history display)*
