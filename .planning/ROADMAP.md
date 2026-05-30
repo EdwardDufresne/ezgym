@@ -111,7 +111,7 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 | 26. Workout Notes / Session RPE | v1.3 | 2/2 | Complete    | 2026-05-30 |
 | 27. T2 TM Auto-Suggestion at Block Transition | v1.3 | 0/? | 🔲 Not started | — |
 | 28. Volume Tracking (Tonnage) | v1.3 | 0/? | 🔲 Not started | — |
-| 29. Offline Workout Resume | v1.3 | 0/? | 🔲 Not started | — |
+| 29. Offline Workout Resume | v1.3 | 1/2 | In Progress|  |
 | 30. Bug Fixes (5 fixes) | v1.3 | 0/5 | 🔲 Not started | — |
 
 ---
