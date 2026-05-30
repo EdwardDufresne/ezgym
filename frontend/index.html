@@ -2091,6 +2091,13 @@
           } catch (e) {
             console.warn('flushPendingWrites: failed to persist queue after dequeue:', e);
           }
+          // Phase 29 D-09: if a queued draft exists, clear it and show success toast
+          const flushedDraft = checkAndLoadDraft();
+          if (flushedDraft && flushedDraft.status === 'queued') {
+            const { dayLabel, liftName } = flushedDraft;
+            clearDraft();
+            showToast(`Workout synced: ${dayLabel} · ${liftName}`, 'success');
+          }
         } catch (err) {
           if (err instanceof TypeError) {
             return; // Network error (D-02): stop flush, wait for next poll cycle
