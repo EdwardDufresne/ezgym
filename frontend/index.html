@@ -1638,8 +1638,10 @@
   </dialog>
 
   <!-- Draft Recovery Modal — shown on app load if an unfinished workout draft is < 24h old (D-07/D-08) -->
+  <!-- Also reused as Pending Sync modal when draft.status === 'queued' (D-06/D-07) -->
   <dialog id="modal-draft-recovery">
     <div class="modal-content">
+      <h2 id="draft-recovery-title"></h2>
       <p id="draft-recovery-description" class="modal-body"></p>
       <button id="btn-resume-draft" class="btn-primary">Resume</button>
       <button id="btn-discard-draft" class="btn-text-destructive">Yes, discard</button>
@@ -1784,12 +1786,18 @@
     }
 
     function showDraftRecoveryModal(draft) {
-      // Set description text with lift/day/elapsed (D-07)
+      // Set title and description text with lift/day/elapsed (D-07)
       const elapsed = formatTimeAgo(Date.now() - draft.savedAt);
+      document.getElementById('draft-recovery-title').textContent = 'Resume Workout';
       const desc = document.getElementById('draft-recovery-description');
       desc.textContent = `Unfinished ${draft.dayLabel} · ${draft.liftName} — ${elapsed}`;
 
       const modal = document.getElementById('modal-draft-recovery');
+
+      // Ensure Resume button is visible and Discard button text is the default (D-06/D-07)
+      document.getElementById('btn-resume-draft').style.display = '';
+      document.getElementById('btn-discard-draft').textContent = 'Yes, discard';
+
       modal.showModal(); // Blocking overlay — home screen not shown until user chooses (D-07)
 
       // Resume handler: close modal and restore workout state from draft (D-09)
@@ -1804,6 +1812,28 @@
         modal.close();
         renderHome();
       };
+    }
+
+    function showPendingSyncModal(draft) {
+      // Reuse modal-draft-recovery with swapped content for completed-offline drafts (D-06/D-07)
+      const elapsed = formatTimeAgo(Date.now() - draft.savedAt);
+      document.getElementById('draft-recovery-title').textContent = 'Workout Pending Sync';
+      document.getElementById('draft-recovery-description').textContent =
+        `${draft.dayLabel} · ${draft.liftName} — ${elapsed}`;
+
+      const modal = document.getElementById('modal-draft-recovery');
+
+      // Hide Resume button — only Dismiss is shown for pending-sync state (D-07)
+      document.getElementById('btn-resume-draft').style.display = 'none';
+      document.getElementById('btn-discard-draft').textContent = 'Dismiss';
+
+      // Dismiss handler: close modal and navigate home — do NOT clear draft (D-08)
+      document.getElementById('btn-discard-draft').onclick = () => {
+        modal.close();
+        renderHome();
+      };
+
+      modal.showModal();
     }
 
     function restoreWorkoutFromDraft(draft) {
@@ -5614,10 +5644,15 @@
           showView(view, false);
         }
       });
-      // Phase 4: check for recoverable draft before showing home screen (D-07/D-10/D-11)
+      // Phase 4/29: check for recoverable draft before showing home screen (D-07/D-10/D-11)
+      // Phase 29 D-06: branch on draft.status — 'queued' means completed offline, show pending-sync modal
       const draft = checkAndLoadDraft();
       if (draft) {
-        showDraftRecoveryModal(draft); // Blocking — home screen not shown until user chooses
+        if (draft.status === 'queued') {
+          showPendingSyncModal(draft); // Completed offline — show "Workout Pending Sync" modal (D-06/D-07)
+        } else {
+          showDraftRecoveryModal(draft); // In-progress — show "Resume Workout" modal (D-07)
+        }
       } else {
         await renderHome();
       }
