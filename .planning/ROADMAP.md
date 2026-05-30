@@ -61,9 +61,9 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 ### v1.3 (Phases 24–34)
 
 - [x] Phase 24: 1RM Estimator (completed 2026-05-29)
-- [ ] Phase 25: Strength Progression Chart (2 plans)
+- [x] Phase 25: Strength Progression Chart (2 plans) (completed 2026-05-30)
   - [x] 025-01-PLAN.md — HTML containers, .rep-tab CSS, getProgressionData helper, currentRepTarget
-  - [ ] 025-02-PLAN.md — renderProgressionChart, renderRepTargetPills, renderPRBoard wiring
+  - [x] 025-02-PLAN.md — renderProgressionChart, renderRepTargetPills, renderPRBoard wiring
 - [ ] Phase 26: Workout Notes / Session RPE
 - [ ] Phase 27: T2 TM Auto-Suggestion at Block Transition
 - [ ] Phase 28: Volume Tracking (Tonnage)
@@ -104,7 +104,7 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 | 22. Workout Stopwatch Pause Button Fix | v1.2 | 1/1 | ✅ Complete | 2026-05-28 |
 | 23. Editable Workout Duration Display | v1.2 | 1/1 | ✅ Complete | 2026-05-28 |
 | 24. 1RM Estimator | v1.3 | 1/1 | Complete    | 2026-05-29 |
-| 25. Strength Progression Chart | v1.3 | 1/2 | In Progress|  |
+| 25. Strength Progression Chart | v1.3 | 2/2 | Complete   | 2026-05-30 |
 | 26. Workout Notes / Session RPE | v1.3 | 0/? | 🔲 Not started | — |
 | 27. T2 TM Auto-Suggestion at Block Transition | v1.3 | 0/? | 🔲 Not started | — |
 | 28. Volume Tracking (Tonnage) | v1.3 | 0/? | 🔲 Not started | — |
