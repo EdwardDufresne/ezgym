@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 import prescription
 from blocks import (
@@ -189,10 +189,19 @@ class WorkoutCreate(BaseModel):
     lift: str
     notes: Optional[str] = None
     duration_seconds: Optional[int] = None
+    session_rpe: Optional[int] = None   # Session-level RPE 1-10; None if not rated
     workout_id: Optional[int] = None   # Present -> overwrite existing workout
     t1_sets: list[dict] = []
     t2a_sets: list[dict] = []
     t3_sets: list[dict] = []
+
+    @field_validator('session_rpe')
+    @classmethod
+    def validate_session_rpe(cls, v):
+        """Validate session_rpe is an integer 1-10 inclusive, or None."""
+        if v is not None and (v < 1 or v > 10):
+            raise ValueError('session_rpe must be an integer between 1 and 10')
+        return v
 
 
 class WorkoutDurationUpdate(BaseModel):
