@@ -4007,6 +4007,11 @@
           // Queued for offline sync — mark draft as queued, persist, then navigate home (D-01/D-02/D-03)
           appState.draft.status = 'queued';
           saveDraft();
+          workoutTimer.stop(); // WR-01: stop elapsed timer so it does not keep ticking on home screen
+          clearInterval(timerPersistHandle); // WR-01: stop 5s persist interval — draft is queued, not active
+          timerPersistHandle = null;
+          const pauseBtnOffline = document.getElementById('btn-workout-timer-pause');
+          if (pauseBtnOffline) pauseBtnOffline.textContent = 'Pause';
           showView('home');
           await renderHome();
           return;
