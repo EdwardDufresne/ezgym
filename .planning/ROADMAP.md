@@ -69,7 +69,7 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
   - [x] 026-02-PLAN.md — RPE button row, section rename, notes draft restoration, Block History + Workout Detail display, orphaned .input-rpe removal
 - [ ] Phase 27: T2 TM Auto-Suggestion at Block Transition
 - [ ] Phase 28: Volume Tracking (Tonnage)
-- [ ] Phase 29: Offline Workout Resume
+- [x] Phase 29: Offline Workout Resume (completed 2026-05-30)
 - [ ] Phase 30: Bug Fixes (5 plans)
   - [ ] 030-01-PLAN.md — Fix: handleSaveT1TMs discards server response body
   - [ ] 030-02-PLAN.md — Fix: T1TmUpdate model should use int not float
@@ -111,7 +111,7 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 | 26. Workout Notes / Session RPE | v1.3 | 2/2 | Complete    | 2026-05-30 |
 | 27. T2 TM Auto-Suggestion at Block Transition | v1.3 | 0/? | 🔲 Not started | — |
 | 28. Volume Tracking (Tonnage) | v1.3 | 0/? | 🔲 Not started | — |
-| 29. Offline Workout Resume | v1.3 | 1/2 | In Progress|  |
+| 29. Offline Workout Resume | v1.3 | 2/2 | Complete   | 2026-05-30 |
 | 30. Bug Fixes (5 fixes) | v1.3 | 0/5 | 🔲 Not started | — |
 
 ---
