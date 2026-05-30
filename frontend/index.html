@@ -3957,10 +3957,11 @@
 
         const result = await postWorkout(payload);
         if (result === null) {
-          // Queued for offline sync — keep draft intact so it can be recovered
-          showToast('Workout queued. Will sync when back online.', 'success');
-          btn.disabled = false;
-          btn.textContent = 'Complete Workout';
+          // Queued for offline sync — mark draft as queued, persist, then navigate home (D-01/D-02/D-03)
+          appState.draft.status = 'queued';
+          saveDraft();
+          showView('home');
+          await renderHome();
           return;
         }
         clearDraft();
