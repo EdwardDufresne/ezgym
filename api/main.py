@@ -801,7 +801,7 @@ def get_block_workouts(id: int) -> list:
     conn = get_connection()
     try:
         rows = conn.execute(
-            "SELECT id, week, day, lift, logged_at, duration_seconds FROM workouts WHERE block_id = ? ORDER BY id DESC",
+            "SELECT id, week, day, lift, logged_at, duration_seconds, notes, session_rpe FROM workouts WHERE block_id = ? ORDER BY id DESC",
             (id,),
         ).fetchall()
         return [dict(r) for r in rows]

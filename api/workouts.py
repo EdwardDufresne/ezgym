@@ -230,6 +230,7 @@ def save_workout(payload: dict) -> dict:
     lift = payload["lift"]
     notes = payload.get("notes")
     duration_seconds = payload.get("duration_seconds")
+    session_rpe = payload.get("session_rpe")
     workout_id = payload.get("workout_id")
     t1_sets = payload.get("t1_sets", [])
     t2a_sets = payload.get("t2a_sets", [])
@@ -248,12 +249,12 @@ def save_workout(payload: dict) -> dict:
                 """
                 UPDATE workouts
                 SET block_id = ?, week = ?, day = ?, lift = ?, notes = ?,
-                    duration_seconds = ?, logged_at = ?
+                    duration_seconds = ?, session_rpe = ?, logged_at = ?
                 WHERE id = ?
                 """,
                 (
                     block_id, week, day, lift, notes,
-                    duration_seconds,
+                    duration_seconds, session_rpe,
                     datetime.now(timezone.utc).isoformat(),
                     workout_id,
                 ),
@@ -263,10 +264,10 @@ def save_workout(payload: dict) -> dict:
             logged_at = datetime.now(timezone.utc).isoformat()
             cursor = conn.execute(
                 """
-                INSERT INTO workouts (block_id, logged_at, week, day, lift, notes, duration_seconds)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO workouts (block_id, logged_at, week, day, lift, notes, duration_seconds, session_rpe)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (block_id, logged_at, week, day, lift, notes, duration_seconds),
+                (block_id, logged_at, week, day, lift, notes, duration_seconds, session_rpe),
             )
             workout_id = cursor.lastrowid
 
