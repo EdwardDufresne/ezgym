@@ -4407,6 +4407,23 @@
        ============================ */
     const PR_REP_TARGETS = [1, 2, 3, 4, 5, 6, 8, 10];
 
+    let currentRepTarget = 1;
+
+    function getProgressionData(records, targetReps) {
+      const blockMap = {};
+      records.forEach(r => {
+        if (r.reps === targetReps) {
+          const block = r.block_number;
+          if (blockMap[block] === undefined || r.weight > blockMap[block]) {
+            blockMap[block] = r.weight;
+          }
+        }
+      });
+      return Object.entries(blockMap)
+        .map(([block, weight]) => ({ block_number: parseInt(block, 10), weight }))
+        .sort((a, b) => a.block_number - b.block_number);
+    }
+
     function formatPRDate(isoDate) {
       if (!isoDate) return '—';
       const d = new Date(isoDate);
