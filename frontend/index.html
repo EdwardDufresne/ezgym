@@ -4434,13 +4434,15 @@
 
     async function renderPRBoard(lift) {
       const tbody = document.getElementById('pr-board-tbody');
+      currentRepTarget = 1;
       tbody.innerHTML = '<tr><td colspan="5" style="color:var(--color-text-secondary);padding:var(--space-md);">Loading...</td></tr>';
 
+      let prData = null;
       let recordsMap = {};
       try {
-        const data = await apiFetch('/api/v1/rep-maxes/' + lift);
-        if (Array.isArray(data.records)) {
-          data.records.forEach(r => { recordsMap[r.reps] = r; });
+        prData = await apiFetch('/api/v1/rep-maxes/' + lift);
+        if (Array.isArray(prData.records)) {
+          prData.records.forEach(r => { recordsMap[r.reps] = r; });
         }
       } catch (err) {
         tbody.innerHTML =
@@ -4494,6 +4496,9 @@
 
         tbody.appendChild(tr);
       });
+
+      if (prData) renderProgressionChart(lift, currentRepTarget, prData);
+      if (prData) renderRepTargetPills(lift, prData);
     }
 
     function renderProgressionChart(lift, repTarget, data) {
