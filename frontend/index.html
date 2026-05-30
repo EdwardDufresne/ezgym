@@ -4503,7 +4503,9 @@
 
     function renderProgressionChart(lift, repTarget, data) {
       const container = document.getElementById('progression-chart-container');
-      const progression = getProgressionData(data.records, repTarget);
+      const source = Array.isArray(data && data.block_history) ? data.block_history
+                   : Array.isArray(data && data.records) ? data.records : [];
+      const progression = getProgressionData(source, repTarget);
 
       if (progression.length < 2) {
         container.innerHTML =

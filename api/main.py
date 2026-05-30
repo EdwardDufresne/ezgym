@@ -810,23 +810,26 @@ def get_block_workouts(id: int) -> list:
 
 @app.get(f"{API_PREFIX}/rep-maxes/{{lift}}")
 def get_rep_maxes_by_lift(lift: str) -> dict:
-    """API-13: Return all-time rep-max records for a given lift, sorted ascending by reps.
+    """API-13: Return all-time and per-block rep-max records for a given lift.
 
-    Only is_alltime=1 rows are returned. Rep targets with no record are absent.
-    Each record includes: reps, weight, date (logged_at), block_number.
+    `records`: is_alltime=1 rows only — one per rep count, used by the PR Board table.
+    `block_history`: best weight per (block_number, reps) across all blocks — used by
+    the strength progression chart to plot per-block improvement over time.
 
     Args:
         lift: One of squat, bench, deadlift, ohp. Returns HTTP 422 otherwise.
 
     Returns:
-        {"lift": str, "records": [{reps, weight, date, block_number}, ...]}
+        {"lift": str,
+         "records": [{reps, weight, date, block_number}, ...],
+         "block_history": [{reps, weight, block_number}, ...]}
     """
     if lift not in ALLOWED_LIFTS:
         raise HTTPException(status_code=422, detail="invalid lift")
 
     conn = get_connection()
     try:
-        rows = conn.execute(
+        alltime_rows = conn.execute(
             """
             SELECT rm.reps, rm.weight, rm.logged_at, b.block_number
             FROM rep_maxes rm JOIN blocks b ON b.id = rm.block_id
@@ -842,12 +845,31 @@ def get_rep_maxes_by_lift(lift: str) -> dict:
                 "date": row["logged_at"],
                 "block_number": int(row["block_number"]),
             }
-            for row in rows
+            for row in alltime_rows
+        ]
+
+        history_rows = conn.execute(
+            """
+            SELECT b.block_number, rm.reps, MAX(rm.weight) AS weight
+            FROM rep_maxes rm JOIN blocks b ON b.id = rm.block_id
+            WHERE rm.lift = ?
+            GROUP BY b.block_number, rm.reps
+            ORDER BY b.block_number ASC, rm.reps ASC
+            """,
+            (lift,),
+        ).fetchall()
+        block_history = [
+            {
+                "reps": int(row["reps"]),
+                "weight": float(row["weight"]),
+                "block_number": int(row["block_number"]),
+            }
+            for row in history_rows
         ]
     finally:
         conn.close()
 
-    return {"lift": lift, "records": records}
+    return {"lift": lift, "records": records, "block_history": block_history}
 
 
 @app.get(f"{API_PREFIX}/rep-maxes/{{lift}}/block/{{block_id}}")
