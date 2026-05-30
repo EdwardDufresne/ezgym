@@ -1957,7 +1957,9 @@
 
     async function postWorkout(payload) {
       // Route through apiWrite so network failures are queued (DATA-04)
-      const response = await apiWrite('/api/v1/workouts', 'POST', payload);
+      // isWorkoutDraft: true tags the queued entry so flushPendingWrites knows to clear the draft
+      // only for this specific write, not for unrelated queued writes (CR-01)
+      const response = await apiWrite('/api/v1/workouts', 'POST', payload, { isWorkoutDraft: true });
       if (response) return response.json();
       return null; // write was queued (network failure); caller handles null
     }
@@ -2021,9 +2023,11 @@
       updateOfflineBanner();
     }
 
-    async function apiWrite(url, method, body) {
+    async function apiWrite(url, method, body, options = {}) {
       // Wraps fetch for POST/PUT. On TypeError (network error, D-04) → queue the write.
       // On !response.ok (4xx/5xx) → throw ServerError for caller to handle.
+      // options.isWorkoutDraft: tags the queued entry so flushPendingWrites can clear the draft
+      // only when this specific write succeeds (CR-01).
       try {
         const response = await fetch(url, {
           method,
@@ -2044,7 +2048,8 @@
             method,
             body: JSON.stringify(body),
             headers: { 'Content-Type': 'application/json' },
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            ...(options.isWorkoutDraft ? { isWorkoutDraft: true } : {})
           });
           // Return undefined (caller's catch handles missing result)
         } else {
@@ -2091,12 +2096,15 @@
           } catch (e) {
             console.warn('flushPendingWrites: failed to persist queue after dequeue:', e);
           }
-          // Phase 29 D-09: if a queued draft exists, clear it and show success toast
-          const flushedDraft = checkAndLoadDraft();
-          if (flushedDraft && flushedDraft.status === 'queued') {
-            const { dayLabel, liftName } = flushedDraft;
-            clearDraft();
-            showToast(`Workout synced: ${dayLabel} · ${liftName}`, 'success');
+          // Phase 29 D-09 / CR-01: clear draft only for the workout write, not any queued write
+          if (entry.isWorkoutDraft) {
+            const flushedDraft = checkAndLoadDraft();
+            if (flushedDraft && flushedDraft.status === 'queued') {
+              const { dayLabel, liftName } = flushedDraft;
+              clearDraft();
+              updateOfflineBanner(); // WR-03: reflect cleared draft immediately (banner may still show)
+              showToast(`Workout synced: ${dayLabel} · ${liftName}`, 'success');
+            }
           }
         } catch (err) {
           if (err instanceof TypeError) {
