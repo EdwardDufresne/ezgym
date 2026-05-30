@@ -17,12 +17,12 @@ The program spans 12 weeks across two 6-week blocks. Each block contains 4 train
 
 User logs sets, app calculates prescribed weights, tracks PRs automatically. Works offline if server unavailable. Resumes seamlessly when reconnected.
 
-## Current State (v1.2 shipped 2026-05-28 — starting v1.3)
+## Current State (v1.3 in progress — Phase 25 complete 2026-05-30)
 
 - **Codebase:** ~8,347 LOC (Python FastAPI API + vanilla JS/HTML frontend)
 - **Tests:** 312 parametrized pytest cases (endpoints + prescription logic, full week-by-week table coverage)
 - **Hosting:** EZServer (home) → VPS Traefik → lift.dufresne.fun
-- **Status:** v1.2 shipped; T2b/T3C supplemental lifts, workout timer, collapsible Settings, PWA installable
+- **Status:** v1.3 in progress; Phase 25 complete — strength progression chart (inline SVG, rep-target pills, block_history API)
 
 ## Context
 
@@ -135,4 +135,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-*Last updated: 2026-05-28 — v1.2 archived; v1.3 started*
+*Last updated: 2026-05-30 — Phase 25 complete; strength progression chart added to PR Board*
