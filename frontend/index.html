@@ -4434,13 +4434,15 @@
 
     async function renderPRBoard(lift) {
       const tbody = document.getElementById('pr-board-tbody');
+      currentRepTarget = 1;
       tbody.innerHTML = '<tr><td colspan="5" style="color:var(--color-text-secondary);padding:var(--space-md);">Loading...</td></tr>';
 
+      let prData = null;
       let recordsMap = {};
       try {
-        const data = await apiFetch('/api/v1/rep-maxes/' + lift);
-        if (Array.isArray(data.records)) {
-          data.records.forEach(r => { recordsMap[r.reps] = r; });
+        prData = await apiFetch('/api/v1/rep-maxes/' + lift);
+        if (Array.isArray(prData.records)) {
+          prData.records.forEach(r => { recordsMap[r.reps] = r; });
         }
       } catch (err) {
         tbody.innerHTML =
@@ -4493,6 +4495,118 @@
         }
 
         tbody.appendChild(tr);
+      });
+
+      if (prData) renderProgressionChart(lift, currentRepTarget, prData);
+      if (prData) renderRepTargetPills(lift, prData);
+    }
+
+    function renderProgressionChart(lift, repTarget, data) {
+      const container = document.getElementById('progression-chart-container');
+      const progression = getProgressionData(data.records, repTarget);
+
+      if (progression.length < 2) {
+        container.innerHTML =
+          '<p style="color:var(--color-text-secondary);padding:var(--space-md);text-align:center;">' +
+          'Log at least 2 blocks to see progression.' +
+          '</p>';
+        return;
+      }
+
+      const W = 400, H = 200;
+      const padding = { top: 20, right: 20, bottom: 40, left: 50 };
+
+      const weights = progression.map(p => p.weight);
+      let minW = Math.min(...weights);
+      let maxW = Math.max(...weights);
+      if (minW === maxW) { minW -= 10; maxW += 10; }
+
+      const minB = progression[0].block_number;
+      const maxB = progression[progression.length - 1].block_number;
+
+      const xScale = b => padding.left + ((b - minB) / (maxB - minB || 1)) * (W - padding.left - padding.right);
+      const yScale = w => H - padding.bottom - ((w - minW) / (maxW - minW)) * (H - padding.top - padding.bottom);
+
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 400 200');
+      svg.setAttribute('width', '100%');
+      svg.setAttribute('height', '200');
+      svg.style.cssText = 'display:block;border:1px solid var(--color-border);border-radius:var(--radius-sm);';
+
+      // Horizontal gridlines + Y-axis labels
+      for (let i = 0; i < 4; i++) {
+        const gridWeight = minW + (i / 3) * (maxW - minW);
+        const y = yScale(gridWeight);
+
+        const gridLine = document.createElementNS(NS, 'line');
+        gridLine.setAttribute('x1', padding.left);
+        gridLine.setAttribute('x2', W - padding.right);
+        gridLine.setAttribute('y1', y);
+        gridLine.setAttribute('y2', y);
+        gridLine.setAttribute('stroke', 'var(--color-border)');
+        gridLine.setAttribute('stroke-width', '1');
+        svg.appendChild(gridLine);
+
+        const yLabel = document.createElementNS(NS, 'text');
+        yLabel.setAttribute('x', padding.left - 4);
+        yLabel.setAttribute('y', y + 4);
+        yLabel.setAttribute('text-anchor', 'end');
+        yLabel.setAttribute('fill', 'var(--color-text-secondary)');
+        yLabel.setAttribute('font-size', '10');
+        yLabel.textContent = Math.round(gridWeight) + '';
+        svg.appendChild(yLabel);
+      }
+
+      // X-axis labels (block numbers)
+      progression.forEach(p => {
+        const xLabel = document.createElementNS(NS, 'text');
+        xLabel.setAttribute('x', xScale(p.block_number));
+        xLabel.setAttribute('y', H - padding.bottom + 14);
+        xLabel.setAttribute('text-anchor', 'middle');
+        xLabel.setAttribute('fill', 'var(--color-text-secondary)');
+        xLabel.setAttribute('font-size', '10');
+        xLabel.textContent = 'B' + p.block_number;
+        svg.appendChild(xLabel);
+      });
+
+      // Connecting line (polyline)
+      const polyline = document.createElementNS(NS, 'polyline');
+      polyline.setAttribute('points', progression.map(p => xScale(p.block_number) + ',' + yScale(p.weight)).join(' '));
+      polyline.setAttribute('stroke', 'var(--color-accent)');
+      polyline.setAttribute('stroke-width', '2');
+      polyline.setAttribute('fill', 'none');
+      svg.appendChild(polyline);
+
+      // Dots at each data point
+      progression.forEach(p => {
+        const dot = document.createElementNS(NS, 'circle');
+        dot.setAttribute('cx', xScale(p.block_number));
+        dot.setAttribute('cy', yScale(p.weight));
+        dot.setAttribute('r', '4');
+        dot.setAttribute('fill', 'var(--color-accent)');
+        svg.appendChild(dot);
+      });
+
+      container.innerHTML = '';
+      container.appendChild(svg);
+    }
+
+    function renderRepTargetPills(lift, data) {
+      const repTabRow = document.getElementById('rep-tabs');
+      repTabRow.innerHTML = '';
+      PR_REP_TARGETS.forEach(repTarget => {
+        const pill = document.createElement('button');
+        pill.className = 'rep-tab' + (repTarget === currentRepTarget ? ' active' : '');
+        pill.textContent = repTarget + ' RM';
+        pill.dataset.repTarget = repTarget;
+        pill.addEventListener('click', () => {
+          repTabRow.querySelectorAll('.rep-tab').forEach(p => p.classList.remove('active'));
+          pill.classList.add('active');
+          currentRepTarget = repTarget;
+          renderProgressionChart(lift, repTarget, data);
+        });
+        repTabRow.appendChild(pill);
       });
     }
 
