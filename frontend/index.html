@@ -948,6 +948,26 @@
       border-bottom-color: var(--color-accent);
     }
 
+    .rep-tab {
+      background: transparent;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-label);
+      font-weight: var(--font-weight-regular);
+      cursor: pointer;
+      padding: var(--space-xs) var(--space-sm);
+      min-height: var(--tap-target-min);
+      min-width: 48px;
+    }
+
+    .rep-tab.active {
+      color: var(--color-text);
+      font-weight: var(--font-weight-semibold);
+      border-color: var(--color-accent);
+      background: transparent;
+    }
+
     .pr-table {
       width: 100%;
       border-collapse: collapse;
