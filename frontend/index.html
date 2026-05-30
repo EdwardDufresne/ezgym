@@ -1861,17 +1861,14 @@
       // Restore session RPE selection from draft (D-04 extension)
       if (typeof draft.selectedRpe !== 'undefined' && draft.selectedRpe !== null) {
         appState.selectedRpe = draft.selectedRpe;
-        // Re-apply active class to the matching RPE button once the RPE row is rendered
-        // renderRpeRow() reads appState.selectedRpe to set initial active state, so we just
-        // need the row to be (re)rendered. If the row already exists, update it directly.
-        const rpeBtn = document.querySelector('#section-notes .section-content button[data-rpe="' + appState.selectedRpe + '"]');
-        if (rpeBtn) {
-          document.querySelectorAll('#section-notes .section-content .rep-tab').forEach(b => b.classList.remove('active'));
-          rpeBtn.classList.add('active');
-        }
       } else {
         appState.selectedRpe = null;
       }
+
+      // Rebuild RPE button row so buttons exist and correct one is active (WR-02 fix)
+      // renderRpeRow() reads appState.selectedRpe to mark the active button; must run
+      // after selectedRpe is restored above.
+      renderRpeRow();
 
       // Update title from draft data
       const titleEl = document.getElementById('workout-title');
