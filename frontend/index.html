@@ -5595,8 +5595,13 @@
       btn.disabled = true;
       try {
         const payload = { tm_squat: squat, tm_bench: bench, tm_deadlift: deadlift, tm_ohp: ohp };
-        await apiWrite('/api/v1/blocks/' + appState.block.id + '/tms', 'PUT', payload);
-        Object.assign(appState.block, payload);
+        const response = await apiWrite('/api/v1/blocks/' + appState.block.id + '/tms', 'PUT', payload);
+        if (response) {
+          const updatedBlock = await response.json();
+          Object.assign(appState.block, updatedBlock);
+        } else {
+          Object.assign(appState.block, payload);
+        }
         showToast('T1 TMs saved', 'success');
       } catch (err) {
         showToast('Failed to save T1 TMs. Check connection and try again.', 'error');
