@@ -3879,6 +3879,10 @@
     });
 
     async function handleSaveT1TMs() {
+      if (!appState.block) {
+        showToast('No active block', 'error');
+        return;
+      }
       const squat = parseInt(document.getElementById('settings-tm-squat').value, 10);
       const bench = parseInt(document.getElementById('settings-tm-bench').value, 10);
       const deadlift = parseInt(document.getElementById('settings-tm-deadlift').value, 10);
