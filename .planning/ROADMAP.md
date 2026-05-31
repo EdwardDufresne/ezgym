@@ -68,7 +68,8 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
   - [x] 026-01-PLAN.md — DB migration, WorkoutCreate model + validator, save_workout INSERT/UPDATE, get_block_workouts SELECT expansion
   - [x] 026-02-PLAN.md — RPE button row, section rename, notes draft restoration, Block History + Workout Detail display, orphaned .input-rpe removal
 - [ ] Phase 27: T2 TM Auto-Suggestion at Block Transition
-- [ ] Phase 28: Volume Tracking (Tonnage)
+- [ ] Phase 28: Volume Tracking (Tonnage) (1 plan)
+  - [ ] 028-01-PLAN.md — Extend get_block_workouts SQL with tonnage LEFT JOINs; render tonnage stat line on Block History cards
 - [x] Phase 29: Offline Workout Resume (completed 2026-05-30)
 - [x] Phase 30: Bug Fixes (5 plans) (completed 2026-05-31)
   - [x] 030-01-PLAN.md — Fix: handleSaveT1TMs discards server response body
@@ -110,7 +111,7 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 | 25. Strength Progression Chart | v1.3 | 2/2 | Complete    | 2026-05-30 |
 | 26. Workout Notes / Session RPE | v1.3 | 2/2 | Complete    | 2026-05-30 |
 | 27. T2 TM Auto-Suggestion at Block Transition | v1.3 | 0/? | 🔲 Not started | — |
-| 28. Volume Tracking (Tonnage) | v1.3 | 0/? | 🔲 Not started | — |
+| 28. Volume Tracking (Tonnage) | v1.3 | 0/1 | 🔲 Not started | — |
 | 29. Offline Workout Resume | v1.3 | 2/2 | Complete    | 2026-05-30 |
 | 30. Bug Fixes (5 fixes) | v1.3 | 5/5 | Complete    | 2026-05-31 |
 
