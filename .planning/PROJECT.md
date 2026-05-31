@@ -17,12 +17,12 @@ The program spans 12 weeks across two 6-week blocks. Each block contains 4 train
 
 User logs sets, app calculates prescribed weights, tracks PRs automatically. Works offline if server unavailable. Resumes seamlessly when reconnected.
 
-## Current State (v1.3 in progress — Phase 30 complete 2026-05-31)
+## Current State (v1.3 in progress — Phase 28 complete 2026-05-31)
 
 - **Codebase:** ~5,600 LOC (Python FastAPI API + vanilla JS/HTML frontend + externalized app.js)
-- **Tests:** 399 parametrized pytest cases (endpoints + prescription logic + session_rpe validation)
+- **Tests:** 333 parametrized pytest cases (endpoints + prescription logic + session_rpe validation)
 - **Hosting:** EZServer (home) → VPS Traefik → lift.dufresne.fun
-- **Status:** v1.3 in progress; Phase 30 complete — bug fixes: T1 TM save response body, Pydantic int types, t2b payload, JS externalized to app.js with CSP tightened, Docker healthcheck timeout
+- **Status:** v1.3 in progress; Phase 28 complete — per-workout tonnage (SQL JOINs across t1/t2a/t3 sets) returned by GET /blocks/{id}/workouts; Block History cards display "Tonnage · N,NNN lbs"
 
 ## Context
 
@@ -74,6 +74,8 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 
 ### Validated (v1.3)
 
+- ✓ Per-workout tonnage computed server-side (SQL JOIN across t1_sets, t2a_sets, t3_sets; COALESCE-summed) returned by GET /blocks/{id}/workouts — Phase 28
+- ✓ Block History cards display "Tonnage · N,NNN lbs" when session tonnage > 0; absent when zero — Phase 28
 - ✓ handleSaveT1TMs consumes server response body (response.json()); falls back to local payload offline — Phase 30
 - ✓ T1TmUpdate Pydantic model enforces int fields (rejects fractional TMs at API boundary) — Phase 30
 - ✓ t2b_payload exercise field sends column value not column key — Phase 30
@@ -148,4 +150,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-*Last updated: 2026-05-31 — Phase 30 complete; 5 bug fixes: T1 TM save response body, int-type enforcement, t2b payload, JS externalized (CSP tightened), Docker healthcheck timeout*
+*Last updated: 2026-05-31 — Phase 28 complete; tonnage SQL JOINs + Block History stat line*
