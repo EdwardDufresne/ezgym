@@ -110,6 +110,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 - T1 TM fields use int (not float) — T1 training maxes are whole numbers; T2a TM fields remain float (fractional dumbbell/BSS weights valid) (30-02)
 - t2b_payload exercise field uses block.get(t2b_exercise_col) — same as display_name (30-03)
 - Inline JS extracted to frontend/app.js; nginx CSP script-src 'unsafe-inline' removed; style-src 'unsafe-inline' preserved (30-04)
+- Docker healthcheck urlopen uses timeout=5 to prevent Python-level hang when FastAPI service is degraded (30-05)
 
 ## Roadmap Evolution
 
@@ -134,4 +135,4 @@ See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 - Clearable optional exercise slots: T2b/T3A/T3B "— none —" (Phase 21)
 - Pause button visibility fix (Phase 22)
 
-*Last updated: 2026-05-31 — Phase 30 plan 04 executed: CSP script-src tightened — inline JS externalized to app.js, unsafe-inline removed from nginx script-src*
+*Last updated: 2026-05-30 — Phase 30 plan 05 executed: Docker healthcheck urlopen timeout=5 added — prevents indefinite hang on degraded FastAPI service*
