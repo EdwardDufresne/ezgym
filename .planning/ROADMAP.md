@@ -72,7 +72,7 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 - [x] Phase 29: Offline Workout Resume (completed 2026-05-30)
 - [ ] Phase 30: Bug Fixes (5 plans)
   - [x] 030-01-PLAN.md — Fix: handleSaveT1TMs discards server response body
-  - [ ] 030-02-PLAN.md — Fix: T1TmUpdate model should use int not float
+  - [x] 030-02-PLAN.md — Fix: T1TmUpdate model should use int not float
   - [ ] 030-03-PLAN.md — Fix: t2b_payload["exercise"] set to column key instead of exercise name
   - [ ] 030-04-PLAN.md — Fix: CSP script-src unsafe-inline — externalize inline JS
   - [ ] 030-05-PLAN.md — Fix: healthcheck urlopen has no Python-level timeout
@@ -112,7 +112,7 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 | 27. T2 TM Auto-Suggestion at Block Transition | v1.3 | 0/? | 🔲 Not started | — |
 | 28. Volume Tracking (Tonnage) | v1.3 | 0/? | 🔲 Not started | — |
 | 29. Offline Workout Resume | v1.3 | 2/2 | Complete    | 2026-05-30 |
-| 30. Bug Fixes (5 fixes) | v1.3 | 1/5 | 🔄 In progress | — |
+| 30. Bug Fixes (5 fixes) | v1.3 | 2/5 | 🔄 In progress | — |
 
 ---
 

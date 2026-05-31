@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: milestone
 status: Executing Phase 30
-last_updated: "2026-05-31T02:10:00.000Z"
+last_updated: "2026-05-31T02:00:00.000Z"
 progress:
   total_phases: 16
   completed_phases: 15
   total_plans: 37
-  completed_plans: 33
-  percent: 89
+  completed_plans: 34
+  percent: 92
 ---
 
 # JT2.0 Tracker — Project State
@@ -107,6 +107,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 - REQUIRED_EXERCISE_SLOTS allowlist (T1 + T2a keys) gates save guard so optional slots send "" to API while required slots skip blank (21-02)
 - T3A/T3B skip-or-set pattern: blank exercise column sets skip:True; non-blank sets display_name from column value; no EXERCISE_DEFAULTS fallback (21-03)
 - T3B divider suppressed when T3A is skipped — avoids orphaned label in partial-T3 render (21-04)
+- T1 TM fields use int (not float) — T1 training maxes are whole numbers; T2a TM fields remain float (fractional dumbbell/BSS weights valid) (30-02)
 
 ## Roadmap Evolution
 
@@ -131,4 +132,4 @@ See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 - Clearable optional exercise slots: T2b/T3A/T3B "— none —" (Phase 21)
 - Pause button visibility fix (Phase 22)
 
-*Last updated: 2026-05-31 — Phase 30 plan 01 executed: handleSaveT1TMs response body fix (response.json() pattern)*
+*Last updated: 2026-05-31 — Phase 30 plan 02 executed: T1TmUpdate float-to-int fix (API boundary rejects fractional T1 TMs with 422)*
