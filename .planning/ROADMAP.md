@@ -111,7 +111,7 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 | 25. Strength Progression Chart | v1.3 | 2/2 | Complete    | 2026-05-30 |
 | 26. Workout Notes / Session RPE | v1.3 | 2/2 | Complete    | 2026-05-30 |
 | 27. T2 TM Auto-Suggestion at Block Transition | v1.3 | 0/? | 🔲 Not started | — |
-| 28. Volume Tracking (Tonnage) | v1.3 | 1/1 | Complete   | 2026-05-31 |
+| 28. Volume Tracking (Tonnage) | v1.3 | 1/1 | Complete    | 2026-05-31 |
 | 29. Offline Workout Resume | v1.3 | 2/2 | Complete    | 2026-05-30 |
 | 30. Bug Fixes (5 fixes) | v1.3 | 5/5 | Complete    | 2026-05-31 |
 
