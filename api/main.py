@@ -801,7 +801,36 @@ def get_block_workouts(id: int) -> list:
     conn = get_connection()
     try:
         rows = conn.execute(
-            "SELECT id, week, day, lift, logged_at, duration_seconds, notes, session_rpe FROM workouts WHERE block_id = ? ORDER BY id DESC",
+            """
+            SELECT
+                workouts.id,
+                workouts.week,
+                workouts.day,
+                workouts.lift,
+                workouts.logged_at,
+                workouts.duration_seconds,
+                workouts.notes,
+                workouts.session_rpe,
+                COALESCE(t1s.t1_tonnage, 0) + COALESCE(t2s.t2a_tonnage, 0) + COALESCE(t3s.t3_tonnage, 0) AS tonnage
+            FROM workouts
+            LEFT JOIN (
+                SELECT workout_id, SUM(weight * reps_actual) AS t1_tonnage
+                FROM t1_sets
+                GROUP BY workout_id
+            ) t1s ON t1s.workout_id = workouts.id
+            LEFT JOIN (
+                SELECT workout_id, SUM(weight * reps_actual) AS t2a_tonnage
+                FROM t2a_sets
+                GROUP BY workout_id
+            ) t2s ON t2s.workout_id = workouts.id
+            LEFT JOIN (
+                SELECT workout_id, SUM(weight * reps_actual) AS t3_tonnage
+                FROM t3_sets
+                GROUP BY workout_id
+            ) t3s ON t3s.workout_id = workouts.id
+            WHERE workouts.block_id = ?
+            ORDER BY workouts.id DESC
+            """,
             (id,),
         ).fetchall()
         return [dict(r) for r in rows]

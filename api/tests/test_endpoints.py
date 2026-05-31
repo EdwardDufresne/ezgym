@@ -1421,10 +1421,12 @@ class TestBlockWorkoutsTonnage:
             "t2a_sets": [
                 {
                     "exercise": "rdl",
+                    "tm_used": 295.0,
+                    "pct_used": 0.628,
                     "weight": 185.0,
                     "reps_target": 8,
                     "reps_actual": 8,
-                    "completed": True,
+                    "completed": 1,
                 }
             ],
             "t3_sets": [
