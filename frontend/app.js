@@ -3879,10 +3879,10 @@
     });
 
     async function handleSaveT1TMs() {
-      const squat = parseFloat(document.getElementById('settings-tm-squat').value);
-      const bench = parseFloat(document.getElementById('settings-tm-bench').value);
-      const deadlift = parseFloat(document.getElementById('settings-tm-deadlift').value);
-      const ohp = parseFloat(document.getElementById('settings-tm-ohp').value);
+      const squat = parseInt(document.getElementById('settings-tm-squat').value, 10);
+      const bench = parseInt(document.getElementById('settings-tm-bench').value, 10);
+      const deadlift = parseInt(document.getElementById('settings-tm-deadlift').value, 10);
+      const ohp = parseInt(document.getElementById('settings-tm-ohp').value, 10);
       if ([squat, bench, deadlift, ohp].some(v => isNaN(v) || v <= 0)) {
         showToast('Invalid TM values', 'error');
         return;
