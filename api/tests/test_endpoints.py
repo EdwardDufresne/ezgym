@@ -1312,3 +1312,138 @@ class TestPatchWorkoutDuration:
         )
         assert r.status_code == 404
         assert r.json()["detail"] == "workout not found"
+
+
+# ===========================================================================
+# Tonnage field on GET /api/v1/blocks/{id}/workouts  (Phase 28)
+# ===========================================================================
+
+class TestBlockWorkoutsTonnage:
+    """GET /api/v1/blocks/{id}/workouts returns a numeric `tonnage` field on every workout."""
+
+    def _create_block(self, client):
+        return client.post("/api/v1/blocks", json=_BLOCK_PAYLOAD).json()
+
+    def test_tonnage_present_as_zero_when_no_sets(self, client):
+        """Workout with no sets in any table returns tonnage == 0."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        payload = {
+            "block_id": block_id,
+            "week": 1,
+            "day": 1,
+            "lift": "squat",
+            "notes": None,
+            "t1_sets": [],
+            "t2a_sets": [],
+            "t3_sets": [],
+        }
+        r_post = client.post("/api/v1/workouts", json=payload)
+        assert r_post.status_code == 201
+
+        r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
+        assert r_get.status_code == 200
+        workouts = r_get.json()
+        assert len(workouts) == 1
+        assert "tonnage" in workouts[0], "tonnage key must be present on workout dict"
+        assert workouts[0]["tonnage"] == 0
+
+    def test_tonnage_computed_from_t1_sets(self, client):
+        """Workout with t1_sets: tonnage == sum(weight * reps_actual) across t1 rows."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        # Two t1 sets: 300 * 10 = 3000, 270 * 3 = 810 -> total 3810
+        payload = {
+            "block_id": block_id,
+            "week": 1,
+            "day": 1,
+            "lift": "squat",
+            "notes": None,
+            "t1_sets": [
+                {
+                    "set_type": "rm_attempt",
+                    "set_number": 1,
+                    "weight": 300.0,
+                    "reps_target": None,
+                    "reps_actual": 10,
+                    "is_amrap": False,
+                    "drop_set_basis": None,
+                },
+                {
+                    "set_type": "drop_set",
+                    "set_number": 2,
+                    "weight": 270.0,
+                    "reps_target": 3,
+                    "reps_actual": 3,
+                    "is_amrap": False,
+                    "drop_set_basis": "rm",
+                },
+            ],
+            "t2a_sets": [],
+            "t3_sets": [],
+        }
+        r_post = client.post("/api/v1/workouts", json=payload)
+        assert r_post.status_code == 201
+
+        r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
+        assert r_get.status_code == 200
+        workouts = r_get.json()
+        assert len(workouts) == 1
+        assert "tonnage" in workouts[0]
+        assert isinstance(workouts[0]["tonnage"], (int, float))
+        assert workouts[0]["tonnage"] == pytest.approx(3810.0)
+
+    def test_tonnage_combines_t1_t2a_t3_sets(self, client):
+        """Tonnage sums weight * reps_actual across t1, t2a, and t3 tables."""
+        block = self._create_block(client)
+        block_id = block["id"]
+        # t1: 300 * 5 = 1500
+        # t2a: 185 * 8 = 1480
+        # t3: 135 * 12 = 1620
+        # total expected: 4600
+        payload = {
+            "block_id": block_id,
+            "week": 1,
+            "day": 1,
+            "lift": "squat",
+            "notes": None,
+            "t1_sets": [
+                {
+                    "set_type": "rm_attempt",
+                    "set_number": 1,
+                    "weight": 300.0,
+                    "reps_target": None,
+                    "reps_actual": 5,
+                    "is_amrap": False,
+                    "drop_set_basis": None,
+                }
+            ],
+            "t2a_sets": [
+                {
+                    "exercise": "rdl",
+                    "weight": 185.0,
+                    "reps_target": 8,
+                    "reps_actual": 8,
+                    "completed": True,
+                }
+            ],
+            "t3_sets": [
+                {
+                    "exercise": "leg_press",
+                    "set_type": "rm",
+                    "set_number": 1,
+                    "weight": 135.0,
+                    "reps_actual": 12,
+                }
+            ],
+        }
+        r_post = client.post("/api/v1/workouts", json=payload)
+        assert r_post.status_code == 201
+
+        r_get = client.get(f"/api/v1/blocks/{block_id}/workouts")
+        assert r_get.status_code == 200
+        workouts = r_get.json()
+        assert len(workouts) == 1
+        assert "tonnage" in workouts[0]
+        assert isinstance(workouts[0]["tonnage"], (int, float))
+        assert workouts[0]["tonnage"] == pytest.approx(4600.0)
