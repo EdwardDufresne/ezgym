@@ -2392,7 +2392,11 @@
       }
       const t1rm = T1_TABLE[nextWeek];
       const t2a = T2A_TABLE[nextWeek];
-      addPreviewRow(rows, 'T1 main set', t1rm + 'RM test', true);
+      if (t1rm != null) {
+        addPreviewRow(rows, 'T1 main set', t1rm + 'RM test', true);
+      } else {
+        addPreviewRow(rows, 'T1', 'Rest week', true);
+      }
       if (t2a) {
         addPreviewRow(rows, 'T2 reps', t2a.reps + ' reps × ' + t2a.sets + ' sets @ ' + Math.round(t2a.pct * 100) + '%', false);
       } else {
@@ -3374,16 +3378,6 @@
       return fmt(startedAt) + ' – ' + fmt(completedAt);
     }
 
-    function formatTMLine(label, tms) {
-      if (!tms) return label + ': —';
-      const parts = [];
-      if (tms.squat != null)    parts.push('Squat ' + tms.squat);
-      if (tms.bench != null)    parts.push('Bench ' + tms.bench);
-      if (tms.deadlift != null) parts.push('DL ' + tms.deadlift);
-      if (tms.ohp != null)      parts.push('OHP ' + tms.ohp);
-      return label + ': ' + (parts.length ? parts.join(' / ') + ' lbs' : '—');
-    }
-
     /* ============================
        MODULE: Confirmation Dialog (Plan 03)
        ============================ */
@@ -3767,10 +3761,16 @@
                   const minutes = isNaN(rawMin) ? Math.round(workout.duration_seconds / 60) : rawMin;
                   const duration_seconds = minutes * 60;
                   try {
-                    await apiWrite('/api/v1/workouts/' + workout.id + '/duration', 'PATCH', { duration_seconds });
-                    workout.duration_seconds = duration_seconds;
-                    durationLine.textContent = formatDuration(duration_seconds);
-                    durationLine.style.cursor = 'pointer';
+                    const resp = await apiWrite('/api/v1/workouts/' + workout.id + '/duration', 'PATCH', { duration_seconds });
+                    if (resp) {
+                      workout.duration_seconds = duration_seconds;
+                      durationLine.textContent = formatDuration(duration_seconds);
+                      durationLine.style.cursor = 'pointer';
+                    } else {
+                      durationLine.textContent = formatDuration(workout.duration_seconds);
+                      durationLine.style.cursor = 'pointer';
+                      showToast('Duration queued for sync.');
+                    }
                   } catch (err) {
                     showToast('Failed to update duration. Try again.');
                     durationLine.textContent = formatDuration(workout.duration_seconds);

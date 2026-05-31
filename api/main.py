@@ -824,6 +824,8 @@ def get_block_workouts(id: int) -> list:
                 GROUP BY workout_id
             ) t2s ON t2s.workout_id = workouts.id
             LEFT JOIN (
+                -- t3_sets.weight is nullable (bodyweight movements store NULL);
+                -- NULL rows are excluded from SUM, so bodyweight-only T3 sets contribute 0 tonnage.
                 SELECT workout_id, SUM(weight * reps_actual) AS t3_tonnage
                 FROM t3_sets
                 GROUP BY workout_id
