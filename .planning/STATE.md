@@ -1,16 +1,15 @@
 ---
 gsd_state_version: 1.0
 milestone: v1.3
-milestone_name: Supplemental Lift Customization
-status: ready_to_plan
-last_updated: 2026-05-30T23:27:35.600Z
+milestone_name: milestone
+status: Executing Phase 30
+last_updated: "2026-05-31T02:10:00.000Z"
 progress:
-  total_phases: 7
-  completed_phases: 3
-  total_plans: 12
-  completed_plans: 32
-  percent: 43
-stopped_at: Phase 29 complete (2/2) — ready to discuss Phase 30
+  total_phases: 16
+  completed_phases: 15
+  total_plans: 37
+  completed_plans: 33
+  percent: 89
 ---
 
 # JT2.0 Tracker — Project State
@@ -53,7 +52,7 @@ stopped_at: Phase 29 complete (2/2) — ready to discuss Phase 30
 See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 30 — bug fixes
+**Current focus:** Phase 30 — bug-fixes
 
 ## Key Artifacts
 
@@ -132,4 +131,4 @@ See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 - Clearable optional exercise slots: T2b/T3A/T3B "— none —" (Phase 21)
 - Pause button visibility fix (Phase 22)
 
-*Last updated: 2026-05-22 — Phase 21 plan 04 executed: renderT3Section skip-flag handling + outer render guard update*
+*Last updated: 2026-05-31 — Phase 30 plan 01 executed: handleSaveT1TMs response body fix (response.json() pattern)*
