@@ -3895,10 +3895,11 @@
         if (response) {
           const updatedBlock = await response.json();
           Object.assign(appState.block, updatedBlock);
+          showToast('T1 TMs saved', 'success');
         } else {
           Object.assign(appState.block, payload);
+          showToast('Offline — TMs queued for sync', 'info');
         }
-        showToast('T1 TMs saved', 'success');
       } catch (err) {
         showToast('Failed to save T1 TMs. Check connection and try again.', 'error');
       } finally {
