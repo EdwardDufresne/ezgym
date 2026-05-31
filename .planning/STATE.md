@@ -1,15 +1,15 @@
 ---
 gsd_state_version: 1.0
 milestone: v1.3
-milestone_name: milestone
+milestone_name: Supplemental Lift Customization
 status: Milestone complete
-last_updated: "2026-05-31T02:19:24.511Z"
+last_updated: "2026-05-31T21:58:55.744Z"
 progress:
-  total_phases: 16
-  completed_phases: 16
-  total_plans: 37
+  total_phases: 17
+  completed_phases: 15
+  total_plans: 36
   completed_plans: 37
-  percent: 100
+  percent: 88
 ---
 
 # JT2.0 Tracker — Project State
