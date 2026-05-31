@@ -3,11 +3,11 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Supplemental Lift Customization
 status: Milestone complete
-last_updated: "2026-05-31T21:58:55.744Z"
+last_updated: "2026-05-31T22:30:00.000Z"
 progress:
   total_phases: 17
   completed_phases: 15
-  total_plans: 36
+  total_plans: 37
   completed_plans: 37
   percent: 88
 ---
@@ -118,8 +118,9 @@ See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 
 ## Next Steps
 
-1. Define v1.3 requirements — promote items from backlog (999.1–999.11)
-2. Create v1.3 roadmap
+1. Execute Phase 28 — Volume Tracking (Tonnage) — 1 plan, ready to execute
+2. Define v1.3 requirements — promote items from backlog (999.1–999.11)
+3. Create v1.3 roadmap
 
 ---
 
@@ -135,4 +136,4 @@ See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 - Clearable optional exercise slots: T2b/T3A/T3B "— none —" (Phase 21)
 - Pause button visibility fix (Phase 22)
 
-*Last updated: 2026-05-30 — Phase 30 plan 05 executed: Docker healthcheck urlopen timeout=5 added — prevents indefinite hang on degraded FastAPI service*
+*Last updated: 2026-05-31 — Phase 28 planned: 1 plan (028-01) covering tonnage LEFT JOINs in get_block_workouts and Block History card render*
