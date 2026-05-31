@@ -124,10 +124,10 @@ class T1TmUpdate(BaseModel):
     All four T1 TM fields must be positive.
     """
 
-    tm_squat: float = Field(gt=0)
-    tm_bench: float = Field(gt=0)
-    tm_deadlift: float = Field(gt=0)
-    tm_ohp: float = Field(gt=0)
+    tm_squat: int = Field(gt=0)
+    tm_bench: int = Field(gt=0)
+    tm_deadlift: int = Field(gt=0)
+    tm_ohp: int = Field(gt=0)
 
 
 class T2aTmUpdate(BaseModel):
