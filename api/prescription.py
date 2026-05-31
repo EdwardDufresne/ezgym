@@ -437,7 +437,7 @@ def build_prescription(week: int, day: int, block: dict) -> dict:
     else:
         t2b_payload = {
             "find_rm": t2b_find_rm,
-            "exercise": t2b_exercise_col,
+            "exercise": block.get(t2b_exercise_col),
             "display_name": block.get(t2b_exercise_col),
         }
 
