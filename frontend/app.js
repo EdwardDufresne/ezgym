@@ -3794,6 +3794,13 @@
               card.appendChild(rpeLine);
             }
 
+            if (workout.tonnage != null && workout.tonnage > 0) {
+              const tonnageLine = document.createElement('p');
+              tonnageLine.className = 'block-card-line';
+              tonnageLine.textContent = 'Tonnage · ' + Math.round(workout.tonnage).toLocaleString() + ' lbs';
+              card.appendChild(tonnageLine);
+            }
+
             const deleteBtn = document.createElement('button');
             deleteBtn.className = 'btn-icon';
             deleteBtn.setAttribute('aria-label', 'Delete workout entry');
