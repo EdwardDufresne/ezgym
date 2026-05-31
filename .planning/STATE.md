@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Supplemental Lift Customization
 status: Milestone complete
-last_updated: "2026-05-31T22:30:00.000Z"
+last_updated: "2026-05-31T22:09:27.687Z"
 progress:
   total_phases: 17
   completed_phases: 15
@@ -52,7 +52,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 30 — bug-fixes
+**Current focus:** Phase 28 — volume-tracking-tonnage
 
 ## Key Artifacts
 
