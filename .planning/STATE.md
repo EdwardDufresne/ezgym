@@ -108,6 +108,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 - T3A/T3B skip-or-set pattern: blank exercise column sets skip:True; non-blank sets display_name from column value; no EXERCISE_DEFAULTS fallback (21-03)
 - T3B divider suppressed when T3A is skipped — avoids orphaned label in partial-T3 render (21-04)
 - T1 TM fields use int (not float) — T1 training maxes are whole numbers; T2a TM fields remain float (fractional dumbbell/BSS weights valid) (30-02)
+- t2b_payload exercise field uses block.get(t2b_exercise_col) — same as display_name (30-03)
 
 ## Roadmap Evolution
 
@@ -132,4 +133,4 @@ See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 - Clearable optional exercise slots: T2b/T3A/T3B "— none —" (Phase 21)
 - Pause button visibility fix (Phase 22)
 
-*Last updated: 2026-05-31 — Phase 30 plan 02 executed: T1TmUpdate float-to-int fix (API boundary rejects fractional T1 TMs with 422)*
+*Last updated: 2026-05-31 — Phase 30 plan 03 executed: t2b_payload exercise field fix (column key was leaking instead of exercise name)*
