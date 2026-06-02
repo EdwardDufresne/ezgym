@@ -58,7 +58,7 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 
 </details>
 
-### v1.3 (Phases 24–30)
+### v1.3 (Phases 24–32)
 
 - [x] Phase 24: 1RM Estimator (completed 2026-05-29)
 - [x] Phase 25: Strength Progression Chart (2 plans) (completed 2026-05-30)
@@ -77,6 +77,8 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
   - [x] 030-03-PLAN.md — Fix: t2b_payload["exercise"] set to column key instead of exercise name
   - [x] 030-04-PLAN.md — Fix: CSP script-src unsafe-inline — externalize inline JS
   - [x] 030-05-PLAN.md — Fix: healthcheck urlopen has no Python-level timeout
+- [ ] Phase 31: Bug Fix — Set Add/Remove Unchecks Completed Checkmarks
+- [ ] Phase 32: UX — Prescribed Reps Default in Reps Field (T1/T2a)
 
 ---
 
@@ -114,25 +116,5 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 | 28. Volume Tracking (Tonnage) | v1.3 | 1/1 | Complete    | 2026-05-31 |
 | 29. Offline Workout Resume | v1.3 | 2/2 | Complete    | 2026-05-30 |
 | 30. Bug Fixes (5 fixes) | v1.3 | 5/5 | Complete    | 2026-05-31 |
-
----
-
-## Backlog
-
-### Phase 999.2: UX — show prescribed rep count as default in reps field for T1 working sets and T2a (T3 already works) (BACKLOG)
-
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
-**Plans:** 0 plans
-
-Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
-
-### Phase 999.1: Bug fix — adding/removing a set unchecks previously completed set checkmarks (T1 warmup/RM) (BACKLOG)
-
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
-**Plans:** 0 plans
-
-Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+| 31. Bug Fix — Set Add/Remove Unchecks Completed Checkmarks | v1.3 | 0/? | 🔲 Not started | — |
+| 32. UX — Prescribed Reps Default in Reps Field (T1/T2a) | v1.3 | 0/? | 🔲 Not started | — |
