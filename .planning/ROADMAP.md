@@ -79,7 +79,14 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
   - [x] 030-05-PLAN.md — Fix: healthcheck urlopen has no Python-level timeout
 - [x] Phase 31: Bug Fix — Set Add/Remove Unchecks Completed Checkmarks (1 plan) (completed 2026-06-02)
   - [x] 031-01-PLAN.md — Persist work-up set completion state in workUpSets array
-- [ ] Phase 32: UX — Prescribed Reps Default in Reps Field (T1/T2a)
+### Phase 32: UX — Prescribed Reps Default in Reps Field (T1/T2a)
+
+**Goal:** Pre-fill the reps input field with the prescribed rep target when a user opens a T1 or T2a set for logging, reducing manual data entry for the common case where the user performs exactly the prescribed reps.
+
+**Plans:** 1 plan
+
+Plans:
+- [ ] 032-01-PLAN.md — Apply applyGhostRepBehavior to makeWorkUpRow (T1) and renderT2aSection (T2a)
 
 ---
 
@@ -117,5 +124,5 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 | 28. Volume Tracking (Tonnage) | v1.3 | 1/1 | Complete    | 2026-05-31 |
 | 29. Offline Workout Resume | v1.3 | 2/2 | Complete    | 2026-05-30 |
 | 30. Bug Fixes (5 fixes) | v1.3 | 5/5 | Complete    | 2026-05-31 |
-| 31. Bug Fix — Set Add/Remove Unchecks Completed Checkmarks | v1.3 | 0/? | 🔲 Not started | — |
-| 32. UX — Prescribed Reps Default in Reps Field (T1/T2a) | v1.3 | 0/? | 🔲 Not started | — |
+| 31. Bug Fix — Set Add/Remove Unchecks Completed Checkmarks | v1.3 | 1/1 | Complete    | 2026-06-02 |
+| 32. UX — Prescribed Reps Default in Reps Field (T1/T2a) | v1.3 | 0/1 | 🔲 Not started | — |
