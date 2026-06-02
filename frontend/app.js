@@ -1264,7 +1264,12 @@
       repsInput.inputMode = 'numeric';
       repsInput.className = 'input-reps';
       repsInput.placeholder = 'reps';
-      if (set.reps !== null && set.reps !== undefined) repsInput.value = set.reps;
+      if (set.reps !== null && set.reps !== undefined) {
+        repsInput.value = set.reps;
+      } else if (appState.prescription && appState.prescription.t1 && appState.prescription.t1.find_rm) {
+        repsInput.value = appState.prescription.t1.find_rm;
+        applyGhostRepBehavior(repsInput, appState.prescription.t1.find_rm);
+      }
       row.appendChild(repsInput);
 
       [weightInput, repsInput].forEach(inp => {
