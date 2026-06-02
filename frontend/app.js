@@ -1264,7 +1264,12 @@
       repsInput.inputMode = 'numeric';
       repsInput.className = 'input-reps';
       repsInput.placeholder = 'reps';
-      if (set.reps !== null && set.reps !== undefined) repsInput.value = set.reps;
+      if (set.reps !== null && set.reps !== undefined) {
+        repsInput.value = set.reps;
+      } else if (appState.prescription && appState.prescription.t1 && appState.prescription.t1.find_rm) {
+        repsInput.value = appState.prescription.t1.find_rm;
+        applyGhostRepBehavior(repsInput, appState.prescription.t1.find_rm);
+      }
       row.appendChild(repsInput);
 
       [weightInput, repsInput].forEach(inp => {
@@ -1719,6 +1724,13 @@
       for (let i = 0; i < t2a.sets; i++) {
         const row = makeSetRow(i + 1, t2a.weight, null, {});
         content.appendChild(row);
+
+        // Apply ghost reps for T2a working sets (Phase 32)
+        const repsInput = row.querySelector('.input-reps');
+        if (repsInput && appState.prescription && appState.prescription.t2a && appState.prescription.t2a.reps) {
+          repsInput.value = appState.prescription.t2a.reps;
+          applyGhostRepBehavior(repsInput, appState.prescription.t2a.reps);
+        }
 
         if (appState.draft && appState.draft.t2a) {
           appState.draft.t2a.sets.push({
