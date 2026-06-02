@@ -1725,6 +1725,13 @@
         const row = makeSetRow(i + 1, t2a.weight, null, {});
         content.appendChild(row);
 
+        // Apply ghost reps for T2a working sets (Phase 32)
+        const repsInput = row.querySelector('.input-reps');
+        if (repsInput && appState.prescription && appState.prescription.t2a && appState.prescription.t2a.reps) {
+          repsInput.value = appState.prescription.t2a.reps;
+          applyGhostRepBehavior(repsInput, appState.prescription.t2a.reps);
+        }
+
         if (appState.draft && appState.draft.t2a) {
           appState.draft.t2a.sets.push({
             setNumber: i + 1,
