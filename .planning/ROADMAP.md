@@ -125,4 +125,4 @@ Plans:
 | 29. Offline Workout Resume | v1.3 | 2/2 | Complete    | 2026-05-30 |
 | 30. Bug Fixes (5 fixes) | v1.3 | 5/5 | Complete    | 2026-05-31 |
 | 31. Bug Fix — Set Add/Remove Unchecks Completed Checkmarks | v1.3 | 1/1 | Complete    | 2026-06-02 |
-| 32. UX — Prescribed Reps Default in Reps Field (T1/T2a) | v1.3 | 1/1 | Complete   | 2026-06-02 |
+| 32. UX — Prescribed Reps Default in Reps Field (T1/T2a) | v1.3 | 1/1 | Complete    | 2026-06-02 |
