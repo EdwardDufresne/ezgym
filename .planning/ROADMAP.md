@@ -119,6 +119,15 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 
 ## Backlog
 
+### Phase 999.2: UX — show prescribed rep count as default in reps field for T1 working sets and T2a (T3 already works) (BACKLOG)
+
+**Goal:** [Captured for future planning]
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
 ### Phase 999.1: Bug fix — adding/removing a set unchecks previously completed set checkmarks (T1 warmup/RM) (BACKLOG)
 
 **Goal:** [Captured for future planning]
