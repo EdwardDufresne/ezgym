@@ -1045,7 +1045,7 @@
         'Week ' + appState.block.current_week + ' — ' + t1Label;
 
       // Render each section
-      workUpSets = [{ weight: null, reps: null, isRM: false }];
+      workUpSets = [{ weight: null, reps: null, isRM: false, completed: false }];
       renderWorkUpSection(prescription.t1);
 
       if (prescription.t2a && !prescription.t2a.rest) {
@@ -1244,7 +1244,7 @@
 
     function makeWorkUpRow(idx, set) {
       const row = document.createElement('div');
-      row.className = 'set-row' + (set.isRM ? ' is-rm-attempt' : '');
+      row.className = 'set-row' + (set.isRM ? ' is-rm-attempt' : '') + (set.completed ? ' set-row--complete' : '');
 
       const setLabel = document.createElement('span');
       setLabel.className = 'set-label';
@@ -1287,6 +1287,7 @@
       completeBtn.setAttribute('aria-label', 'Mark set complete');
       completeBtn.textContent = '✓';
       completeBtn.addEventListener('click', () => {
+        workUpSets[idx].completed = !workUpSets[idx].completed;
         row.classList.toggle('set-row--complete');
         if (!workoutTimer.running && workoutTimer.elapsedSeconds === 0 && workoutTimer.accumulatedMs === 0) {
           workoutTimer.start();
@@ -1365,7 +1366,7 @@
       addBtn.textContent = '+ Add set';
       addBtn.addEventListener('click', () => {
         const last = workUpSets[workUpSets.length - 1];
-        workUpSets.push({ weight: last?.weight ?? null, reps: last?.reps ?? null, isRM: false });
+        workUpSets.push({ weight: last?.weight ?? null, reps: last?.reps ?? null, isRM: false, completed: false });
         renderWorkUpSection(appState.prescription.t1);
         updateDropSection();
         saveDraft();
