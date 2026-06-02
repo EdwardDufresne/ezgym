@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Supplemental Lift Customization
 status: ready_to_plan
-last_updated: "2026-06-02T16:25:24.510Z"
+last_updated: "2026-06-02T16:26:47.615Z"
 progress:
   total_phases: 1
   completed_phases: 0
@@ -52,7 +52,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Phase 29 — offline workout resume
+**Current focus:** Phase 32 — UX — Prescribed Reps Default in Reps Field (T1/T2a)
 
 ## Key Artifacts
 
