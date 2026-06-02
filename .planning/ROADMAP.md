@@ -77,7 +77,8 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
   - [x] 030-03-PLAN.md — Fix: t2b_payload["exercise"] set to column key instead of exercise name
   - [x] 030-04-PLAN.md — Fix: CSP script-src unsafe-inline — externalize inline JS
   - [x] 030-05-PLAN.md — Fix: healthcheck urlopen has no Python-level timeout
-- [ ] Phase 31: Bug Fix — Set Add/Remove Unchecks Completed Checkmarks
+- [x] Phase 31: Bug Fix — Set Add/Remove Unchecks Completed Checkmarks (1 plan) (completed 2026-06-02)
+  - [x] 031-01-PLAN.md — Persist work-up set completion state in workUpSets array
 - [ ] Phase 32: UX — Prescribed Reps Default in Reps Field (T1/T2a)
 
 ---
