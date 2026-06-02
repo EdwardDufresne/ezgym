@@ -6,11 +6,12 @@ files_reviewed: 1
 files_reviewed_list:
   - frontend/app.js
 findings:
-  critical: 1
+  critical: 0
   warning: 0
   info: 1
-  total: 2
-status: issues_found
+  total: 1
+status: resolved
+resolution_note: CR-01 was a false positive — both repsInput.value assignment and applyGhostRepBehavior call are already inside the null-check conditional at lines 1729-1733. Code always matched the "Fixed code" pattern. No source changes required.
 ---
 
 # Phase 32: Code Review Report
@@ -18,44 +19,28 @@ status: issues_found
 **Reviewed:** 2026-06-02
 **Depth:** standard
 **Files Reviewed:** 1
-**Status:** issues_found
+**Status:** resolved
 
 ## Summary
 
-Two surgical edits added `applyGhostRepBehavior()` calls to pre-fill reps inputs for T1 work-up sets (commit `bb3b04c`) and T2a working sets (commit `20d46f7`). Review identified **1 critical correctness issue** and **1 code quality note**.
+Two surgical edits added `applyGhostRepBehavior()` calls to pre-fill reps inputs for T1 work-up sets (commit `bb3b04c`) and T2a working sets (commit `20d46f7`). The original review flagged **1 critical correctness issue** and **1 code quality note**.
 
-The critical issue: T2a reps application lacks defensive null-checking in a code path where `t2a.reps` may be undefined due to data structure variance. The info item flags inconsistency between T1 (which checks `find_rm`) and T2a (which does not validate `reps` before calling `applyGhostRepBehavior`).
+**Post-review verification:** CR-01 was determined to be a **false positive**. Inspection of `frontend/app.js` at lines 1729-1733 confirms that both `repsInput.value` assignment and `applyGhostRepBehavior()` call are already inside the null-check conditional — the code always matched the "Fixed code" pattern described in CR-01. No source file changes were required. The info finding (IN-01) is also moot since the alleged asymmetry does not exist.
 
 ---
 
-## Critical Issues
+## ~~Critical Issues~~ (Resolved — False Positive)
 
-### CR-01: Missing Null/Undefined Check for `t2a.reps` in renderT2aSection
+### ~~CR-01: Missing Null/Undefined Check for `t2a.reps` in renderT2aSection~~ [FALSE POSITIVE]
 
-**File:** `frontend/app.js:1755-1760` (renderT2aSection)
+**File:** `frontend/app.js:1729-1733` (renderT2aSection)
 
-**Issue:**
+**Original claim:** `repsInput.value` was set outside the null-check conditional, before the guard on `appState.prescription.t2a.reps`.
 
-When applying ghost reps for T2a working sets, the code directly accesses `appState.prescription.t2a.reps` without checking if it exists:
-
-```javascript
-// Current code (commit 20d46f7)
-if (repsInput && appState.prescription && appState.prescription.t2a && appState.prescription.t2a.reps) {
-  repsInput.value = appState.prescription.t2a.reps;
-  applyGhostRepBehavior(repsInput, appState.prescription.t2a.reps);
-}
-```
-
-While the outer condition checks `appState.prescription.t2a.reps` is truthy, this check happens **after** setting `repsInput.value`. If `appState.prescription.t2a.reps` is `undefined` or `null`, the input gets a nullish value immediately before the function call. Unlike T1 (which only calls `applyGhostRepBehavior` inside the conditional), this creates asymmetry in ghost rep behavior.
-
-**Test case:** Load a prescription where `t2a.reps` is `undefined` or missing. The T2a input will show `"undefined"` or become empty, then `applyGhostRepBehavior(repsInput, undefined)` is called, which may degrade ghost behavior.
-
-**Fix:**
-
-Move the `repsInput.value` assignment inside the conditional:
+**Actual code (verified):**
 
 ```javascript
-// Fixed code
+// Actual code at lines 1729-1733 — both assignment and call are inside the conditional
 const repsInput = row.querySelector('.input-reps');
 if (repsInput && appState.prescription && appState.prescription.t2a && appState.prescription.t2a.reps) {
   repsInput.value = appState.prescription.t2a.reps;
@@ -63,7 +48,7 @@ if (repsInput && appState.prescription && appState.prescription.t2a && appState.
 }
 ```
 
-This matches the T1 pattern in `makeWorkUpRow` (lines 1267–1272) where both value assignment and function call are guarded by the same condition.
+The code already matches the "Fixed code" pattern. No change needed. CR-01 is closed as a false positive.
 
 ---
 
