@@ -1,7 +1,7 @@
 // Source: developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Tutorials/CycleTracker/Service_workers
 // Source: web.dev/articles/service-worker-lifecycle
 
-const CACHE_VERSION = 'v7';  // Increment on each deploy to bust old cache
+const CACHE_VERSION = 'v8';  // Increment on each deploy to bust old cache
 const CACHE_NAME = `jt20-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [

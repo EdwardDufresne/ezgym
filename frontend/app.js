@@ -35,6 +35,9 @@
         const draft = { ...appState.draft, savedAt: Date.now() };
         // Snapshot session RPE (lives on appState, not appState.draft) so it survives resume (D-04)
         draft.selectedRpe = appState.selectedRpe ?? null;
+        // Snapshot module-level work-up arrays — they are not tracked by reference on appState.draft
+        if (draft.t1) draft.t1 = { ...draft.t1, workUpSets: workUpSets.map(s => ({ ...s })) };
+        if (draft.t2b) draft.t2b = { ...draft.t2b, workUpSets: t2bWorkUpSets.map(s => ({ ...s })) };
         localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
       } catch (e) {
         console.warn('Draft save failed:', e);
@@ -134,7 +137,7 @@
       modal.showModal();
     }
 
-    function restoreWorkoutFromDraft(draft) {
+    async function restoreWorkoutFromDraft(draft) {
       // Restore full workout state from saved draft and navigate to workout view (D-09/D-12)
       // The prescription was captured at start time; we restore from draft fields.
       // appState.draft is set from the stored draft so all subsequent saveDraft() calls work correctly.
@@ -142,11 +145,6 @@
 
       // Restore timer state — always paused on resume (D-12: do not auto-start)
       if (draft.timerState && typeof draft.timerState.remaining === 'number') {
-        // Reconstruct globalTimer remaining without starting it
-        // globalTimer.start() would auto-run; instead we manually set remaining via a paused reset:
-        // We use a zero-duration start followed by immediate pause to seed the remaining value.
-        // Actually globalTimer has no direct 'setRemaining', so we use the pattern:
-        // start(remaining) immediately then pause() — net effect: timer is seeded but not running.
         if (draft.timerState.remaining > 0) {
           globalTimer.start(draft.timerState.remaining);
           globalTimer.pause();
@@ -177,8 +175,36 @@
       // Start the timer persistence interval for the resumed session
       startTimerPersistInterval();
 
-      // Show the workout view (push to history so back button works)
-      showView('workout');
+      try {
+        // On page refresh appState.block and appState.prescription are lost — re-fetch both
+        if (!appState.block) {
+          appState.block = await getBlockCurrent();
+        }
+        const prescription = await getPrescription(draft.week, draft.day);
+        appState.prescription = prescription;
+
+        // Show workout view then fully re-render the DOM from prescription
+        showView('workout');
+        renderWorkout(prescription);
+
+        // renderWorkout resets workUpSets to a single empty row; restore saved sets from draft
+        if (draft.t1 && Array.isArray(draft.t1.workUpSets) && draft.t1.workUpSets.length > 0) {
+          workUpSets = draft.t1.workUpSets.map(s => ({ ...s }));
+          renderWorkUpSection(prescription.t1);
+        }
+
+        // Restore T2b work-up sets similarly (renderWorkout also resets t2bWorkUpSets)
+        if (draft.t2b && Array.isArray(draft.t2b.workUpSets) && draft.t2b.workUpSets.length > 0
+            && prescription.t2b && !prescription.t2b.skip) {
+          t2bWorkUpSets = draft.t2b.workUpSets.map(s => ({ ...s }));
+          renderT2bSection(prescription.t2b);
+        }
+      } catch (err) {
+        showToast('Failed to restore workout: ' + (err.message || 'try again'));
+        showView('home');
+        await renderHome();
+        return;
+      }
 
       // Restore notes textarea from draft (D-04)
       const notesEl = document.getElementById('workout-notes');
@@ -198,13 +224,14 @@
       // after selectedRpe is restored above.
       renderRpeRow();
 
-      // Update title from draft data
+      // Update title from draft data (renderWorkout also sets this; kept for safety)
       const titleEl = document.getElementById('workout-title');
       if (titleEl) {
         titleEl.textContent = `Week ${draft.week} — ${draft.liftName || draft.lift}`;
       }
 
       // Restore section collapsed/expanded states if sectionStates is present
+      // Applied after renderWorkout which resets all sections to their default open/closed state
       if (draft.sectionStates && typeof draft.sectionStates === 'object') {
         Object.entries(draft.sectionStates).forEach(([sectionId, isOpen]) => {
           const el = document.getElementById(sectionId);
@@ -2118,7 +2145,7 @@
         const t1Sets = workUpSets.map((s, i) => ({
           set_type: s.isRM ? 'rm_attempt' : 'work_up',
           set_number: i + 1,
-          weight: parseFloat(s.weight) || null,
+          weight: parseFloat(s.weight) || 0,
           reps_target: s.isRM ? appState.prescription.t1.find_rm : null,
           reps_actual: parseInt(s.reps, 10) || 0,
           is_amrap: 0,
@@ -2132,7 +2159,7 @@
             t1Sets.push({
               set_type: s.isRM ? 'rm_attempt' : 'work_up',
               set_number: i + 1,
-              weight: parseFloat(s.weight) || null,
+              weight: parseFloat(s.weight) || 0,
               reps_target: s.isRM ? t2bPrescription.find_rm : null,
               reps_actual: parseInt(s.reps, 10) || 0,
               is_amrap: 0,
@@ -2148,7 +2175,7 @@
               t1Sets.push({
                 set_type: 'working_set',
                 set_number: i + 1,
-                weight: weightEl ? parseFloat(weightEl.value) || null : null,
+                weight: weightEl ? parseFloat(weightEl.value) || 0 : 0,
                 reps_target: null,
                 reps_actual: repsEl ? parseInt(repsEl.value, 10) || 0 : 0,
                 is_amrap: 0,
