@@ -5,7 +5,8 @@
 - ✅ **v1.0 MVP** — Phases 1–4 (shipped 2026-05-17)
 - ✅ **v1.1 Program Scheme Alignment** — Phases 5–12 (shipped 2026-05-19)
 - ✅ **v1.2 Supplemental Lift Customization** — Phases 13–23 (shipped 2026-05-28)
-- 🔄 **v1.3** — in progress
+- ✅ **v1.3 Analytics & Resilience** — Phases 24–32 (shipped 2026-06-12)
+- 📋 **v2.0** — planned
 
 ---
 
@@ -58,37 +59,25 @@ Full details: `.planning/milestones/v1.2-ROADMAP.md`
 
 </details>
 
-### v1.3 (Phases 24–32)
+<details>
+<summary>✅ v1.3 Analytics & Resilience (Phases 24–32) — SHIPPED 2026-06-12</summary>
 
-- [x] Phase 24: 1RM Estimator (completed 2026-05-29)
-- [x] Phase 25: Strength Progression Chart (2 plans) (completed 2026-05-30)
-  - [x] 025-01-PLAN.md — HTML containers, .rep-tab CSS, getProgressionData helper, currentRepTarget
-  - [x] 025-02-PLAN.md — renderProgressionChart, renderRepTargetPills, renderPRBoard wiring
-- [x] Phase 26: Workout Notes / Session RPE (2 plans) (completed 2026-05-30)
-  - [x] 026-01-PLAN.md — DB migration, WorkoutCreate model + validator, save_workout INSERT/UPDATE, get_block_workouts SELECT expansion
-  - [x] 026-02-PLAN.md — RPE button row, section rename, notes draft restoration, Block History + Workout Detail display, orphaned .input-rpe removal
-- [ ] Phase 27: T2 TM Auto-Suggestion at Block Transition
-- [x] Phase 28: Volume Tracking (Tonnage) (1 plan) (completed 2026-05-31)
-  - [x] 028-01-PLAN.md — Extend get_block_workouts SQL with tonnage LEFT JOINs; render tonnage stat line on Block History cards
-- [x] Phase 29: Offline Workout Resume (completed 2026-05-30)
-- [x] Phase 30: Bug Fixes (5 plans) (completed 2026-05-31)
-  - [x] 030-01-PLAN.md — Fix: handleSaveT1TMs discards server response body
-  - [x] 030-02-PLAN.md — Fix: T1TmUpdate model should use int not float
-  - [x] 030-03-PLAN.md — Fix: t2b_payload["exercise"] set to column key instead of exercise name
-  - [x] 030-04-PLAN.md — Fix: CSP script-src unsafe-inline — externalize inline JS
-  - [x] 030-05-PLAN.md — Fix: healthcheck urlopen has no Python-level timeout
-- [x] Phase 31: Bug Fix — Set Add/Remove Unchecks Completed Checkmarks (1 plan) (completed 2026-06-02)
-  - [x] 031-01-PLAN.md — Persist work-up set completion state in workUpSets array
-### Phase 32: UX — Prescribed Reps Default in Reps Field (T1/T2a)
+- [x] Phase 24: 1RM Estimator (1/1 plans) — completed 2026-05-29
+- [x] Phase 25: Strength Progression Chart (2/2 plans) — completed 2026-05-30
+- [x] Phase 26: Workout Notes / Session RPE (2/2 plans) — completed 2026-05-30
+- [x] Phase 28: Volume Tracking / Tonnage (1/1 plans) — completed 2026-05-31
+- [x] Phase 29: Offline Workout Resume (2/2 plans) — completed 2026-05-30
+- [x] Phase 30: Bug Fixes (5/5 plans) — completed 2026-05-31
+- [x] Phase 31: Bug Fix — Set Add/Remove Unchecks Completed Checkmarks (1/1 plans) — completed 2026-06-02
+- [x] Phase 32: UX — Prescribed Reps Default in Reps Field (T1/T2a) (1/1 plans) — completed 2026-06-02
 
-**Goal:** Pre-fill the reps input field with the prescribed rep target when a user opens a T1 or T2a set for logging, reducing manual data entry for the common case where the user performs exactly the prescribed reps.
+Full details: `.planning/milestones/v1.3-ROADMAP.md`
 
-**Plans:** 1/1 plans complete
+</details>
 
-Plans:
-- [x] 032-01-PLAN.md — Apply applyGhostRepBehavior to makeWorkUpRow (T1) and renderT2aSection (T2a)
+## Backlog
 
----
+- Phase 27: T2 TM Auto-Suggestion at Block Transition — pre-fill next block TMs based on RM performance (deferred from v1.3)
 
 ## Progress
 
@@ -117,12 +106,11 @@ Plans:
 | 21. Remove T2b Exercise Assignment | v1.2 | 4/4 | ✅ Complete | 2026-05-22 |
 | 22. Workout Stopwatch Pause Button Fix | v1.2 | 1/1 | ✅ Complete | 2026-05-28 |
 | 23. Editable Workout Duration Display | v1.2 | 1/1 | ✅ Complete | 2026-05-28 |
-| 24. 1RM Estimator | v1.3 | 1/1 | Complete    | 2026-05-29 |
-| 25. Strength Progression Chart | v1.3 | 2/2 | Complete    | 2026-05-30 |
-| 26. Workout Notes / Session RPE | v1.3 | 2/2 | Complete    | 2026-05-30 |
-| 27. T2 TM Auto-Suggestion at Block Transition | v1.3 | 0/? | 🔲 Not started | — |
-| 28. Volume Tracking (Tonnage) | v1.3 | 1/1 | Complete    | 2026-05-31 |
-| 29. Offline Workout Resume | v1.3 | 2/2 | Complete    | 2026-05-30 |
-| 30. Bug Fixes (5 fixes) | v1.3 | 5/5 | Complete    | 2026-05-31 |
-| 31. Bug Fix — Set Add/Remove Unchecks Completed Checkmarks | v1.3 | 1/1 | Complete    | 2026-06-02 |
-| 32. UX — Prescribed Reps Default in Reps Field (T1/T2a) | v1.3 | 1/1 | Complete    | 2026-06-02 |
+| 24. 1RM Estimator | v1.3 | 1/1 | ✅ Complete | 2026-05-29 |
+| 25. Strength Progression Chart | v1.3 | 2/2 | ✅ Complete | 2026-05-30 |
+| 26. Workout Notes / Session RPE | v1.3 | 2/2 | ✅ Complete | 2026-05-30 |
+| 28. Volume Tracking (Tonnage) | v1.3 | 1/1 | ✅ Complete | 2026-05-31 |
+| 29. Offline Workout Resume | v1.3 | 2/2 | ✅ Complete | 2026-05-30 |
+| 30. Bug Fixes (5 fixes) | v1.3 | 5/5 | ✅ Complete | 2026-05-31 |
+| 31. Bug Fix — Set Add/Remove Unchecks Completed Checkmarks | v1.3 | 1/1 | ✅ Complete | 2026-06-02 |
+| 32. UX — Prescribed Reps Default in Reps Field (T1/T2a) | v1.3 | 1/1 | ✅ Complete | 2026-06-02 |

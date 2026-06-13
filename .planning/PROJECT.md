@@ -17,12 +17,12 @@ The program spans 12 weeks across two 6-week blocks. Each block contains 4 train
 
 User logs sets, app calculates prescribed weights, tracks PRs automatically. Works offline if server unavailable. Resumes seamlessly when reconnected.
 
-## Current State (v1.3 in progress — Phase 28 complete 2026-05-31)
+## Current State (v1.3 shipped — 2026-06-12)
 
-- **Codebase:** ~5,600 LOC (Python FastAPI API + vanilla JS/HTML frontend + externalized app.js)
-- **Tests:** 333 parametrized pytest cases (endpoints + prescription logic + session_rpe validation)
+- **Codebase:** ~6,100 LOC (Python FastAPI API + vanilla JS/HTML frontend + externalized app.js)
+- **Tests:** 333+ parametrized pytest cases (endpoints + prescription logic + session_rpe validation)
 - **Hosting:** EZServer (home) → VPS Traefik → lift.dufresne.fun
-- **Status:** v1.3 in progress; Phase 28 complete — per-workout tonnage (SQL JOINs across t1/t2a/t3 sets) returned by GET /blocks/{id}/workouts; Block History cards display "Tonnage · N,NNN lbs"
+- **Status:** v1.3 Analytics & Resilience shipped — 1RM estimator, strength progression chart, workout notes/RPE, tonnage tracking, offline resume. Planning v2.0.
 
 ## Context
 
@@ -74,18 +74,23 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 
 ### Validated (v1.3)
 
-- ✓ Per-workout tonnage computed server-side (SQL JOIN across t1_sets, t2a_sets, t3_sets; COALESCE-summed) returned by GET /blocks/{id}/workouts — Phase 28
-- ✓ Block History cards display "Tonnage · N,NNN lbs" when session tonnage > 0; absent when zero — Phase 28
+- ✓ 1RM estimator — Epley-formula cards on PR Board; estimated 1RM from RM attempts, live update on completion — Phase 24
+- ✓ Strength progression chart — rep-target pill tabs + Chart.js weight-over-time chart on PR Board — Phase 25
+- ✓ Session RPE (1–10 tap row, toggle select/deselect, persisted to DB) — Phase 26
+- ✓ Per-workout notes (textarea, draft restore, persisted to DB) — Phase 26
+- ✓ Block History shows "RPE N" when session RPE recorded — Phase 26
+- ✓ Workout Detail shows notes and RPE above set list — Phase 26
+- ✓ Orphaned per-set RPE inputs removed from T1/T2a rows — Phase 26
+- ✓ Per-workout tonnage computed server-side (SQL JOIN across t1_sets, t2a_sets, t3_sets; COALESCE-summed) — Phase 28
+- ✓ Block History cards display "Tonnage · N,NNN lbs" when session tonnage > 0 — Phase 28
+- ✓ Offline workout resume — write-queue post-submit, "Workout Pending Sync" draft modal, flush on reconnect with success toast — Phase 29
 - ✓ handleSaveT1TMs consumes server response body (response.json()); falls back to local payload offline — Phase 30
 - ✓ T1TmUpdate Pydantic model enforces int fields (rejects fractional TMs at API boundary) — Phase 30
 - ✓ t2b_payload exercise field sends column value not column key — Phase 30
 - ✓ Inline JS externalized to frontend/app.js; CSP script-src no longer needs unsafe-inline — Phase 30
 - ✓ Docker healthcheck urlopen timeout=5 prevents indefinite blocking — Phase 30
-- ✓ Session RPE (1–10 tap row, toggle select/deselect, persisted to DB) — Phase 26
-- ✓ Workout notes draft restoration on resume — Phase 26
-- ✓ Block History shows "RPE N" when session RPE recorded — Phase 26
-- ✓ Workout Detail shows notes and RPE above set list — Phase 26
-- ✓ Orphaned per-set RPE inputs removed from T1/T2a rows — Phase 26
+- ✓ Set add/remove no longer unchecks completed set checkmarks — Phase 31
+- ✓ T1 work-up and T2a reps fields ghost-fill prescribed rep target; saved values take precedence — Phase 32
 
 ### Validated (v1.1)
 
@@ -102,12 +107,11 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 
 ### Active (v2.0 candidates)
 
+- [ ] T2 TM Auto-Suggestion at Block Transition — pre-fill next block TMs based on performance (deferred from v1.3)
 - [ ] Weight tracking (body weight, plate combinations)
-- [ ] Graphs/charts/reports (strength curves, volume progression)
 - [ ] Data exports (CSV, JSON)
 - [ ] Exercise swap UI (personalize lift selection per day)
 - [ ] Settings: save T1 Training Max during active block (PUT endpoint)
-- [ ] Mid-program supplemental lift customization (T3 extra lifts + T2b slot)
 
 ### Out of Scope
 
@@ -115,7 +119,7 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 - Push notifications — polling-based offline detection is sufficient
 - Export/backup UI — SQLite file directly accessible on server
 - 5th training day — JT2.0 is 4-day
-- T2b — user's program uses one T2 lift (T2a); T2b deferred to supplemental lift milestone
+- Additional strength curves / reporting beyond progression chart — basic chart shipped in v1.3, deeper analytics deferred
 
 ## Key Decisions
 
@@ -136,6 +140,9 @@ User logs sets, app calculates prescribed weights, tracks PRs automatically. Wor
 | `VALID_SET_TYPES` allowlist in API | Input validation at system boundary | Prevents injection of arbitrary set_type values ✓ Good |
 | Parametrized table reference dicts | Circular tests can't catch table errors; reference dict catches them | `_T2A_TABLE_REF`, `_T1_SETS_REF` pattern locks in correctness ✓ Good |
 | Client-side T1/T2A table constants | Advance-week preview needs local calculation | Must be kept in sync with prescription.py manually — ⚠️ Revisit if tables change |
+| Chart.js via CDN (progression chart) | No build step; CDN avoids bundling complexity | Loaded from cdnjs; works offline only if cached — acceptable for single-user home use ✓ Good |
+| applyGhostRepBehavior for T1/T2a pre-fill | DRY: same ghost-fill pattern used for T3A/B rep pre-fill already exists | Consistent UX; else-if branch ensures saved values override ghost ✓ Good |
+| Offline workout queuing (write-queue post-submit) | Garage gym = unreliable connectivity at workout completion | Distinguishes "pending sync" modal from "resume workout" modal; flush on reconnect ✓ Good |
 
 ## Evolution
 
@@ -150,4 +157,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 
-*Last updated: 2026-05-31 — Phase 28 complete; tonnage SQL JOINs + Block History stat line*
+*Last updated: 2026-06-12 after v1.3 milestone (Analytics & Resilience)*

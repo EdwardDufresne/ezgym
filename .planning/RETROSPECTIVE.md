@@ -99,20 +99,68 @@
 
 ---
 
+## Milestone: v1.3 — Analytics & Resilience
+
+**Shipped:** 2026-06-12
+**Phases:** 8 (24, 25, 26, 28, 29, 30, 31, 32) | **Plans:** 15
+
+### What Was Built
+
+1. 1RM estimator — Epley-formula cards on PR Board with live RM updates
+2. Strength progression chart — Chart.js weight-over-time visualization with rep-target tabs
+3. Workout notes and session RPE — persisted to DB, shown in Block History and Workout Detail
+4. Volume tracking / tonnage — SQL JOINs across set tables, Block History display
+5. Offline workout resume — write-queue queuing, "Workout Pending Sync" modal, flush on reconnect
+6. Bug fixes and stability — 7 targeted fixes (response body, int TMs, t2b payload, CSP, healthcheck timeout, set-uncheck, ghost reps)
+
+### What Worked
+
+- **Atomic plan scoping** — small focused plans (most 1–2 files changed) kept execution clean and commits reviewable. No plans required rework.
+- **Pattern reuse for ghost-fill** — Phase 32 reused the existing `applyGhostRepBehavior` function already used for T3 rep pre-fill. Recognized the pattern immediately, implementation was ~2 hours.
+- **SQL-side tonnage** — computing tonnage in the DB query (LEFT JOINs + COALESCE SUM) rather than in the frontend avoided a state management problem entirely.
+- **Bug fixes batched in Phase 30** — grouping 5 small fixes into one phase kept the planning overhead low; each fix was 1 plan = 1 commit = verifiable in isolation.
+
+### What Was Inefficient
+
+- **Phase 27 never started** — T2 TM Auto-Suggestion was scoped in the roadmap but never kicked off. The analytics phases took longer than expected; Phase 27 should have been deprioritized explicitly rather than left as a dangling "not started" entry.
+- **Phase 29 offline UAT deferred at close** — the offline flow tests require a live browser + DevTools offline session. This should have been done during execution while the code was fresh, not deferred to milestone close.
+- **MILESTONES.md stub from SDK** — `gsd-sdk query milestone.complete` only saw 1 phase/plan because the ROADMAP.md active section had already been mostly collapsed. Required manual fix. The SDK's roadmap.analyze doesn't traverse `<details>` archived sections.
+
+### Patterns Established
+
+- **Write-queue post-submit** — `apiWrite()` for POST /workouts at completion time, same queue mechanism as mid-workout saves. "status:queued" draft signals pending sync vs. resume-workout path.
+- **Chart.js CDN for analytics** — avoids bundling; acceptable for single-user home use; loaded lazily on PR Board open.
+- **applyGhostRepBehavior** — canonical ghost-fill for any numeric input that has a prescribed target. T1 work-up reps, T2a reps, T3 reps all use the same function.
+
+### Key Lessons
+
+1. **Phase 29 offline flow needs a real browser session immediately after implementation** — static grep/read verification can confirm code paths exist but cannot confirm modal state, localStorage state, or network-triggered flush behavior. Book the 20-minute browser session at plan time.
+2. **Deferred phases should be removed from the active roadmap, not left as "not started"** — Phase 27 sat in the v1.3 section for the whole milestone, creating noise in progress reports. Either build it or move it to Backlog explicitly.
+3. **SDK roadmap.analyze only sees the active (non-details) ROADMAP section** — when doing milestone close, manually provide phase/plan counts rather than relying on SDK stats if earlier phases have been collapsed.
+
+### Cost Observations
+
+- Model mix: balanced profile (Sonnet 4.6 primary)
+- Sessions: ~12 sessions across 14 days
+- Notable: v1.3 was more spread out than prior milestones — analytics features required more research (Chart.js patterns, Epley formula edge cases)
+
+---
+
 ## Cross-Milestone Trends
 
-| Metric | v1.0 | v1.1 |
-|--------|------|------|
-| Timeline | 2 days | 2 days |
-| Phases | 4 | 8 |
-| Plans | 15 | 16 |
-| Source LOC | ~5,490 | ~6,823 |
-| Tests | 219 | 233 |
-| Rework | Low | Low |
-| Open bugs at close | 0 | 0 |
+| Metric | v1.0 | v1.1 | v1.2 | v1.3 |
+|--------|------|------|------|------|
+| Timeline | 2 days | 2 days | 9 days | 14 days |
+| Phases | 4 | 8 | 11 | 8 |
+| Plans | 15 | 16 | 25 | 15 |
+| Source LOC | ~5,490 | ~6,823 | ~8,347 | ~6,100 |
+| Tests | 219 | 233 | 333 | 333 |
+| Rework | Low | Low | Low | None |
+| Open bugs at close | 0 | 0 | 5 (fixed in v1.3) | 2 (deferred UAT) |
 
 **Observations:**
-- Consistent 2-day execution pace — YOLO mode + focused sprints keeps velocity high
-- v1.1 delivered 2× the phases with roughly the same plan count — UX phases tend to have fewer plans than foundational backend phases
-- Test count growth modest (+14) because most v1.1 additions were frontend (not directly unit-tested); parametrized prescription classes add depth, not breadth
-- LOC growth (+1,333 net) reflects UI feature density — restart flows, modal dialogs, add-set infrastructure, work-up section
+- v1.3 timeline stretched to 14 days — analytics + chart features require more design iteration than pure CRUD phases
+- Plan count decreased v1.2→v1.3 despite similar phase count — more focused scoping, fewer mid-phase splits
+- LOC appears to drop v1.2→v1.3 because v1.3 includes the app.js externalization (moving code, not adding) and the CSP fix; net new feature code is ~1,000 LOC
+- Test count flat at 333 — all new v1.3 features are frontend-only; backend endpoints tested in Phase 26 (RPE validation) added to existing suite
+- Deferred UAT pattern emerging — Phase 29 offline flow requires live browser testing that keeps being skipped. Address in v2.0 by flagging offline scenarios as "must test during execution, not at milestone close"

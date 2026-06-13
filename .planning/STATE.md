@@ -1,70 +1,50 @@
 ---
 gsd_state_version: 1.0
 milestone: v1.3
-milestone_name: Supplemental Lift Customization
-status: milestone_complete
-last_updated: 2026-06-02T16:30:24.597Z
+milestone_name: Analytics & Resilience
+status: Awaiting next milestone
+last_updated: "2026-06-12T00:00:00.000Z"
+last_activity: 2026-06-12 — Milestone v1.3 Analytics & Resilience archived
 progress:
-  total_phases: 1
-  completed_phases: 0
-  total_plans: 1
-  completed_plans: 40
-  percent: 0
-stopped_at: Milestone complete (Phase 32 was final phase)
+  total_phases: 8
+  completed_phases: 8
+  total_plans: 15
+  completed_plans: 15
+  percent: 100
 ---
 
 # JT2.0 Tracker — Project State
 
 ## Current Status
 
-**Milestone:** v1.2 Supplemental Lift Customization — ✅ COMPLETE (archived 2026-05-28)
+**Milestone:** v1.3 Analytics & Resilience — ✅ COMPLETE (archived 2026-06-12)
 
 **Milestones:**
 
-- [x] Project context defined (PROJECT.md)
-- [x] v1.0 requirements scoped + archived
-- [x] v1.0 Roadmap created + archived
-- [x] Phase 1 execution — Prescription Engine complete
-- [x] Phase 2 execution — Workout Logging UI
-- [x] Phase 3 execution — PR Tracking & History
-- [x] Phase 4 execution — Data Resilience & Offline
-- [x] v1.0 milestone archived (2026-05-17)
-- [x] Phase 5–10 execution — UX & lifecycle improvements
-- [x] Phase 11 execution — T2a & T3 Prescription Audit
-- [x] Phase 12 execution — T1 Drop Set Count Audit
-- [x] v1.1 milestone archived (2026-05-19)
-- [x] Phase 13 execution — T2b/T3C supplemental lift system
-- [x] Phase 14 execution — Bug Fixes & Quick Wins
-- [x] Phase 15 execution — Settings & UX Polish
-- [x] Phase 16 execution — PWA Installability Fix
-- [x] Phase 17 execution — View Progression Button Color
-- [x] Phase 18 execution — T2b/T2a Display Fixes + Edit Exercises Collapsible
-- [x] Phase 19 execution — T2b Working Sets Display
-- [x] Phase 20 execution — Workout Timer
-- [x] Phase 21 execution — Remove T2b Exercise Assignment
-- [x] Phase 22 execution — Workout Stopwatch Pause Button Fix
-- [x] Phase 23 execution — Editable Workout Duration Display
-- [x] v1.2 milestone archived (2026-05-28)
+- [x] v1.0 MVP archived (2026-05-17) — Phases 1–4
+- [x] v1.1 Program Scheme Alignment archived (2026-05-19) — Phases 5–12
+- [x] v1.2 Supplemental Lift Customization archived (2026-05-28) — Phases 13–23
+- [x] v1.3 Analytics & Resilience archived (2026-06-12) — Phases 24–32
 
-**Progress:** [          ] 0% (v1.3 not yet scoped)
+**Progress:** [████████████████████] 100% — 4 milestones shipped
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
+See: `.planning/PROJECT.md` (updated 2026-06-12 after v1.3)
 
 **Core value:** Enable garage-gym strength training with automatic program periodization, real-time drop-set calculation, and offline-first data resilience.
-**Current focus:** Milestone complete
+**Current focus:** Planning v2.0
 
 ## Key Artifacts
 
 | Artifact | Status | Last Updated |
 |----------|--------|--------------|
-| PROJECT.md | ✓ Updated (v1.1) | 2026-05-19 |
-| ROADMAP.md | ✓ Collapsed to milestone view | 2026-05-19 |
-| MILESTONES.md | ✓ v1.1 entry added | 2026-05-19 |
-| REQUIREMENTS.md | ✗ Archived → milestones/ | 2026-05-19 |
-| milestones/v1.1-ROADMAP.md | ✓ Created | 2026-05-19 |
-| milestones/v1.1-REQUIREMENTS.md | ✓ Created | 2026-05-19 |
+| PROJECT.md | ✓ Updated (v1.3) | 2026-06-12 |
+| ROADMAP.md | ✓ v1.3 collapsed, v2.0 planned | 2026-06-12 |
+| MILESTONES.md | ✓ v1.3 entry added | 2026-06-12 |
+| REQUIREMENTS.md | ✗ Archived → milestones/ (removed at v1.1) | 2026-05-19 |
+| milestones/v1.3-ROADMAP.md | ✓ Created | 2026-06-12 |
+| RETROSPECTIVE.md | ✓ v1.3 section added | 2026-06-12 |
 
 ## Environment
 
@@ -101,40 +81,32 @@ See: `.planning/PROJECT.md` (updated 2026-05-28 after v1.2)
 - updateT2bWorkingSection hides section-t2b-working (display=none) in locked state — enables markSectionComplete skip-when-hidden behavior
 - T3C save-future API call is non-fatal; T3C renders for current workout even if PUT fails
 - T3C sets use set_type='rm' in payload (same as T3A/T3B; Pitfall 7)
-- Settings collapsibles use .settings-details CSS class (not IDs) so all 4 sections share one triangle rule set; h3 elements removed, heading text in summary elements
-- renderSettings() no longer returns early when appState.block is null — Display/About sections work without an active block; Active Block section shown/hidden based on appState.block
-- _summaryBlockId and _summaryCurrentWeek set from appState.block in renderSettings() so rewind/restart handlers work when Settings opened without prior View Progress visit
-- T3C excluded from isOptional clear-slot feature — T3C uses NULL absent-state signal; '' suppression path unverified in prescription.py (21-02)
-- REQUIRED_EXERCISE_SLOTS allowlist (T1 + T2a keys) gates save guard so optional slots send "" to API while required slots skip blank (21-02)
-- T3A/T3B skip-or-set pattern: blank exercise column sets skip:True; non-blank sets display_name from column value; no EXERCISE_DEFAULTS fallback (21-03)
-- T3B divider suppressed when T3A is skipped — avoids orphaned label in partial-T3 render (21-04)
-- T1 TM fields use int (not float) — T1 training maxes are whole numbers; T2a TM fields remain float (fractional dumbbell/BSS weights valid) (30-02)
+- Settings collapsibles use .settings-details CSS class (not IDs) so all 4 sections share one triangle rule set
+- renderSettings() no longer returns early when appState.block is null — Display/About sections work without active block
+- _summaryBlockId and _summaryCurrentWeek set from appState.block in renderSettings()
+- T3C excluded from isOptional clear-slot feature — T3C uses NULL absent-state signal
+- REQUIRED_EXERCISE_SLOTS allowlist (T1 + T2a keys) gates save guard
+- T3A/T3B skip-or-set pattern: blank exercise column sets skip:True; non-blank sets display_name
+- T3B divider suppressed when T3A is skipped
+- T1 TM fields use int (not float) — T1 training maxes are whole numbers; T2a TM fields remain float (30-02)
 - t2b_payload exercise field uses block.get(t2b_exercise_col) — same as display_name (30-03)
-- Inline JS extracted to frontend/app.js; nginx CSP script-src 'unsafe-inline' removed; style-src 'unsafe-inline' preserved (30-04)
-- Docker healthcheck urlopen uses timeout=5 to prevent Python-level hang when FastAPI service is degraded (30-05)
+- Inline JS extracted to frontend/app.js; nginx CSP script-src 'unsafe-inline' removed (30-04)
+- Docker healthcheck urlopen uses timeout=5 to prevent Python-level hang (30-05)
+- Chart.js loaded from CDN for progression chart — acceptable for single-user home use (25)
+- applyGhostRepBehavior for T1/T2a reps ghost-fill — else-if ensures saved values override (32)
+- Offline workout queuing via write-queue post-submit; "status:queued" draft distinguishes pending-sync from resume-workout (29)
 
-## Roadmap Evolution
+## Deferred Items
 
-- Phase 15 added: Settings & UX Polish
+Items acknowledged and deferred at milestone close on 2026-06-12:
+
+| Category | Item | Status |
+|----------|------|--------|
+| uat_gap | Phase 29: 29-HUMAN-UAT.md — offline workout resume flow (5 scenarios require live browser + DevTools offline) | partial |
+| verification_gap | Phase 29: 29-VERIFICATION.md — offline workflow verification (4 checks require live browser session) | human_needed |
+
+Known deferred items at close: 2
 
 ## Next Steps
 
-1. Execute Phase 28 — Volume Tracking (Tonnage) — 1 plan, ready to execute
-2. Define v1.3 requirements — promote items from backlog (999.1–999.11)
-3. Create v1.3 roadmap
-
----
-
-### Completed (v1.2) ✅
-
-- T2b + T3C supplemental lift system (Phases 13–14)
-- Settings UX overhaul: collapsible sections, T2 TM editable, View Progress read-only (Phase 15)
-- PWA installability: correct barbell icons (Phase 16)
-- View Progression button color consistency (Phase 17)
-- T2b/T2a display fixes + Edit Exercises collapsible (Phase 18)
-- T2b working sets UX parity with T1 (Phase 19)
-- Workout timer: pauseable, saved to DB, Block History display + MM:SS edit (Phases 20, 23)
-- Clearable optional exercise slots: T2b/T3A/T3B "— none —" (Phase 21)
-- Pause button visibility fix (Phase 22)
-
-*Last updated: 2026-05-31 — Phase 28 planned: 1 plan (028-01) covering tonnage LEFT JOINs in get_block_workouts and Block History card render*
+1. `/gsd:new-milestone` — define v2.0 scope, requirements, roadmap

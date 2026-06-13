@@ -1,5 +1,49 @@
 # JT2.0 Tracker — Milestones
 
+## v1.3 Analytics & Resilience (Shipped: 2026-06-12)
+
+**Phases:** 24–32 (8 phases) | **Plans:** 15 | **Commits:** 119
+**Timeline:** 2026-05-29 → 2026-06-12 (14 days)
+**LOC shipped:** ~6,100 (Python FastAPI + vanilla JS/HTML)
+
+### Delivered
+
+Added analytics and data visibility features: 1RM estimator, strength progression chart with rep-target tabs, per-workout notes and session RPE. Added per-workout tonnage tracking. Built offline workout resume with write-queue, pending-sync modal, and flush-on-reconnect. Shipped 7 targeted stability fixes across the API, frontend, and infrastructure layers. Added ghost-rep pre-fill for T1/T2a reps fields.
+
+### Key Accomplishments
+
+1. **1RM Estimator (Phase 24)** — Seven Epley-formula cards on PR Board; estimated 1RM from actual RM attempts with live updates on RM completion
+2. **Strength Progression Chart (Phase 25)** — Rep-target pill tabs + Chart.js inline chart on PR Board; weight-over-time visualization per rep target
+3. **Workout Notes & Session RPE (Phase 26)** — Per-workout notes textarea (draft restore), session RPE 1–10 tap row; persisted to DB, shown in Block History and Workout Detail
+4. **Volume Tracking / Tonnage (Phase 28)** — Server-side tonnage SQL JOINs across t1/t2a/t3 sets; Block History cards show "Tonnage · N,NNN lbs"
+5. **Offline Workout Resume (Phase 29)** — Post-workout write-queue when offline; "Workout Pending Sync" modal with status:queued draft; flush on reconnect with success toast
+6. **Bug Fixes & Stability (Phases 30–31)** — handleSaveT1TMs response body consumed; T1TmUpdate enforces int fields; t2b_payload exercise field fix; CSP unsafe-inline removed; Docker healthcheck timeout=5; set-add/remove no longer unchecks completed rows
+7. **Ghost Rep Pre-fill (Phase 32)** — Prescribed reps ghost-fill placeholder in T1 work-up and T2a reps fields; saved values always take precedence
+
+### Stats
+
+| Metric | Value |
+|--------|-------|
+| Phases | 8 (24, 25, 26, 28, 29, 30, 31, 32) |
+| Plans | 15 |
+| Commits | 119 |
+| Files changed | 80 |
+| Lines added | ~12,877 |
+| Lines removed | ~3,788 |
+| Timeline | 14 days |
+
+### Known Deferred Items at Close
+
+- Phase 29 offline UAT (5 human browser scenarios) — requires DevTools offline session
+- Phase 29 VERIFICATION.md human_needed (4 checks) — requires live browser + network simulation
+- Phase 27 T2 TM Auto-Suggestion — deferred to v2.0 backlog (never started)
+
+### Archive
+
+- `.planning/milestones/v1.3-ROADMAP.md` — Full phase details
+
+---
+
 ## v1.0 MVP — Shipped 2026-05-17
 
 **Phases:** 1–4 | **Plans:** 15 | **Commits:** 94
@@ -34,6 +78,7 @@ Complete offline-first PWA for Jacked & Tan 2.0 strength training. Automatic pre
 ### Known Gaps at Close
 
 None. All 81 v1 requirements implemented. Minor accepted gaps:
+
 - Settings "Save TM" button informational only during active block (TM update via Block 1→2 transition flow)
 - PWA icons are canvas-generated 1×1 placeholders (loads correctly, no visual design assets)
 

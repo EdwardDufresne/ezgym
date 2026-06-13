@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Spike 001 — Work Up to RM UX</title>
+<style>
+  :root {
+    --color-bg: #111111;
+    --color-surface: #1a1a1a;
+    --color-border: #333333;
+    --color-text: #f0f0f0;
+    --color-text-secondary: #888888;
+    --color-accent: #3b82f6;
+    --color-destructive: #ef4444;
+    --color-rm-star: #f59e0b;
+    --color-rm-star-active: #f59e0b;
+    --font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-size-body: 16px;
+    --font-size-label: 13px;
+    --font-size-heading: 20px;
+    --font-size-display: 24px;
+    --font-weight-regular: 400;
+    --font-weight-semibold: 600;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 32px;
+    --tap-target-min: 44px;
+    --max-width: 480px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-stack);
+    font-size: var(--font-size-body);
+    min-height: 100dvh;
+    padding-bottom: 40px;
+  }
+  .container { max-width: var(--max-width); margin: 0 auto; padding: 0 var(--space-md); }
+
+  /* Section accordion */
+  .workout-section {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    margin-bottom: var(--space-sm);
+    overflow: hidden;
+  }
+  .workout-section summary { list-style: none; }
+  .workout-section summary::-webkit-details-marker { display: none; }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-md);
+    cursor: pointer;
+    user-select: none;
+  }
+  .section-title { font-weight: var(--font-weight-semibold); flex: 1; }
+  .section-summary { font-size: var(--font-size-label); color: var(--color-text-secondary); }
+  .section-chevron { font-size: 12px; color: var(--color-text-secondary); }
+  .section-badge {
+    font-size: 11px;
+    font-weight: var(--font-weight-semibold);
+    background: var(--color-accent);
+    color: white;
+    padding: 1px 6px;
+    border-radius: 10px;
+  }
+  .section-content { padding: 0 var(--space-md) var(--space-md); }
+
+  /* Set rows */
+  .set-row {
+    display: grid;
+    grid-template-columns: 28px 1fr 1fr 36px 36px;
+    gap: var(--space-sm);
+    align-items: center;
+    margin-bottom: var(--space-sm);
+  }
+  .set-num {
+    font-size: var(--font-size-label);
+    color: var(--color-text-secondary);
+    text-align: right;
+  }
+  .set-row input {
+    width: 100%;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    padding: var(--space-sm) var(--space-sm);
+    font-size: var(--font-size-body);
+    min-height: var(--tap-target-min);
+    text-align: center;
+  }
+  .set-row input:focus { outline: 2px solid var(--color-accent); border-color: transparent; }
+  .set-row input::placeholder { color: var(--color-text-secondary); }
+  .set-row.is-rm-attempt input {
+    border-color: var(--color-rm-star);
+  }
+
+  /* Star (RM marker) button */
+  .btn-star {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 20px;
+    color: var(--color-border);
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap-target-min);
+    transition: color 0.15s;
+  }
+  .btn-star.active { color: var(--color-rm-star); }
+  .btn-star:hover { color: #d97706; }
+
+  /* Delete button */
+  .btn-delete-set {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 18px;
+    color: var(--color-border);
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap-target-min);
+    transition: color 0.15s;
+  }
+  .btn-delete-set:hover { color: var(--color-destructive); }
+
+  /* Add set / primary buttons */
+  .btn-add-set {
+    width: 100%;
+    background: none;
+    border: 1px dashed var(--color-border);
+    color: var(--color-text-secondary);
+    border-radius: var(--radius-sm);
+    padding: var(--space-sm);
+    cursor: pointer;
+    font-size: var(--font-size-label);
+    min-height: var(--tap-target-min);
+    margin-bottom: var(--space-sm);
+  }
+  .btn-add-set:hover { border-color: var(--color-accent); color: var(--color-accent); }
+  .btn-mark-complete {
+    width: 100%;
+    background: var(--color-accent);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: var(--space-sm) var(--space-md);
+    font-weight: var(--font-weight-semibold);
+    font-size: var(--font-size-body);
+    cursor: pointer;
+    min-height: var(--tap-target-min);
+  }
+  .btn-mark-complete:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Drop set rows (pre-filled, confirmable) */
+  .drop-set-row {
+    display: grid;
+    grid-template-columns: 28px 1fr 1fr 36px;
+    gap: var(--space-sm);
+    align-items: center;
+    margin-bottom: var(--space-sm);
+  }
+  .drop-set-row input {
+    width: 100%;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    padding: var(--space-sm) var(--space-sm);
+    font-size: var(--font-size-body);
+    min-height: var(--tap-target-min);
+    text-align: center;
+  }
+  .drop-set-row input:focus { outline: 2px solid var(--color-accent); }
+  .drop-complete-toggle {
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font-size: 16px;
+    min-height: var(--tap-target-min);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .drop-complete-toggle.done { background: var(--color-accent); border-color: var(--color-accent); color: white; }
+  .amrap-badge {
+    font-size: 11px;
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-accent);
+    margin-left: 4px;
+  }
+
+  /* Info banner */
+  .info-bar {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: var(--radius-sm);
+    padding: var(--space-sm) var(--space-md);
+    margin-bottom: var(--space-md);
+    font-size: var(--font-size-label);
+    color: #94a3b8;
+  }
+  .info-bar strong { color: var(--color-text); }
+
+  /* RM badge in heading */
+  .rm-pill {
+    display: inline-block;
+    background: #1e3a5f;
+    border: 1px solid var(--color-accent);
+    color: var(--color-accent);
+    font-size: 12px;
+    font-weight: var(--font-weight-semibold);
+    border-radius: 20px;
+    padding: 1px 8px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+
+  /* Pending drop state */
+  .drop-pending {
+    font-size: var(--font-size-label);
+    color: var(--color-text-secondary);
+    text-align: center;
+    padding: var(--space-md) 0;
+    font-style: italic;
+  }
+
+  /* Page header */
+  .page-header {
+    padding: var(--space-lg) 0 var(--space-md);
+  }
+  .page-header h2 {
+    font-size: var(--font-size-display);
+    font-weight: var(--font-weight-semibold);
+  }
+  .page-header .subtitle {
+    font-size: var(--font-size-label);
+    color: var(--color-text-secondary);
+    margin-top: var(--space-xs);
+  }
+
+  /* Scenario switcher */
+  .scenario-bar {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-md);
+    margin-bottom: var(--space-md);
+  }
+  .scenario-bar label { font-size: var(--font-size-label); color: var(--color-text-secondary); display: block; margin-bottom: var(--space-sm); }
+  .scenario-btns { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
+  .scenario-btn {
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    border-radius: var(--radius-sm);
+    padding: var(--space-xs) var(--space-md);
+    cursor: pointer;
+    font-size: var(--font-size-label);
+    min-height: 36px;
+  }
+  .scenario-btn.active { background: var(--color-accent); border-color: var(--color-accent); color: white; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: var(--space-md);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-label);
+    z-index: 100;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.visible { opacity: 1; }
+
+  /* Hint text */
+  .hint { font-size: var(--font-size-label); color: var(--color-text-secondary); margin-bottom: var(--space-sm); }
+
+  details[open] .section-chevron { transform: rotate(180deg); }
+
+  /* Confirm sheet */
+  .confirm-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    padding: var(--space-md);
+  }
+  .confirm-sheet {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-lg) var(--space-md);
+    width: 100%;
+    max-width: 320px;
+  }
+  .confirm-message {
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-semibold);
+    text-align: center;
+    margin-bottom: var(--space-md);
+  }
+  .confirm-actions { display: flex; gap: var(--space-sm); }
+  .confirm-actions button { flex: 1; min-height: var(--tap-target-min); border-radius: var(--radius-sm); font-size: var(--font-size-body); font-weight: var(--font-weight-semibold); cursor: pointer; border: none; }
+  .btn-confirm-cancel { background: var(--color-bg); border: 1px solid var(--color-border) !important; color: var(--color-text); }
+  .btn-confirm-ok { background: var(--color-destructive); color: white; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="page-header">
+    <h2>Back Squat — Week 7</h2>
+    <div class="subtitle">Spike 001 · merged work-up-to-RM section demo</div>
+  </div>
+
+  <!-- Scenario switcher -->
+  <div class="scenario-bar">
+    <label>Test different weeks (changes prescription logic)</label>
+    <div class="scenario-btns">
+      <button class="scenario-btn active" data-week="1">Wk 1 · 10RM · TM-drops</button>
+      <button class="scenario-btn" data-week="7">Wk 7 · 6RM · RM-drops</button>
+      <button class="scenario-btn" data-week="10">Wk 10 · 5RM · RM-drops</button>
+      <button class="scenario-btn" data-week="6">Wk 6 · REST</button>
+      <button class="scenario-btn" data-week="12">Wk 12 · 1RM TEST</button>
+    </div>
+  </div>
+
+  <div id="workout-sections"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Program constants (mirrors prescription.py T1_TABLE) ─────────────────────
+const T1_TABLE = {
+  1:  { find_rm: 10, drop_basis: 'tm', drop_pct: 0.70, drop_reps: 6, drop_sets: 3 },
+  2:  { find_rm:  8, drop_basis: 'tm', drop_pct: 0.75, drop_reps: 5, drop_sets: 3 },
+  3:  { find_rm:  6, drop_basis: 'tm', drop_pct: 0.80, drop_reps: 4, drop_sets: 3 },
+  4:  { find_rm:  4, drop_basis: 'tm', drop_pct: 0.825, drop_reps: 3, drop_sets: 3 },
+  5:  { find_rm:  2, drop_basis: 'tm', drop_pct: 0.85, drop_reps: 2, drop_sets: 4 },
+  6:  { find_rm: null, drop_basis: null, drop_pct: null, drop_reps: null, drop_sets: null }, // REST — no T1
+  7:  { find_rm:  6, drop_basis: 'rm', drop_pct: 0.85, drop_reps: 3, drop_sets: 5 },
+  8:  { find_rm:  4, drop_basis: 'rm', drop_pct: 0.85, drop_reps: 2, drop_sets: 5 },
+  9:  { find_rm:  2, drop_basis: 'rm', drop_pct: 0.85, drop_reps: 1, drop_sets: 5 },
+  10: { find_rm:  5, drop_basis: 'rm', drop_pct: 0.90, drop_reps: 2, drop_sets: 3 },
+  11: { find_rm:  3, drop_basis: 'rm', drop_pct: 0.90, drop_reps: 1, drop_sets: 3 },
+  12: { find_rm:  1, drop_basis: null, drop_pct: null, drop_reps: null, drop_sets: null }, // 1RM test — no drops
+};
+
+// Simulated block TM (for TM-based drop sets, weeks 1-5)
+const TM = 285;
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let currentWeek = 1;
+let workUpSets = [];   // [{weight, reps, isRM}]
+let setCounter = 0;
+let dropCompleted = []; // [bool] per drop set
+
+// ─── Utils ────────────────────────────────────────────────────────────────────
+function roundTo5(v) { return Math.round(v / 5) * 5; }
+
+function showToast(msg, duration = 2200) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('visible');
+  setTimeout(() => t.classList.remove('visible'), duration);
+}
+
+// ─── Render ───────────────────────────────────────────────────────────────────
+function render() {
+  const presc = T1_TABLE[currentWeek];
+  const sections = document.getElementById('workout-sections');
+  sections.innerHTML = '';
+
+  if (presc.find_rm === null && presc.drop_basis === null && currentWeek === 6) {
+    // Full rest week — show T1 skip banner
+    const banner = document.createElement('div');
+    banner.className = 'info-bar';
+    banner.innerHTML = '<strong>Week 6 — Rest Week</strong><br>No T1 or T2a today. Jump straight to T3 supersets.';
+    sections.appendChild(banner);
+    renderRestWeekPlaceholder(sections);
+    return;
+  }
+
+  renderWorkUpSection(sections, presc);
+  renderDropSection(sections, presc);
+}
+
+function renderWorkUpSection(container, presc) {
+  const details = document.createElement('details');
+  details.id = 'section-work-up';
+  details.className = 'workout-section';
+  details.open = true;
+
+  const rmSetIdx = workUpSets.findIndex(s => s.isRM);
+  const badgeCount = workUpSets.length;
+
+  details.innerHTML = `
+    <summary class="section-header">
+      <span class="section-title">T1 — Work Up to ${presc.find_rm}RM
+        ${presc.find_rm === 1 ? '<span class="rm-pill">1RM TEST</span>' : ''}
+      </span>
+      ${badgeCount > 0 ? `<span class="section-badge">${badgeCount} set${badgeCount > 1 ? 's' : ''}</span>` : ''}
+      <span class="section-chevron">&#9662;</span>
+    </summary>
+  `;
+
+  const content = document.createElement('div');
+  content.className = 'section-content';
+
+  // Hint
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  if (presc.find_rm === 1) {
+    hint.textContent = '⭐ Star the set where you achieve your 1RM (or fail). No drop sets today.';
+  } else {
+    hint.textContent = `Add sets as you warm up, then ⭐ star your ${presc.find_rm}RM attempt.`;
+  }
+  content.appendChild(hint);
+
+  // PR reference (simulated)
+  if (presc.find_rm !== null) {
+    const prRef = document.createElement('div');
+    prRef.className = 'info-bar';
+    prRef.style.marginBottom = 'var(--space-sm)';
+    prRef.innerHTML = `All-time ${presc.find_rm}RM: <strong>285 lbs</strong> &nbsp;|&nbsp; Block 1 ${presc.find_rm}RM: <strong>275 lbs</strong>`;
+    content.appendChild(prRef);
+  }
+
+  // Set rows
+  workUpSets.forEach((set, idx) => {
+    const row = makeWorkUpRow(idx, set);
+    content.appendChild(row);
+  });
+
+  // Add set button
+  const addBtn = document.createElement('button');
+  addBtn.className = 'btn-add-set';
+  addBtn.textContent = '+ Add set';
+  addBtn.addEventListener('click', () => {
+    setCounter++;
+    workUpSets.push({ weight: null, reps: null, isRM: false, id: setCounter });
+    render();
+    // Focus the new row's weight input
+    setTimeout(() => {
+      const inputs = document.querySelectorAll('#section-work-up .set-row input[placeholder="lbs"]');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    }, 50);
+  });
+  content.appendChild(addBtn);
+
+  // Mark complete button
+  const markBtn = document.createElement('button');
+  markBtn.className = 'btn-mark-complete';
+  const hasRM = workUpSets.some(s => s.isRM);
+  markBtn.disabled = !hasRM || workUpSets.length === 0;
+  markBtn.textContent = hasRM ? 'Mark RM Section Complete ✓' : `Star your ${presc.find_rm === 1 ? '1RM' : presc.find_rm + 'RM'} attempt to continue`;
+  markBtn.addEventListener('click', () => {
+    if (presc.drop_basis !== null) {
+      document.getElementById('section-drops').open = true;
+      showToast('Drop sets unlocked! Weight auto-calculated.');
+    } else if (currentWeek === 12) {
+      showToast('1RM logged! Block complete.');
+    }
+    details.open = false;
+  });
+  content.appendChild(markBtn);
+
+  details.appendChild(content);
+  container.appendChild(details);
+}
+
+function makeWorkUpRow(idx, set) {
+  const row = document.createElement('div');
+  row.className = 'set-row' + (set.isRM ? ' is-rm-attempt' : '');
+
+  const num = document.createElement('span');
+  num.className = 'set-num';
+  num.textContent = (idx + 1);
+  row.appendChild(num);
+
+  const weightInput = document.createElement('input');
+  weightInput.type = 'text';
+  weightInput.inputMode = 'decimal';
+  weightInput.placeholder = 'lbs';
+  if (set.weight !== null) weightInput.value = set.weight;
+  weightInput.addEventListener('change', () => {
+    workUpSets[idx].weight = parseFloat(weightInput.value) || null;
+    updateDropSection();
+  });
+  row.appendChild(weightInput);
+
+  const repsInput = document.createElement('input');
+  repsInput.type = 'text';
+  repsInput.inputMode = 'numeric';
+  repsInput.placeholder = 'reps';
+  if (set.reps !== null) repsInput.value = set.reps;
+  repsInput.addEventListener('change', () => {
+    workUpSets[idx].reps = parseInt(repsInput.value, 10) || null;
+    updateDropSection();
+  });
+  row.appendChild(repsInput);
+
+  const starBtn = document.createElement('button');
+  starBtn.className = 'btn-star' + (set.isRM ? ' active' : '');
+  starBtn.title = set.isRM ? 'This is your RM attempt (tap to unmark)' : 'Mark as RM attempt';
+  starBtn.textContent = '★';
+  starBtn.addEventListener('click', () => {
+    const wasRM = workUpSets[idx].isRM;
+    workUpSets.forEach(s => s.isRM = false);
+    if (!wasRM) workUpSets[idx].isRM = true;
+    render();
+    setTimeout(() => {
+      const stars = document.querySelectorAll('.btn-star');
+      if (stars[idx]) stars[idx].focus();
+    }, 50);
+  });
+  row.appendChild(starBtn);
+
+  const delBtn = document.createElement('button');
+  delBtn.className = 'btn-delete-set';
+  delBtn.title = 'Remove this set';
+  delBtn.textContent = '✕';
+  delBtn.addEventListener('click', () => {
+    showConfirm(`Remove set ${idx + 1}?`, () => {
+      workUpSets.splice(idx, 1);
+      render();
+    });
+  });
+  row.appendChild(delBtn);
+
+  return row;
+}
+
+function renderDropSection(container, presc) {
+  if (presc.drop_basis === null) {
+    // Week 12 or no drops — no drop section
+    return;
+  }
+
+  const details = document.createElement('details');
+  details.id = 'section-drops';
+  details.className = 'workout-section';
+
+  const rmSet = workUpSets.find(s => s.isRM);
+  const rmWeight = rmSet?.weight || null;
+  const dropWeight = computeDropWeight(presc, rmWeight);
+  const badgeCount = dropCompleted.filter(Boolean).length;
+  const isUnlocked = workUpSets.some(s => s.isRM);
+
+  details.innerHTML = `
+    <summary class="section-header">
+      <span class="section-title">T1 Drop/Working Sets
+        <span style="font-size:var(--font-size-label);color:var(--color-text-secondary);font-weight:var(--font-weight-regular);">
+          ${presc.drop_basis === 'rm' ? '(% of your RM)' : '(% of TM)'}
+        </span>
+      </span>
+      ${badgeCount > 0 ? `<span class="section-badge">${badgeCount}/${presc.drop_sets}</span>` : ''}
+      <span class="section-chevron">&#9662;</span>
+    </summary>
+  `;
+
+  const content = document.createElement('div');
+  content.className = 'section-content';
+
+  if (!isUnlocked) {
+    const pending = document.createElement('div');
+    pending.className = 'drop-pending';
+    pending.textContent = `Star your ${presc.find_rm}RM attempt above to unlock drop sets.`;
+    content.appendChild(pending);
+  } else if (dropWeight === null) {
+    const pending = document.createElement('div');
+    pending.className = 'drop-pending';
+    pending.textContent = 'Enter your RM weight above to see drop set prescription.';
+    content.appendChild(pending);
+  } else {
+    // Info row
+    const infoBar = document.createElement('div');
+    infoBar.className = 'info-bar';
+    infoBar.style.marginBottom = 'var(--space-sm)';
+    const basisLabel = presc.drop_basis === 'rm'
+      ? `${Math.round(presc.drop_pct * 100)}% × ${rmWeight} lbs RM`
+      : `${Math.round(presc.drop_pct * 100)}% × ${TM} lbs TM`;
+    infoBar.innerHTML = `<strong>${dropWeight} lbs</strong> × ${presc.drop_reps} reps &nbsp;·&nbsp; ${basisLabel}`;
+    content.appendChild(infoBar);
+
+    // Ensure dropCompleted array matches set count
+    while (dropCompleted.length < presc.drop_sets) dropCompleted.push(false);
+
+    for (let i = 0; i < presc.drop_sets; i++) {
+      const row = document.createElement('div');
+      row.className = 'drop-set-row';
+
+      const num = document.createElement('span');
+      num.className = 'set-num';
+      num.textContent = (i + 1);
+      row.appendChild(num);
+
+      const wInput = document.createElement('input');
+      wInput.type = 'text';
+      wInput.inputMode = 'decimal';
+      wInput.value = dropWeight;
+      row.appendChild(wInput);
+
+      const rInput = document.createElement('input');
+      rInput.type = 'text';
+      rInput.inputMode = 'numeric';
+      const isLastAmrap = (i === presc.drop_sets - 1);
+      rInput.value = dropCompleted[i] ? (isLastAmrap ? 'AMRAP' : presc.drop_reps) : '';
+      rInput.placeholder = isLastAmrap ? 'AMRAP' : String(presc.drop_reps);
+      row.appendChild(rInput);
+
+      const doneBtn = document.createElement('button');
+      doneBtn.className = 'drop-complete-toggle' + (dropCompleted[i] ? ' done' : '');
+      doneBtn.textContent = dropCompleted[i] ? '✓' : '○';
+      doneBtn.title = 'Mark set done';
+      const capturedI = i;
+      doneBtn.addEventListener('click', () => {
+        dropCompleted[capturedI] = !dropCompleted[capturedI];
+        if (dropCompleted[capturedI] && isLastAmrap && !rInput.value) {
+          rInput.focus();
+        }
+        render();
+      });
+      row.appendChild(doneBtn);
+
+      if (isLastAmrap) {
+        const badge = document.createElement('span');
+        badge.className = 'amrap-badge';
+        badge.textContent = '+';
+        num.appendChild(badge);
+      }
+
+      content.appendChild(row);
+    }
+
+    const allDone = dropCompleted.slice(0, presc.drop_sets).every(Boolean);
+    const markBtn = document.createElement('button');
+    markBtn.className = 'btn-mark-complete';
+    markBtn.style.marginTop = 'var(--space-sm)';
+    markBtn.disabled = !allDone;
+    markBtn.textContent = allDone ? 'Mark Drop Sets Complete ✓' : 'Complete all sets to continue';
+    markBtn.addEventListener('click', () => {
+      document.getElementById('section-drops').open = false;
+      showToast('T1 complete! Moving to T2a.');
+    });
+    content.appendChild(markBtn);
+  }
+
+  details.appendChild(content);
+  container.appendChild(details);
+}
+
+function renderRestWeekPlaceholder(container) {
+  const note = document.createElement('div');
+  note.style.cssText = 'padding: var(--space-lg); text-align: center; color: var(--color-text-secondary); font-size: var(--font-size-label);';
+  note.textContent = '(T3 superset sections would appear here)';
+  container.appendChild(note);
+}
+
+function computeDropWeight(presc, rmWeight) {
+  if (presc.drop_pct === null) return null;
+  if (presc.drop_basis === 'rm') {
+    if (rmWeight === null) return null;
+    return roundTo5(rmWeight * presc.drop_pct);
+  }
+  // tm-based
+  return roundTo5(TM * presc.drop_pct);
+}
+
+function updateDropSection() {
+  const dropSection = document.getElementById('section-drops');
+  if (!dropSection) return;
+  render(); // simple: just full re-render
+}
+
+// ─── Scenario switcher ────────────────────────────────────────────────────────
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.scenario-btn');
+  if (!btn) return;
+  const week = parseInt(btn.dataset.week, 10);
+  currentWeek = week;
+  workUpSets = [];
+  dropCompleted = [];
+  setCounter = 0;
+  document.querySelectorAll('.scenario-btn').forEach(b => b.classList.toggle('active', b === btn));
+  render();
+  showToast(`Switched to Week ${week}`);
+});
+
+// ─── Confirm sheet ────────────────────────────────────────────────────────────
+function showConfirm(message, onConfirm) {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'confirm-backdrop';
+
+  const sheet = document.createElement('div');
+  sheet.className = 'confirm-sheet';
+
+  const msg = document.createElement('div');
+  msg.className = 'confirm-message';
+  msg.textContent = message;
+
+  const actions = document.createElement('div');
+  actions.className = 'confirm-actions';
+
+  const cancelBtn = document.createElement('button');
+  cancelBtn.className = 'btn-confirm-cancel';
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.addEventListener('click', () => backdrop.remove());
+
+  const okBtn = document.createElement('button');
+  okBtn.className = 'btn-confirm-ok';
+  okBtn.textContent = 'Remove';
+  okBtn.addEventListener('click', () => {
+    backdrop.remove();
+    onConfirm();
+  });
+
+  actions.appendChild(cancelBtn);
+  actions.appendChild(okBtn);
+  sheet.appendChild(msg);
+  sheet.appendChild(actions);
+  backdrop.appendChild(sheet);
+
+  // Dismiss on backdrop tap
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) backdrop.remove();
+  });
+
+  document.body.appendChild(backdrop);
+  okBtn.focus();
+}
+
+// ─── Boot ─────────────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
