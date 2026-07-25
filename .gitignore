@@ -2,7 +2,13 @@ __pycache__/
 *.pyc
 *.pyo
 .venv/
+.pytest_cache/
 *.db
 *.db-wal
 *.db-shm
 .env
+data/
+
+# Agent / editor tooling state — local only, not part of the project
+.planning/
+.claude/

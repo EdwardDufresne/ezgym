@@ -76,10 +76,9 @@ VALID_SET_TYPES = {'t1', 't2a', 't3'}
 class BlockCreate(BaseModel):
     """Request body for POST /api/v1/blocks (API-02).
 
-    All TM fields must be positive (gt=0) to reject invalid/zero values
-    (T-1-12, RESEARCH.md Known Threat Patterns). This is a structural
-    bounds check distinct from RM weight validation, which is permissive
-    per CONTEXT.md Decision 2.
+    All TM fields must be positive (gt=0) to reject invalid or zero values.
+    That is a structural bounds check, distinct from RM weights, which are
+    deliberately not validated at all (see save_workout).
 
     Exercise selection fields are optional — omitting any falls back to the
     canonical garage-adapted exercise for that slot.
@@ -180,7 +179,7 @@ class WorkoutCreate(BaseModel):
     """Request body for POST /api/v1/workouts (API-10).
 
     Loose dicts for t1_sets/t2a_sets/t3_sets — set shapes vary by tier. No
-    RM-value validation per CONTEXT.md Decision 2 (T-1-09).
+    RM weights are not validated beyond type (see save_workout).
     """
 
     block_id: int
@@ -232,7 +231,7 @@ class BlockRestart(BaseModel):
 class Block2Transition(BaseModel):
     """Request body for PUT /api/v1/blocks/{id}/transition-to-block-2 (PROG-08/09).
 
-    Exact CONTEXT.md locked workflow: four T2a TMs provided by the frontend
+    Four T2a TMs are provided by the frontend
     after the user enters the Block 2 starting weights on the transition screen.
     All four must be positive (structural guard — same rationale as T-1-12).
     """
@@ -415,7 +414,7 @@ def put_advance_week(id: int, force: bool = False) -> dict:
     """API-06: Advance the block to the next week.
 
     Guard: all 4 days of the current week must be logged. Returns HTTP 409
-    if the week is incomplete (T-1-13, RESEARCH.md Pitfall 5).
+    if the week is incomplete.
     Pass ?force=true to bypass the guard when a day was intentionally skipped.
     Returns the updated block on success.
     """
@@ -554,7 +553,7 @@ def get_prescription(
 ) -> dict:
     """API-15: Return the full T1/T2a/T3 prescription for a given week and day.
 
-    Block context resolution (RESEARCH.md Open Question #2, Assumption A3):
+    Block context resolution:
     - Defaults to the current active block.
     - Accepts an optional ?block_id=N query parameter for historical lookups.
 
@@ -964,9 +963,9 @@ def get_rep_maxes_by_lift_and_block(lift: str, block_id: int) -> dict:
 def post_workouts(body: WorkoutCreate) -> dict:
     """API-10: Persist a workout with all T1/T2a/T3 set data and return any new PRs.
 
-    Implements CONTEXT.md duplicate-day overwrite: if workout_id is present in
+    Duplicate-day overwrite: if workout_id is present in
     the request, the existing workout is overwritten. No RM validation per
-    CONTEXT.md Decision 2 (T-1-09).
+    RM weights are not validated beyond type.
 
     Returns:
         {"workout_id": int, "new_alltime_prs": list[dict], "new_block_prs": list[dict]} with HTTP 201.
@@ -983,7 +982,7 @@ def post_workouts(body: WorkoutCreate) -> dict:
 def put_transition_to_block_2(id: int, body: Block2Transition) -> dict:
     """PROG-08/09: Atomically transition a Block 1 run to Block 2.
 
-    CONTEXT.md locked workflow — single atomic call:
+    Single atomic call:
     1. Guard: block must exist (404) and block_number must be 1 (409 if already 2).
     2. Atomic DB update: block_number=2, current_week=7, T2a TMs updated.
     3. Response includes the updated block AND the week 7 / day 1 prescription

@@ -3,13 +3,14 @@ JT2.0 Tracker — Prescription calculation module.
 
 This module holds ALL JT2.0 program constants as static Python module-level dicts.
 These are PROGRAM CONSTANTS, not user data — they MUST NOT be stored in SQLite.
-(RESEARCH.md Anti-Patterns: "Storing prescription tables in the database" is explicitly
-prohibited; see also CONTEXT.md locked decision on calculate_t2a_weight.)
+Keeping the tables out of SQLite is deliberate: they are identical for every
+user, so storing them as data would only add a migration per correction, and
+would make the periodization impossible to test without a database.
 
 No database access. No side effects. Pure, deterministic, unit-testable Python.
 
-Decision checkpoint (01-02 plan): Drop-set count interpretation is Option A (three-total).
-"3+" means N sets TOTAL where the last set is AMRAP. This matches requirements.md:
+Drop-set counts are read as "three-total": "3+" means N sets TOTAL where the
+last set is AMRAP. This matches docs/program-spec.md:
 "The `+` on sets means the last drop set has an optional AMRAP."
 
 Implements: PROG-02, PROG-03, PROG-04, PROG-05, PROG-06, PROG-07, PROG-09
@@ -20,8 +21,7 @@ from __future__ import annotations
 
 # ---------------------------------------------------------------------------
 # T1 Prescription Table
-# Source: requirements.md lines 70-81 (T1 prescription by week table)
-# Cross-checked against RESEARCH.md Pattern 2 (lines 286-343)
+# Source: docs/program-spec.md, T1 prescription by week
 #
 # Keys: find_rm, drop_set_basis, drop_set_pct, reps_per_set, sets, last_set_amrap
 # - drop_set_basis: "tm" (Block 1, weeks 1-5) or "rm" (Block 2, weeks 7-11)
@@ -50,7 +50,8 @@ T1_TABLE: dict[int, dict] = {
 # ---------------------------------------------------------------------------
 # T2a Prescription Table
 # Source: Lefever JT2.0 blog post — https://swoleateveryheight.blogspot.com/2016/07/jacked-tan-20.html
-# Cross-checked against RESEARCH.md Pattern 2 T2A_PRESCRIPTION
+# These percentages supersede the mirrored block-2 table in docs/program-spec.md,
+# which was wrong.
 #
 # Keys: reps, pct, sets
 # Weeks 6 and 12 are rest weeks: pct is None.
@@ -74,7 +75,7 @@ T2A_TABLE: dict[int, dict] = {
 
 # ---------------------------------------------------------------------------
 # T2b Prescription Table
-# Source: CONTEXT.md D-02 (week-by-week RM targets)
+# Week-by-week RM targets for the supplemental T2b slot.
 #
 # Keys: find_rm only — no TM, no drop sets (D-04).
 # After finding the RM weight, user does 3 AMRAP working sets at that same weight (D-03).
@@ -99,8 +100,7 @@ T2B_TABLE: dict[int, dict] = {
 
 # ---------------------------------------------------------------------------
 # T3 Prescription Table
-# Source: requirements.md lines 151-164 (T3 prescription by week)
-# Cross-checked against RESEARCH.md Pattern 2 T3_PRESCRIPTION
+# Source: docs/program-spec.md, T3 prescription by week
 #
 # Keys: rep_target, mrs_count
 # Week 7 and 12 are rest weeks: rep_target is None.
@@ -124,7 +124,7 @@ T3_TABLE: dict[int, dict] = {
 
 # ---------------------------------------------------------------------------
 # Day Exercise Roster
-# Source: requirements.md lines 174-210 (garage-adapted exercise selection)
+# Source: docs/program-spec.md, garage-adapted exercise selection
 #
 # Keys per day: lift, t1_name, t2a_exercise, t2a_unit, t3a, t3b, t3a_prescribed
 # - t2a_unit: "total" for barbell (rdl), "per_hand" for DB movements
@@ -172,7 +172,7 @@ DAY_EXERCISES: dict[int, dict] = {
 
 # ---------------------------------------------------------------------------
 # Exercise Options Registry
-# Source: requirements.md exercise roster + garage-adapted alternatives.
+# Source: docs/program-spec.md exercise roster, plus garage-adapted alternatives.
 #
 # Keys match the block column suffix: exercise_{key}
 # First entry in each list is the default (garage-adapted exercise).
@@ -213,7 +213,7 @@ EXERCISE_DEFAULTS: dict[str, str] = {k: v[0] for k, v in EXERCISE_OPTIONS.items(
 
 # ---------------------------------------------------------------------------
 # T2a Rounding Precision
-# Source: requirements.md lines 122, 140-143
+# Source: docs/program-spec.md, T2a weight rounding
 #
 # Barbell (rdl): round to nearest 5.0 lbs (total bar weight)
 # Dumbbell (bss, db_bench, db_ohp): round to nearest 2.5 lbs (per hand)
@@ -227,7 +227,7 @@ T2A_ROUNDING: dict[str, float] = {
 
 
 # ---------------------------------------------------------------------------
-# Core calculation function (LOCKED — CONTEXT.md decision)
+# Core calculation function
 # ---------------------------------------------------------------------------
 
 def calculate_t2a_weight(tm: float, percentage: float, rounding_precision: float) -> float:
@@ -248,7 +248,6 @@ def calculate_t2a_weight(tm: float, percentage: float, rounding_precision: float
 
     Python's built-in round() performs banker's rounding (round-half-to-even).
     Do NOT use Decimal, do NOT reimplement — Python stdlib is correct and locked.
-    (RESEARCH.md "Don't Hand-Roll": "Python `round()` (banker's rounding is the default)")
     """
     calculated = tm * percentage
     # Round to nearest even (banker's rounding — Python stdlib default)
@@ -367,8 +366,8 @@ def build_prescription(week: int, day: int, block: dict) -> dict:
 
     Returns dict with keys: t1, t2a, t3a, t3b
 
-    Warm-up sets (requirements.md lines 414-419, RESEARCH.md lines 804-806):
-        40% × 5, 55% × 3, 70% × 1 of the T1 TM, rounded to nearest 5 lbs.
+    No warm-up rows are emitted. Prescribed T1 warm-ups were replaced by the
+    free-form "work up to RM" section, which the lifter fills in themselves.
     """
     day_row = DAY_EXERCISES[day]
     lift = day_row["lift"]
