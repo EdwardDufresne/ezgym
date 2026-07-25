@@ -62,11 +62,6 @@
       }
     }
 
-    function loadDraft() {
-      // Legacy function retained for any existing callers; delegates to checkAndLoadDraft.
-      return checkAndLoadDraft();
-    }
-
     function clearDraft() {
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
       clearInterval(timerPersistHandle); // Pitfall 7: stop interval so it cannot resurrect a stale draft

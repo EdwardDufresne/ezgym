@@ -95,7 +95,10 @@ Three things worth knowing about that block:
   do not want an unauthenticated port listening.
 - `docker-compose.yml` declares an external network named `traefik`, hence the
   `docker network create`. The Traefik labels on the `frontend` service are
-  inert unless a Traefik instance is actually watching the Docker socket.
+  inert unless a Traefik instance is actually watching the Docker socket. They
+  are written for mine, so the router references a `crowdsec@docker` middleware
+  and a `dns-cloudflare` certificate resolver. Drop or rename both if your
+  Traefik does not define them.
 - `TRAEFIK_HOST`, `BASIC_AUTH_USER` and `BASIC_AUTH_PASS_HASH` in `.env` only
   take effect once Traefik is in front of it. `DATA_DIR` is the host directory
   the SQLite file is written to.
