@@ -1,4 +1,14 @@
-# Jacked & Tan 2.0 (Garage Gym Adapted) — Workout Tracker Requirements
+# Jacked & Tan 2.0 (Garage Gym Adapted) — Program and API Spec
+
+This is the specification the app was built against, and the best single
+explanation of the program itself: terminology, the week-by-week prescription
+tables, progression logic, the data model, and the API contract.
+
+It is a historical document. Where it disagrees with the code, the code wins —
+the T2a percentages and the week 6 / week 7 rest-week placement were both
+corrected after this was written, and the "Out of scope for v1" list at the end
+has partly been overtaken. `api/prescription.py` holds the tables that actually
+run, and the README describes what exists today.
 
 ## Project overview
 
@@ -21,24 +31,6 @@ Source program: https://swoleateveryheight.blogspot.com/2016/07/jacked-tan-20.ht
 | Container | Docker + docker-compose | Two services: nginx + FastAPI |
 | Reverse proxy | Traefik | Caller's existing instance; labels in compose |
 | Auth | HTTP Basic Auth | Via Traefik middleware |
-
----
-
-## Repository layout
-
-```
-jt20-tracker/
-├── docker-compose.yml
-├── .env.example
-├── frontend/
-│   ├── nginx.conf
-│   ├── manifest.json
-│   └── index.html
-└── api/
-    ├── Dockerfile
-    ├── requirements.txt
-    └── main.py
-```
 
 ---
 
@@ -553,94 +545,15 @@ gracefully offline with a visible "offline" banner. Do not crash.
 
 ## Docker / infrastructure
 
-Same pattern as previously specified. Key details:
+Two services behind a reverse proxy: an nginx container serving `frontend/`
+as static files and proxying `/api/` to a uvicorn container running the
+FastAPI app. SQLite lives on a host bind mount so the database file survives
+container rebuilds. SQLite is used through the Python stdlib — no ORM, no
+extra database dependency.
 
-**`docker-compose.yml`**
-
-```yaml
-services:
-  api:
-    build: ./api
-    restart: unless-stopped
-    volumes:
-      - ${DATA_DIR}:/data
-    environment:
-      - DATABASE_PATH=/data/jt20.db
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-    networks:
-      - traefik_proxy
-
-  frontend:
-    image: nginx:alpine
-    restart: unless-stopped
-    volumes:
-      - ./frontend:/usr/share/nginx/html:ro
-      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    depends_on:
-      - api
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.jt20.rule=Host(`${TRAEFIK_HOST}`)"
-      - "traefik.http.routers.jt20.entrypoints=websecure"
-      - "traefik.http.routers.jt20.tls.certresolver=letsencrypt"
-      - "traefik.http.middlewares.jt20auth.basicauth.users=${BASIC_AUTH_USER}:${BASIC_AUTH_PASS_HASH}"
-      - "traefik.http.routers.jt20.middlewares=jt20auth"
-    networks:
-      - traefik_proxy
-
-networks:
-  traefik_proxy:
-    external: true
-```
-
-**`.env.example`**
-```
-TRAEFIK_HOST=lift.yourdomain.com
-BASIC_AUTH_USER=edward
-BASIC_AUTH_PASS_HASH=
-DATA_DIR=./data
-```
-
-**`api/Dockerfile`**
-```dockerfile
-FROM python:3.12-slim
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY main.py .
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
-```
-
-**`api/requirements.txt`**
-```
-fastapi>=0.111.0
-uvicorn>=0.29.0
-```
-
-SQLite via Python stdlib — no ORM, no additional DB dependency.
-
-**`frontend/nginx.conf`**
-```nginx
-server {
-    listen 80;
-    root /usr/share/nginx/html;
-    index index.html;
-
-    location /api/ {
-        proxy_pass http://api:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-}
-```
+The shipped configuration is `docker-compose.yml`, `api/Dockerfile` and
+`frontend/nginx.conf` in the repository root; read those rather than a copy
+here.
 
 ---
 
@@ -796,32 +709,3 @@ media queries with a mobile-first approach.
 - Body weight tracking
 
 ---
-
-## Questions for Claude Code to resolve before building
-
-1. Confirm Traefik external network name (`traefik_proxy` assumed — verify against
-   existing compose files on the server before deploying)
-2. Confirm desired hostname (internal `.local` vs external Cloudflare domain)
-3. CrowdSec labels on the Traefik router — add if already running CrowdSec
-   on other services (user confirmed CrowdSec + Cloudflare bouncer in Docker)
-4. Service worker offline support — include in v1 or skip for simplicity?
-
----
-
-## Implementation notes for Claude Code
-
-- The workout prescription endpoint is the most complex piece. Build and test
-  this first with unit tests before building the frontend against it.
-- Block 2 drop set weight calculation must happen client-side in real time
-  (after RM is logged, before user starts drop sets) — do not require a round
-  trip to the server for this calculation.
-- T2a weight calculation is server-side: `round(tm * pct / 2.5) * 2.5` for
-  per-hand DB movements, `round(tm * pct / 5) * 5` for barbell. The prescription
-  endpoint returns the calculated weight ready to display — frontend does no math.
-- T2a TMs are immutable within a block half. They can only be updated via the
-  Block 1→2 transition screen, not via settings mid-block.
-- All T1 weights displayed to user should be rounded to nearest 5 lbs.
-- Mobile-first layout. The app is primarily used on an Android phone in a
-  garage gym. Large tap targets, high contrast, minimal scrolling per section.
-- No frameworks, no npm, no build step. Claude Code should be able to write
-  files and run `docker-compose up` to have a working app.
