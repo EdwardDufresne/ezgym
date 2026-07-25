@@ -22,24 +22,17 @@ does the arithmetic during it, and detects the PRs on save.
 It is built for one person on one phone in one garage. Most of the design
 decisions below follow from that.
 
-## Screenshot
-
 <!--
-TODO (author): capture two screenshots, commit them to docs/, then delete this
-comment and uncomment the image tags at the bottom.
+  The screenshots belong here, above the architecture section. What to capture
+  is in docs/screenshots.md. Once the files exist, replace this comment with:
 
-  1. docs/screenshot-workout.png — the active workout view mid-session, at a
-     phone-width viewport (~390px wide). Ideally a T1 day in block 2 (weeks
-     7-11) so the drop-set weights auto-calculated from the logged rep max are
-     visible, with a few sets already checked off. This is the screen that
-     shows what the app is actually for, so it should be the first image.
-  2. docs/screenshot-home.png — the home screen, showing the current week and
-     the four day buttons.
+  ## Screenshots
 
-Use a real block with real numbers rather than a seeded demo.
+  ![Active workout view](docs/screenshot-workout.png)
+  ![Home screen](docs/screenshot-home.png)
 
-![Active workout view](docs/screenshot-workout.png)
-![Home screen](docs/screenshot-home.png)
+  This is a comment rather than an empty "Screenshot" heading, because a
+  heading with nothing under it renders as a broken section on GitHub.
 -->
 
 ## Architecture
