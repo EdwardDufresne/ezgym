@@ -3253,7 +3253,7 @@
 
       container.innerHTML = '';
 
-      // Day groups per UI-SPEC §8 (D-19): each day shows T1, T2a, T2b, T3A, T3B, T3C (if configured)
+      // Each day shows T1, T2a, T2b, T3A, T3B, T3C (if configured)
       const dayGroups = [
         { label: 'Squat Day',    slots: ['t1_squat',    't2a_rdl',      't2b_squat',    't3a_squat',    't3b_squat'],    day: 'squat' },
         { label: 'Bench Day',    slots: ['t1_bench',    't2a_db_bench', 't2b_bench',    't3a_bench',    't3b_bench'],    day: 'bench' },
@@ -3277,7 +3277,7 @@
         }
       }
 
-      // Wire Save exercises button — shows Saving... state while in flight (D-20, UI-SPEC §8)
+      // Wire Save exercises button — shows Saving... state while in flight
       const saveBtn = document.getElementById('btn-save-exercises');
       if (saveBtn) {
         saveBtn.onclick = async () => {
@@ -3311,7 +3311,7 @@
     }
 
     /* ============================
-       MODULE: Manage Block (Plan 04)
+       MODULE: Manage Block
        ============================ */
     // D-11: Advance week — always force=true from Manage Block
     document.getElementById('btn-advance-week').addEventListener('click', () => {
@@ -3419,7 +3419,7 @@
     }
 
     /* ============================
-       MODULE: Confirmation Dialog (Plan 03)
+       MODULE: Confirmation Dialog
        ============================ */
     function showConfirmDialog({ title, body, confirmLabel, isDestructive, onConfirm }) {
       document.getElementById('modal-confirm-title').textContent = title;
@@ -3438,7 +3438,7 @@
     }
 
     /* ============================
-       MODULE: Workout Detail View (Plan 03)
+       MODULE: Workout Detail View
        ============================ */
     document.getElementById('btn-workout-detail-back').addEventListener('click', () => {
       showView('block-history');

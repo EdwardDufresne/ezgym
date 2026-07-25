@@ -17,7 +17,6 @@ Covers:
   - PUT /api/v1/blocks/{id}/transition-to-block-2 (200, block_number=2, week=7, rm basis)
   - PUT transition-to-block-2 repeated (409 — already Block 2)
 
-Reference: RESEARCH.md Pattern 3, PLAN 01-05 task 3.
 """
 
 import pytest
@@ -333,7 +332,7 @@ class TestWorkoutLoggingAndPRs:
 
 
 # ===========================================================================
-# Workout overwrite (CONTEXT.md duplicate-day overwrite)
+# Workout overwrite (duplicate day)
 # ===========================================================================
 
 class TestWorkoutOverwrite:

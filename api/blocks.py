@@ -3,7 +3,7 @@ Block lifecycle data-access layer for JT2.0 Tracker.
 
 All functions open their own connection via db.get_connection() and close it
 in a try/finally block. All SQL uses '?' parameterized placeholders — never
-string interpolation (T-1-11, RESEARCH.md Anti-Patterns).
+string interpolation.
 
 Exported functions:
   create_block(tms: dict) -> dict
@@ -129,7 +129,7 @@ def get_current_block() -> dict | None:
     """Fetch the current active block.
 
     Uses WHERE status='active' ORDER BY id DESC LIMIT 1 to prevent returning
-    a stale completed block (RESEARCH.md Pitfall 4, T-1-14).
+    a stale completed block.
 
     Returns the active block as a dict, or None if no active block exists.
     """
@@ -152,7 +152,7 @@ def get_completed_days(block_id: int, week: int) -> list[int]:
     """Return the list of day numbers already logged for this block+week.
 
     Completed days are DERIVED from the workouts table via SELECT DISTINCT —
-    never stored as a counter (RESEARCH.md Days-Logged Tracking, lines 655-664).
+    never stored as a counter.
 
     Args:
         block_id: The block's primary key.
@@ -460,9 +460,9 @@ def transition_to_block_2(block_id: int, t2a_tms: dict) -> dict:
     - Returns None if the block does not exist (caller raises HTTP 404).
     - Raises ValueError("already block 2") if block_number != 1 (caller raises HTTP 409).
 
-    This is the CONTEXT.md locked workflow for the Block 1→2 transition — single atomic
-    call, response carries the updated block so the frontend can immediately build week 7
-    prescription without a second round-trip (PROG-08/09).
+    The transition is a single atomic call. The response carries the updated
+    block so the frontend can build the week 7 prescription immediately,
+    without a second round-trip.
 
     Args:
         block_id: The block's primary key.

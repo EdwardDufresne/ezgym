@@ -2,7 +2,7 @@
 Workout persistence and rep-max data-access layer for JT2.0 Tracker.
 
 All SQL uses '?' parameterized placeholders — never string interpolation
-(T-1-06, RESEARCH.md Anti-Patterns). This mitigates SQL injection at the
+This mitigates SQL injection at the
 API → SQLite trust boundary.
 
 Exported functions:
@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 
 import db
 
-# Rep ranges eligible for rep-max tracking (requirements.md lines 213-221)
+# Rep ranges eligible for rep-max tracking (docs/program-spec.md, PR tracking)
 _RM_REPS = {1, 2, 3, 4, 5, 6, 8, 10}
 
 # Allowlist mapping set_type string to the actual table name (T-07-04: SQL injection guard)
@@ -94,7 +94,7 @@ def update_rep_maxes(
     """Evaluate T1 sets for new block-level and all-time rep maxes.
 
     Only processes sets of type 'rm_attempt' with reps in the tracked set
-    {1, 2, 3, 4, 5, 6, 8, 10} (requirements.md lines 213-221).
+    {1, 2, 3, 4, 5, 6, 8, 10}.
 
     For each qualifying set:
     - Inserts a rep_maxes row (block PR by definition — any new set beats nothing
@@ -104,7 +104,8 @@ def update_rep_maxes(
     - Sets is_alltime=1 if the weight beats the all-time record across all blocks.
       Clears is_alltime on the previous all-time holder.
 
-    No RM-value validation — trusts user input (CONTEXT.md Decision 2, T-1-09).
+    No RM-value validation — trusts user input. A lifter is allowed to log a
+    number the app would consider implausible.
 
     Args:
         conn: An open sqlite3 connection (caller-owned; the caller's transaction
@@ -195,7 +196,7 @@ def update_rep_maxes(
 def save_workout(payload: dict) -> dict:
     """Persist a full workout (workout row + all child set rows) in a single transaction.
 
-    Implements the duplicate-day overwrite behavior from CONTEXT.md Decision 1:
+    Duplicate-day overwrite behavior:
     - If payload contains 'workout_id': DELETE existing child sets, UPDATE the workout
       row, reuse the id.
     - If no 'workout_id': INSERT a new workout row with logged_at = now UTC ISO 8601.
@@ -203,7 +204,8 @@ def save_workout(payload: dict) -> dict:
     Then calls update_rep_maxes() to insert rep_max rows for any block/all-time PRs
     found in t1_sets. Commits once at the end; rolls back on any error.
 
-    No RM-value validation — trusts user input (CONTEXT.md Decision 2, T-1-09).
+    No RM-value validation — trusts user input. A lifter is allowed to log a
+    number the app would consider implausible.
     All SQL uses '?' parameterized placeholders (T-1-06).
 
     Args:
@@ -600,7 +602,7 @@ def delete_set(set_type: str, set_id: int) -> dict:
 
     CRITICAL: reads reps_actual from the set row BEFORE deleting, since the value
     is needed to know which rep-target's rep_maxes to recalculate after deletion
-    (RESEARCH.md Pitfall 6 — cannot read after delete).
+    (the row cannot be read back after the delete).
 
     If set_type is 't1', triggers a full PR recalculation (_recalculate_rep_maxes)
     for the affected lift and rep target within the same transaction.

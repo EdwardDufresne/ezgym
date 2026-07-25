@@ -14,7 +14,7 @@ Isolation strategy:
       3. importlib.reload(main) so main.app re-binds all lifespan/route handlers
          to the reloaded db module.
     This is the correct isolation guarantee for the connection-per-request pattern
-    (no FastAPI Depends injection on db). Reference: RESEARCH.md Pattern 3.
+    (no FastAPI Depends injection on db).
 
 Teardown:
     - The temp directory (including .db, .db-wal, .db-shm WAL sidecar files) is
@@ -69,7 +69,7 @@ def client(temp_db):
 
     The TestClient 'with' block triggers the lifespan handler (init_db startup),
     which is a no-op since temp_db already called init_db — but the with block
-    is required for the official lifespan-aware TestClient pattern (RESEARCH.md).
+    is required for the lifespan-aware TestClient pattern.
 
     Teardown: app.dependency_overrides is cleared as a safety guard.
     """

@@ -79,7 +79,7 @@ def init_db() -> None:
 
     Called ONCE at application startup via the lifespan handler.
     WAL mode is a DB-file property that persists after first set — do NOT call
-    PRAGMA journal_mode=WAL on every connection (Anti-Pattern, RESEARCH.md).
+    PRAGMA journal_mode=WAL on every connection.
     """
     conn = sqlite3.connect(DATABASE_PATH)
     try:
@@ -98,11 +98,11 @@ def get_connection() -> sqlite3.Connection:
 
     Connection settings:
     - check_same_thread=False: required because FastAPI may cross OS threads
-      between startup and request handling (RESEARCH.md Pitfall 1).
+      between startup and request handling.
     - row_factory=sqlite3.Row: enables dict-like column access (row["name"]).
     - PRAGMA foreign_keys=ON: enforce FK constraints per connection.
     - PRAGMA synchronous=NORMAL: faster writes; connection-scoped (NOT persisted
-      in the DB file), so MUST be set here on every connection (RESEARCH.md Pitfall 2).
+      in the DB file), so MUST be set here on every connection.
     """
     conn = sqlite3.connect(DATABASE_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row

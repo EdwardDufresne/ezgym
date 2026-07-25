@@ -10,7 +10,7 @@ Covers:
   - build_prescription for all days (lift/T2a exercise resolution, warmup sets present)
   - Block 2 basis switch (drop_set_basis "rm" in weeks 7-11, "tm" in 1-5)
 
-Expected values are sourced literally from requirements.md tables — NOT derived by running
+Expected values are sourced literally from the reference tables below — NOT derived by running
 the function under test. This ensures the tests catch calculation bugs.
 
 Developer setup: pip install pytest httpx (not in api/requirements.txt — dev-only)
@@ -64,9 +64,9 @@ class TestCalculateT2aWeight:
         (295, 0.70, 5.0, 205.0, "barbell 206.5 rounds down 205"),
         # exact (no rounding needed): 300*0.60=180 → /5=36.0 → round(36.0)=36 → *5=180
         (300, 0.60, 5.0, 180.0, "barbell 180 exact"),
-        # CONTEXT.md tie cases: 137.5 → /5=27.5 → round(27.5)=28 (even) → 140
+        # Tie cases: 137.5 → /5=27.5 → round(27.5)=28 (even) → 140
         (275, 0.50, 5.0, 140.0, "barbell 137.5 banker rounds to 140 (even 28)"),
-        # CONTEXT.md tie case: 142.5 → /5=28.5 → round(28.5)=28 (even) → 140
+        # Tie case: 142.5 → /5=28.5 → round(28.5)=28 (even) → 140
         (285, 0.50, 5.0, 140.0, "barbell 142.5 banker rounds to 140 (even 28)"),
 
         # ---- DB precision 2.5 ----
@@ -77,7 +77,7 @@ class TestCalculateT2aWeight:
         # half-to-even at 2.5 precision: 75*0.50=37.5 → /2.5=15.0 → round(15.0)=15 (odd, stays) → *2.5=37.5
         # Note: 15 is odd but Python round() on x.0 just returns x (no banker's needed)
         (75, 0.50, 2.5, 37.5, "DB 37.5 exact multiple of 2.5"),
-        # RESEARCH.md Pitfall 3 floating-point at 2.5 precision:
+        # Floating-point at 2.5 precision:
         # 60*0.80=47.999999... due to float → /2.5=19.199... → round(19.2)=19 → 47.5
         (60, 0.80, 2.5, 47.5, "DB floating-point pitfall 60*0.80=47.5 not 50"),
         # half-to-even: 45*0.50=22.5 → /2.5=9.0 → round(9.0)=9 → *2.5=22.5
@@ -241,7 +241,7 @@ _T1_SETS_REF: dict[int, int] = {
 class TestT1SetsAllActiveWeeks:
     """Parametrized over active weeks 1-5 and 7-11. Asserts T1_TABLE["sets"] directly
     against Lefever JT2.0 source values. Catches set-count regressions independent of
-    the requirements.md-sourced _T1_TABLE_REF tests."""
+    the _T1_TABLE_REF tests."""
 
     @pytest.mark.parametrize("week", sorted(_T1_SETS_REF))
     def test_sets(self, week):
@@ -254,7 +254,7 @@ class TestT1SetsAllActiveWeeks:
 # T1 prescription — all 12 weeks
 # ===========================================================================
 
-# Authoritative T1 table from requirements.md lines 70-81
+# Authoritative T1 table, written out independently of prescription.py
 # (tm, rm, pct, reps, sets, basis, last_set_amrap)
 _T1_TABLE_REF = {
     #  week: (find_rm, basis,   pct,    reps, sets, amrap)
@@ -275,7 +275,7 @@ _T1_TABLE_REF = {
 
 class TestT1PrescriptionAll12Weeks:
     """
-    Parametrized over weeks 1-12. Asserts all T1 fields against requirements.md.
+    Parametrized over weeks 1-12. Asserts all T1 fields against _T1_TABLE_REF.
     Explicitly checks:
       - Weeks 6/12 have no drop sets (basis, pct, reps_per_set, sets are None)
       - Weeks 1-5 basis is "tm" (PROG-03)
@@ -284,7 +284,7 @@ class TestT1PrescriptionAll12Weeks:
 
     @pytest.mark.parametrize("week", range(1, 13))
     def test_find_rm(self, week):
-        """find_rm matches requirements.md for all 12 weeks."""
+        """find_rm matches the reference table for all 12 weeks."""
         expected_find_rm = _T1_TABLE_REF[week][0]
         result = p.get_t1_prescription(week)
         assert result["find_rm"] == expected_find_rm, (
@@ -293,7 +293,7 @@ class TestT1PrescriptionAll12Weeks:
 
     @pytest.mark.parametrize("week", range(1, 13))
     def test_drop_set_basis(self, week):
-        """drop_set_basis matches requirements.md for all 12 weeks."""
+        """drop_set_basis matches the reference table for all 12 weeks."""
         expected_basis = _T1_TABLE_REF[week][1]
         result = p.get_t1_prescription(week)
         assert result["drop_set_basis"] == expected_basis, (
@@ -302,7 +302,7 @@ class TestT1PrescriptionAll12Weeks:
 
     @pytest.mark.parametrize("week", range(1, 13))
     def test_drop_set_pct(self, week):
-        """drop_set_pct matches requirements.md for all 12 weeks."""
+        """drop_set_pct matches the reference table for all 12 weeks."""
         expected_pct = _T1_TABLE_REF[week][2]
         result = p.get_t1_prescription(week)
         assert result["drop_set_pct"] == expected_pct, (
@@ -311,7 +311,7 @@ class TestT1PrescriptionAll12Weeks:
 
     @pytest.mark.parametrize("week", range(1, 13))
     def test_reps_per_set(self, week):
-        """reps_per_set matches requirements.md for all 12 weeks."""
+        """reps_per_set matches the reference table for all 12 weeks."""
         expected_reps = _T1_TABLE_REF[week][3]
         result = p.get_t1_prescription(week)
         assert result["reps_per_set"] == expected_reps, (
@@ -320,7 +320,7 @@ class TestT1PrescriptionAll12Weeks:
 
     @pytest.mark.parametrize("week", range(1, 13))
     def test_sets(self, week):
-        """sets count matches requirements.md for all 12 weeks."""
+        """sets count matches the reference table for all 12 weeks."""
         expected_sets = _T1_TABLE_REF[week][4]
         result = p.get_t1_prescription(week)
         assert result["sets"] == expected_sets, (
@@ -357,7 +357,7 @@ class TestT1PrescriptionAll12Weeks:
 # T3 prescription — all weeks
 # ===========================================================================
 
-# Authoritative T3 table from requirements.md lines 151-164
+# Authoritative T3 table, written out independently of prescription.py
 _T3_TABLE_REF = {
     1:  (20, 3),
     2:  (18, 3),
@@ -383,7 +383,7 @@ class TestT3PrescriptionAllWeeks:
 
     @pytest.mark.parametrize("week", [1, 2, 3, 4, 5, 6, 8, 9, 10, 11])
     def test_active_weeks_rep_target(self, week):
-        """Active T3 weeks: rep_target matches requirements.md on a non-Nordic day."""
+        """Active T3 weeks: rep_target matches the reference table on a non-Nordic day."""
         expected_rep_target = _T3_TABLE_REF[week][0]
         result = p.get_t3_prescription(week, 2)  # day 2 = bench, no Nordic
         assert result["t3a"]["rep_target"] == expected_rep_target, (
@@ -433,7 +433,7 @@ class TestT3PrescriptionAllWeeks:
         """Week 6: T3 is NOT a rest week (T2a rests but T3 continues, rep_target=10)."""
         result = p.get_t3_prescription(6, 2)
         assert result["t3a"].get("rest") is not True, "week 6 T3 should not be rest"
-        assert result["t3a"]["rep_target"] == 10  # literal value from requirements.md
+        assert result["t3a"]["rep_target"] == 10  # literal value from _T3_TABLE_REF
 
 
 # ===========================================================================
