@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  api:
+    name: API tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      # Each test gets its own temp SQLite file (see tests/conftest.py), so the
+      # suite needs no service containers and no fixtures on disk.
+      - name: Test
+        run: python -m pytest
+
+  frontend:
+    name: Frontend syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      # There is no build step by design, so there is nothing to compile. This
+      # is a parse check against the files nginx serves verbatim.
+      - name: Check syntax
+        run: |
+          node --check frontend/app.js
+          node --check frontend/sw.js
