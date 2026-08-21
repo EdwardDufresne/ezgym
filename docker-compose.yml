@@ -27,8 +27,7 @@ services:
       - "traefik.http.routers.jt20.rule=Host(`${TRAEFIK_HOST}`)"
       - "traefik.http.routers.jt20.entrypoints=https"
       - "traefik.http.routers.jt20.tls.certresolver=dns-cloudflare"
-      - "traefik.http.middlewares.jt20auth.basicauth.users=${BASIC_AUTH_USER}:${BASIC_AUTH_PASS_HASH}"
-      - "traefik.http.routers.jt20.middlewares=jt20auth,crowdsec@docker"
+      - "traefik.http.routers.jt20.middlewares=chain-pocketid@file"
     networks:
       - traefik
 
