@@ -38,7 +38,8 @@ Squat 240, Bench 180, Deadlift 315, Press 105.
 
 **Calibration**, sessions 1 and 2 only (the first time each lift is trained):
 - The last 5's PRO set (85%) may be taken past 5 reps, stopping at 2 reps in reserve.
-- Estimated 1RM = weight x (1 + reps/30) (Epley).
+- The user stops with 2 reps in reserve, so the estimate counts reps + 2: estimated 1RM = weight x (1 + (reps + 2)/30) (Epley, RIR-adjusted). At TM 240 the 85% set is 205; 9 reps holds the TM and 10 gives 245 (Edward, 2026-11-25).
+- On screen, label the set compactly with standard notation: "AMRAP @ 2 RIR" (AMRAP = as many reps as possible, RIR = reps in reserve), tap to see the full wording.
 - Proposed TM = 85% of the estimate, rounded per lift and clamped to ±10% of the current TM.
 - If fewer than 5 reps: propose TM -10%.
 - The user confirms or holds the proposed TM.
@@ -57,10 +58,23 @@ Squat 240, Bench 180, Deadlift 315, Press 105.
   - PowerBlocks are Elite USA 90 stage 1: 5-50 lb per hand. Note this in config so later logic can suggest pauses when maxed.
 
 ## Logging
+- A main-lift top set logged without a weight uses the prescribed weight for derivation.
+- A manually entered TM must be >= 45 (the bar). A value more than 25% from the current TM needs an explicit confirm flag, otherwise 422.
+- An offline replay whose session is not yet due gets a retryable 409, never a permanent 422.
+- On a minimum session, extra non-main sets are stored but don't count toward progress.
 - Reps per set. AMRAP reps on "+" sets. No RPE. One optional free-text note per session.
 - "Minimum session" flag: on a bad day only the main work sets count, but the session still counts as done.
 
 ## Plates
+**Priority: fewest plate moves (Edward, 2026-11-25).** Edward always stacks the heaviest plates innermost and the lightest outermost. Changing a plate means removing every plate outside it first.
+
+Cost of a transition per side = (plates removed) + (plates added) under that last-in-first-out stacking:
+- Both stacks are sorted heaviest-first.
+- Cost = (len(old) - common prefix) + (len(new) - common prefix).
+- Example: 25+10 → 25+25 costs 2; 25+10 → 45+5 costs 4.
+
+The planner searches all loadable plate multisets per weight to minimise total moves across the session's ordered sets for each lift. Ties break by fewer plates on the bar, then biggest-first. This supersedes "biggest plates first" as a hard rule.
+
 - Bar 45 lb. Inventory: 45x6, 35x2, 25x4, 10x4, 5x4, 2.5x4, 1.25x2 (counts are plates total; loading uses pairs).
 - Per side, biggest plates first. Use 35s only where they reduce plate changes between consecutive sets.
 - For each set the app shows the per-side stack and the delta from the previous set (add/remove per side).
