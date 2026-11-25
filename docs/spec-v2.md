@@ -98,7 +98,7 @@ Cover screen, installed PWA in fullscreen display mode:
 - **Touch:** registers across the whole screen, including the camera band (touches logged at y up to 558).
 - **Wake lock:** acquired and held.
 - **Fold/unfold does not reload the page** (state survives). Each fold or unfold briefly hides the page, and the browser **releases the wake lock**. The app must re-request it on every `visibilitychange` to visible (the probe does, and it re-acquired every time).
-- **Cameras:** two separate hole-punch cutouts in the bottom-right of the 156 px band (Edward, 2026-11-25), not a full bar. Treat the bottom-right of the band as no-go. The bottom-left of the band (about x < 250, y 409-565) is usable for secondary items. Prototypes draw a camera overlay so Edward can check the geometry.
+- **Cameras:** two separate hole-punch cutouts in the bottom-right of the 156 px band (Edward, 2026-11-25), not a full bar. Treat the bottom-right of the band as no-go. Measured on device with calib.html (Edward, 2026-11-25): lens outlines (bezel rings included) are circles of 104 CSS px diameter with top-left corners at (265, 431) and (368, 431), i.e. x 265-472, y 431-535. Keep tappable items at x <= 241 (24 px clearance) in the band. The bottom-left of the band (x < ~241, y 409-565) is usable for action buttons.
 - **Cover layout rule (Edward, 2026-11-25):** the bottom-left of the camera band holds 1-2 primary action buttons (e.g. Done / log set). The whole 480 x 409 area above stays for denser information and secondary actions.
 Main screen, installed PWA, fullscreen:
 - 411 x 964 CSS px at DPR 2.625, dropping to 940 while the nav bar shows. No safe-area insets. Posture "continuous" (briefly "folded" during a fold).
