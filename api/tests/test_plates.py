@@ -1,11 +1,15 @@
-"""Chunk 2: plate engine tests. Expected values are the hand-computed ones in plan section 7.2."""
+"""Chunk 2: plate engine tests. Expected values are the hand-computed ones in plan section 7.2.
+
+Cost model: last-in-first-out plate MOVES (spec-v2 "Plates"). Session cost vectors were recomputed with a
+standalone brute-force script (itertools over every loadable multiset, plain Viterbi), not the planner.
+"""
 import random
 from fractions import Fraction
 
 import pytest
 
 from app.plates import (PlateInventory, PlateSet, format_stack, is_loadable, nearest_loadable,
-                        plan_plates, stack_for)
+                        plan_plates, stack_for, transition_moves)
 
 INV = PlateInventory.from_pairs(
     45, {45: 6, 35: 2, 25: 4, 10: 4, 5: 4, 2.5: 4, 1.25: 2}, avoid=[35])
@@ -100,14 +104,17 @@ def plan(ws, **kw):
 
 
 def test_sequence_155_180_205():
+    """205 as 45+35 costs 4 moves after 45+10+10+2.5 (take off 10,10,2.5; put on 35); 45+25+10 would cost 5."""
     p = plan([155, 180, 205])
     assert [l.per_side for l in p.loads] == [
-        S((45, 1), (10, 1)), S((45, 1), (10, 2), (2.5, 1)), S((45, 1), (25, 1), (10, 1))]
+        S((45, 1), (10, 1)), S((45, 1), (10, 2), (2.5, 1)), S((45, 1), (35, 1))]
     assert [l.delta for l in p.loads] == [
-        S((45, 1), (10, 1)), S((10, 1), (2.5, 1)), S((25, 1), (10, -1), (2.5, -1))]
-    assert [l.changes for l in p.loads] == [2, 2, 3]
-    assert p.total_changes == 7 and p.avoided_sets == 0
-    assert all(l.flags == () for l in p.loads)
+        S((45, 1), (10, 1)), S((10, 1), (2.5, 1)), S((35, 1), (10, -2), (2.5, -1))]
+    assert [l.removed for l in p.loads] == [(), (), S((10, 2), (2.5, 1))]
+    assert [l.added for l in p.loads] == [S((45, 1), (10, 1)), S((10, 1), (2.5, 1)), S((35, 1))]
+    assert [l.changes for l in p.loads] == [2, 2, 4]
+    assert p.total_changes == 8 and p.avoided_sets == 1
+    assert [l.flags for l in p.loads] == [(), (), ("avoided_plate",)]
 
 
 def test_single_117_5_uses_35():
@@ -141,6 +148,7 @@ def test_repeated_weights():
 def test_descending_and_clamped_equal_weights_allowed():
     p = plan([205, 155, 45, 45])
     assert [l.weight for l in p.loads] == [205, 155, 45, 45]
+    assert p.total_changes == 6  # 45+35 (2), swap 35 for 10 (2), strip to the bar (2), no change (0)
     assert p.loads[2].per_side == () and p.loads[2].delta == S((45, -1), (10, -1))
     assert p.loads[3].delta == ()
 
@@ -227,20 +235,17 @@ def run(sets, step):
     return plan_plates(sets, INV, step=step, max_adjust=5)
 
 
-def test_squat_leader_wave1_exact_plan():
-    p = run(session(240, 5, True, [155, 180, 205], 155, 5), 5)
+def test_squat_leader_wave1_plan():
+    """Two stack plans tie at the optimum here, so assert weights, cost and the per-set move total."""
+    sets = session(240, 5, True, [155, 180, 205], 155, 5)
+    p = run(sets, 5)
     assert [l.weight for l in p.loads] == [45, 95, 115, 145, 155, 180, 205] + [155] * 5
-    assert [l.per_side for l in p.loads] == [
-        (), S((25, 1)), S((25, 1), (10, 1)), S((45, 1), (5, 1)), S((45, 1), (10, 1)),
-        S((45, 1), (10, 2), (2.5, 1)), S((45, 1), (25, 1), (10, 1))] + [S((45, 1), (10, 1))] * 5
-    assert [l.changes for l in p.loads] == [0, 1, 1, 4, 2, 2, 3, 1, 0, 0, 0, 0]
-    assert p.cost == (14, 0, 5, 24)
-    assert [l.flags for l in p.loads if l.flags] == [("adjusted",)]
-    assert p.loads[2].requested == 120
-    # same session without adjusting costs 16
-    assert run(session(240, 5, True, [155, 180, 205], 155, 5), 5).total_changes == 14
-    assert plan_plates(session(240, 5, True, [155, 180, 205], 155, 5), INV, step=5,
-                       max_adjust=0).total_changes == 16
+    assert p.cost == (16, 1, 5, 23)
+    assert sum(l.changes for l in p.loads) == 16
+    assert [l.flags for l in p.loads if "adjusted" in l.flags] == [("adjusted",)]
+    assert p.loads[2].requested == 120 and p.loads[2].flags == ("adjusted",)
+    # without adjusting the warm-ups the same session costs 18
+    assert plan_plates(sets, INV, step=5, max_adjust=0).total_changes == 18
 
 
 def test_deadlift_leader_wave1_exact_plan():
@@ -249,11 +254,11 @@ def test_deadlift_leader_wave1_exact_plan():
     p = run(sets, 5)
     assert [l.weight for l in p.loads] == [45, 125, 155, 185, 205, 235, 270] + [205] * 5
     assert [l.per_side for l in p.loads] == [
-        (), S((25, 1), (10, 1), (5, 1)), S((45, 1), (10, 1)), S((45, 1), (25, 1)),
-        S((45, 1), (25, 1), (10, 1)), S((45, 2), (5, 1)),
-        S((45, 2), (10, 2), (2.5, 1))] + [S((45, 1), (25, 1), (10, 1))] * 5
-    assert [l.changes for l in p.loads] == [0, 3, 3, 2, 1, 4, 4, 4, 0, 0, 0, 0]
-    assert p.cost == (21, 0, 10, 33)
+        (), S((35, 1), (5, 1)), S((45, 1), (10, 1)), S((45, 1), (25, 1)),
+        S((45, 1), (25, 1), (10, 1)), S((45, 1), (25, 2)),
+        S((45, 1), (25, 2), (10, 1), (5, 1), (2.5, 1))] + [S((45, 1), (25, 1), (10, 1))] * 5
+    assert [l.changes for l in p.loads] == [0, 2, 4, 2, 1, 2, 3, 5, 0, 0, 0, 0]
+    assert p.cost == (19, 1, 10, 33)
     assert plan_plates(sets, INV, step=5, max_adjust=0).total_changes == 23
 
 
@@ -264,18 +269,18 @@ OHP_DELOAD = [72.5, 85, 95, 105]
 
 
 @pytest.mark.parametrize("name,sets,step,cost", [
-    ("squat leader w1", session(240, 5, True, [155, 180, 205], 155, 5), 5, (14, 0, 5, 24)),
-    ("squat anchor w3", session(240, 5, True, [180, 205, 230], 180, 3), 5, (18, 0, 5, 28)),
-    ("squat deload/test", session(240, 5, True, SQ_DELOAD), 5, (18, 0, 5, 20)),
-    ("bench leader w1", session(180, 2.5, False, [117.5, 135, 152.5], 117.5, 5), 2.5, (20, 5, 7.5, 24)),
-    ("bench anchor w3", session(180, 2.5, False, [135, 152.5, 170], 135, 3), 2.5, (17, 0, 10, 17)),
-    ("bench deload/test", session(180, 2.5, False, BP_DELOAD), 2.5, (16, 0, 10, 18)),
-    ("deadlift leader w1", session(315, 5, True, [205, 235, 270], 205, 5), 5, (21, 0, 10, 33)),
-    ("deadlift anchor w3", session(315, 5, True, [235, 270, 300], 235, 3), 5, (21, 0, 10, 29)),
-    ("deadlift deload/test", session(315, 5, True, DL_DELOAD), 5, (21, 0, 0, 25)),
-    ("press leader w1", session(105, 2.5, False, [67.5, 80, 90], 67.5, 5), 2.5, (12, 0, 5, 20)),
-    ("press anchor w3", session(105, 2.5, False, [80, 90, 100], 80, 3), 2.5, (11, 0, 5, 20)),
-    ("press deload/test", session(105, 2.5, False, OHP_DELOAD), 2.5, (10, 0, 10, 11)),
+    ("squat leader w1", session(240, 5, True, [155, 180, 205], 155, 5), 5, (16, 1, 5, 23)),
+    ("squat anchor w3", session(240, 5, True, [180, 205, 230], 180, 3), 5, (22, 1, 5, 26)),
+    ("squat deload/test", session(240, 5, True, SQ_DELOAD), 5, (17, 4, 5, 20)),
+    ("bench leader w1", session(180, 2.5, False, [117.5, 135, 152.5], 117.5, 5), 2.5, (19, 0, 10, 32)),
+    ("bench anchor w3", session(180, 2.5, False, [135, 152.5, 170], 135, 3), 2.5, (21, 0, 10, 17)),
+    ("bench deload/test", session(180, 2.5, False, BP_DELOAD), 2.5, (21, 0, 10, 20)),
+    ("deadlift leader w1", session(315, 5, True, [205, 235, 270], 205, 5), 5, (19, 1, 10, 33)),
+    ("deadlift anchor w3", session(315, 5, True, [235, 270, 300], 235, 3), 5, (23, 1, 10, 32)),
+    ("deadlift deload/test", session(315, 5, True, DL_DELOAD), 5, (25, 1, 10, 22)),
+    ("press leader w1", session(105, 2.5, False, [67.5, 80, 90], 67.5, 5), 2.5, (14, 0, 5, 20)),
+    ("press anchor w3", session(105, 2.5, False, [80, 90, 100], 80, 3), 2.5, (17, 0, 5, 21)),
+    ("press deload/test", session(105, 2.5, False, OHP_DELOAD), 2.5, (10, 0, 5, 14)),
 ])
 def test_session_cost_vectors(name, sets, step, cost):
     assert run(sets, step).cost == cost, name
@@ -290,6 +295,10 @@ def test_session_warmup_nominals_match_plan():
 
 
 # --------------------------------------------------------------------- invariants
+def _flat(stack):
+    return [pl for pl, c in sorted(stack, reverse=True) for _ in range(c)]
+
+
 def check_invariants(p, sets, inv, step=None, max_adjust=5.0):
     prev = {}
     for l, s in zip(p.loads, sets):
@@ -302,9 +311,14 @@ def check_invariants(p, sets, inv, step=None, max_adjust=5.0):
         cur = dict(l.per_side)
         want = {pl: cur.get(pl, 0) - prev.get(pl, 0) for pl in set(cur) | set(prev)}
         want = {k: v for k, v in want.items() if v}
-        assert dict(l.delta) == want
+        assert dict(l.delta) == want  # net per-plate difference
         assert [pl for pl, _ in l.delta] == sorted((pl for pl, _ in l.delta), reverse=True)
-        assert l.changes == sum(abs(c) for _, c in l.delta)
+        # the real moves: take the removed plates off the outside, then put the added plates on
+        before, rem, add = _flat(prev.items()), _flat(l.removed), _flat(l.added)
+        assert before[len(before) - len(rem):] == rem
+        assert before[:len(before) - len(rem)] + add == _flat(cur.items())
+        assert not (rem and add and rem[0] == add[0])  # the shared inner prefix is kept in full
+        assert l.changes == len(rem) + len(add) == transition_moves(tuple(prev.items()), l.per_side)
         prev = cur
     assert p.total_changes == sum(l.changes for l in p.loads)
     assert p.total_plates == sum(c for l in p.loads for _, c in l.per_side)
@@ -377,10 +391,12 @@ def test_adjusted_warmups_strictly_increasing_within_warmups():
 
 
 def test_never_prefers_35_unless_strictly_cheaper():
-    # 205 alone: 45+25+10 (3 plates) vs 45+35 (2 plates): the 35 saves changes, so it IS used
+    # 205 alone: 45+25+10 (3 moves) vs 45+35 (2 moves): the 35 saves moves, so it IS used
     assert plan([205]).loads[0].per_side == S((45, 1), (35, 1))
-    # but after 155 the default is cheaper (3 vs 4) so the 35 is not used
-    assert plan([155, 205]).avoided_sets == 0
+    # after 155 as well: swap 10 for 35 (2 moves) beats adding 25 on top of a re-added 10 (3 moves)
+    assert plan([155, 205]).total_changes == 4 and plan([155, 205]).avoided_sets == 1
+    # 95 -> 117.5: 25 then 25+10+1.25 costs 3 in total; the 35 variant costs 4, so no 35
+    assert plan([95, 117.5]).avoided_sets == 0
 
 
 def test_invalid_args():
@@ -388,3 +404,55 @@ def test_invalid_args():
         plan_plates([PlateSet(100)], INV, step=0)
     with pytest.raises(ValueError):
         plan_plates([PlateSet(100)], INV, step=5, max_adjust=-1)
+
+
+# --------------------------------------------------------------------- LIFO move cost (spec-v2 "Plates")
+def test_spec_transition_examples():
+    """Edward's examples: 25+10 -> 25+25 costs 2; 25+10 -> 45+5 costs 4."""
+    assert transition_moves(S((25, 1), (10, 1)), S((25, 2))) == 2
+    assert transition_moves(S((25, 1), (10, 1)), S((45, 1), (5, 1))) == 4
+
+
+def test_transition_moves_properties():
+    assert transition_moves((), ()) == 0
+    assert transition_moves((), S((45, 1), (10, 1))) == 2          # first set: len(new) from the empty bar
+    assert transition_moves(S((45, 1), (10, 1)), ()) == 2
+    assert transition_moves(S((45, 1), (10, 1)), S((45, 1), (10, 1))) == 0
+    # a plate under a change is taken off and put back: 45+10 -> 45+25+10 is 3 moves, not 1
+    assert transition_moves(S((45, 1), (10, 1)), S((45, 1), (25, 1), (10, 1))) == 3
+    # adding to the outside only is cheap
+    assert transition_moves(S((45, 1)), S((45, 1), (10, 1), (2.5, 1))) == 2
+
+
+NO35 = PlateInventory.from_pairs(45, {45: 6, 25: 4, 10: 4, 5: 4, 2.5: 4, 1.25: 2})
+
+
+def test_planner_picks_the_cheaper_stack_for_the_spec_example():
+    """115 = 25+10, then 145: 25+25 (2 moves) beats 45+5 (4 moves) although 45+5 is 'biggest first'."""
+    p = plan_plates([PlateSet(115), PlateSet(145)], NO35, step=5)
+    assert [l.per_side for l in p.loads] == [S((25, 1), (10, 1)), S((25, 2))]
+    assert p.loads[1].removed == S((10, 1)) and p.loads[1].added == S((25, 1))
+    assert [l.changes for l in p.loads] == [2, 2] and p.total_changes == 4
+
+
+def test_moves_count_first_set_from_empty_bar_and_skip_the_final_strip():
+    assert plan([155]).total_changes == 2          # put on 45+10; taking them off afterwards is free
+    assert plan([45]).total_changes == 0
+    assert plan([155, 45]).total_changes == 4      # but stripping mid-lift for a lighter set counts
+
+
+def test_tie_break_biggest_first_for_equal_moves_and_plates():
+    # per side 50: 45+5 and 25+25 both take 2 plates; biggest-first wins
+    assert plan([145]).loads[0].per_side == S((45, 1), (5, 1))
+    # per side 20: 10+10 only at 2 plates, and a repeat costs nothing
+    p = plan([85, 85])
+    assert [l.per_side for l in p.loads] == [S((10, 2))] * 2 and p.total_changes == 2
+
+
+def test_removed_plus_readded_plate_counts_each_move():
+    """45+10 -> 45+25+10 keeps only the 45: the 10 comes off and goes back on. Net delta is just +25."""
+    p = plan_plates([PlateSet(155), PlateSet(205)], NO35, step=5)
+    l = p.loads[1]
+    assert l.per_side == S((45, 1), (25, 1), (10, 1))
+    assert l.delta == S((25, 1)) and l.removed == S((10, 1)) and l.added == S((25, 1), (10, 1))
+    assert l.changes == 3 and p.total_changes == 5

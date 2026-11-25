@@ -2,7 +2,8 @@
 
 Expected values are re-derived here from docs/spec-v2.md, not copied from the implementer's tests:
 work weights come from spec percentages with an independent round-half-up, and the planner is
-cross-checked against a separately written exhaustive Viterbi oracle.
+cross-checked against a separately written exhaustive Viterbi oracle over every plate multiset, using
+the last-in-first-out move cost.
 """
 import itertools
 import random
@@ -49,22 +50,35 @@ def spec_session(tm, step, bar_set, pcts, reps_supp_sets):
     return sets
 
 
-def oracle(sets, step, max_adjust=5):
-    """Exhaustive Viterbi over (weight option, canonical-or-35 stack); lexicographic cost.
+def expand(cs):
+    """Count vector -> one side's plates heaviest (innermost) first, one entry per plate."""
+    return tuple(p for (p, _), c in zip(PAIRS, cs) for _ in range(c))
 
-    Written independently of app.plates: brute-force canonical stacks from ALL, transitions per
-    plan 5.2 step 3.
+
+def lifo_moves(old, new):
+    """Spec-v2 "Plates": (len(old) - common prefix) + (len(new) - common prefix), stacks heaviest-first."""
+    k = 0
+    while k < min(len(old), len(new)) and old[k] == new[k]:
+        k += 1
+    return len(old) - k + len(new) - k
+
+
+def brute_min_moves(ws):
+    """Fewest total moves for fixed weights over EVERY loadable multiset (first set from the empty bar,
+    final strip free). Plain Viterbi over (set, multiset); no tie-breaks, no 35s rule."""
+    prev = {(): 0}
+    for w in ws:
+        p = (F(str(w)) - 45) / 2
+        prev = {st: min(c + lifo_moves(ps, st) for ps, c in prev.items())
+                for st in map(expand, ALL[p])}
+    return min(prev.values())
+
+
+def oracle(sets, step, max_adjust=5):
+    """Exhaustive Viterbi over (weight option, every loadable multiset); lexicographic cost
+    (moves, sets using a 35, deviation, plates on the bar). Written independently of app.plates.
     """
     step, max_adjust, bar = F(str(step)), F(str(max_adjust)), F(45)
-
-    def canon(p, allow35):
-        best = None
-        for cs in ALL.get(p, []):
-            if not allow35 and cs[1]:
-                continue
-            if best is None or cs > best:
-                best = cs
-        return best
 
     def reach(w):
         return ((w - bar) / 2) in ALL
@@ -84,32 +98,23 @@ def oracle(sets, step, max_adjust=5):
                 if w >= bar and w != nom and reach(w):
                     ws.append(w)
                 k += 1
-        opts = []
-        for w in ws:
-            p = (w - bar) / 2
-            seen = []
-            for a in (False, True):
-                cs = canon(p, a)
-                if cs is not None and cs not in seen:
-                    seen.append(cs)
-                    opts.append((w, nom, cs))
+        opts = [(w, nom, cs) for w in ws for cs in ALL[(w - bar) / 2]]
         layers.append((F(str(s.weight)), opts))
 
-    zero = (0,) * 7
     prev = None
     for i, (req, opts) in enumerate(layers):
         cur = {}
         for (w, nom, cs) in opts:
-            own = (int(bool(cs[1])), abs(w - req), sum(cs))
+            st = expand(cs)
+            own = (int(bool(cs[1])), abs(w - req), len(st))
             if i == 0:
-                cur[(w, nom, cs)] = (sum(cs),) + own
+                cur[(w, nom, cs)] = (len(st),) + own
                 continue
             best = None
             for (pw, pnom, pcs), pc in prev.items():
                 if not (w > pw or (w == nom and pw == pnom)):
                     continue
-                ch = sum(abs(a - b) for a, b in zip(cs, pcs))
-                c = (pc[0] + ch, pc[1] + own[0], pc[2] + own[1], pc[3] + own[2])
+                c = (pc[0] + lifo_moves(expand(pcs), st), pc[1] + own[0], pc[2] + own[1], pc[3] + own[2])
                 if best is None or c < best:
                     best = c
             if best is not None:
@@ -170,18 +175,18 @@ def test_work_weights_rederived_from_spec_percentages():
 
 
 @pytest.mark.parametrize("name,tm,step,bar_set,pcts,supp,cost", [
-    ("squat leader w1", 240, 5, True, (65, 75, 85), 5, (14, 0, 5.0, 24)),
-    ("squat anchor w3", 240, 5, True, (75, 85, 95), 3, (18, 0, 5.0, 28)),
-    ("squat deload", 240, 5, True, (70, 80, 90, 100), 0, (18, 0, 5.0, 20)),
-    ("bench leader w1", 180, 2.5, False, (65, 75, 85), 5, (20, 5, 7.5, 24)),
-    ("bench anchor w3", 180, 2.5, False, (75, 85, 95), 3, (17, 0, 10.0, 17)),
-    ("bench deload", 180, 2.5, False, (70, 80, 90, 100), 0, (16, 0, 10.0, 18)),
-    ("deadlift leader w1", 315, 5, True, (65, 75, 85), 5, (21, 0, 10.0, 33)),
-    ("deadlift anchor w3", 315, 5, True, (75, 85, 95), 3, (21, 0, 10.0, 29)),
-    ("deadlift deload", 315, 5, True, (70, 80, 90, 100), 0, (21, 0, 0.0, 25)),
-    ("press leader w1", 105, 2.5, False, (65, 75, 85), 5, (12, 0, 5.0, 20)),
-    ("press anchor w3", 105, 2.5, False, (75, 85, 95), 3, (11, 0, 5.0, 20)),
-    ("press deload", 105, 2.5, False, (70, 80, 90, 100), 0, (10, 0, 10.0, 11)),
+    ("squat leader w1", 240, 5, True, (65, 75, 85), 5, (16, 1, 5.0, 23)),
+    ("squat anchor w3", 240, 5, True, (75, 85, 95), 3, (22, 1, 5.0, 26)),
+    ("squat deload", 240, 5, True, (70, 80, 90, 100), 0, (17, 4, 5.0, 20)),
+    ("bench leader w1", 180, 2.5, False, (65, 75, 85), 5, (19, 0, 10.0, 32)),
+    ("bench anchor w3", 180, 2.5, False, (75, 85, 95), 3, (21, 0, 10.0, 17)),
+    ("bench deload", 180, 2.5, False, (70, 80, 90, 100), 0, (21, 0, 10.0, 20)),
+    ("deadlift leader w1", 315, 5, True, (65, 75, 85), 5, (19, 1, 10.0, 33)),
+    ("deadlift anchor w3", 315, 5, True, (75, 85, 95), 3, (23, 1, 10.0, 32)),
+    ("deadlift deload", 315, 5, True, (70, 80, 90, 100), 0, (25, 1, 10.0, 22)),
+    ("press leader w1", 105, 2.5, False, (65, 75, 85), 5, (14, 0, 5.0, 20)),
+    ("press anchor w3", 105, 2.5, False, (75, 85, 95), 3, (17, 0, 5.0, 21)),
+    ("press deload", 105, 2.5, False, (70, 80, 90, 100), 0, (10, 0, 5.0, 14)),
 ])
 def test_plan_matches_independent_oracle_and_plan_table(name, tm, step, bar_set, pcts, supp, cost):
     sets = spec_session(tm, step, bar_set, pcts, supp)
@@ -309,19 +314,39 @@ def test_format_stack_edge():
     assert format_stack(((45.0, 3),)) == "45 + 45 + 45"
 
 
-# ------------------------------------------------------------------ design gap (documented)
-@pytest.mark.xfail(strict=False, reason=(
-    "Planner only considers the canonical biggest-first stack (and its 35 variant) per weight. "
-    "Exhaustive search over all plate multisets finds fewer total changes, e.g. [80, 90, 137.5] "
-    "costs 7 not 10. Spec says both 'biggest plates first' and 'minimise plate changes', so this "
-    "is a spec-interpretation call for Edward, not necessarily a bug."))
+# ------------------------------------------------------------------ global minimum over all multisets
 def test_global_minimum_over_all_multisets_equals_planner():
-    def brute(ws):
-        prev = {(0,) * 7: 0}
-        for w in ws:
-            p = (F(str(w)) - 45) / 2
-            prev = {cs: min(c + sum(abs(a - b) for a, b in zip(ps, cs)) for ps, c in prev.items())
-                    for cs in ALL[p]}
-        return min(prev.values())
-    assert plan_plates([PlateSet(w) for w in (80.0, 90.0, 137.5)], INV, step=5).total_changes \
-        == brute([80.0, 90.0, 137.5])
+    """Formerly an xfail: the old planner only tried the canonical biggest-first stack (and its 35 variant)
+    per weight. Searching every multiset under LIFO stacking finds the true minimum."""
+    for ws in ((80.0, 90.0, 137.5), (95.0, 145.0), (115.0, 145.0, 175.0), (100.0, 145.0)):
+        assert plan_plates([PlateSet(w) for w in ws], INV, step=5).total_changes == brute_min_moves(ws), ws
+
+
+def test_biggest_first_stacks_are_not_optimal_under_lifo():
+    """95 -> 145: biggest-first loads 25 then 45+5 (1 + 3 = 4 moves in all); 25 then 25+25 is 1 + 1 = 2."""
+    p = plan_plates([PlateSet(95), PlateSet(145)], INV, step=5)
+    assert [format_stack(l.per_side) for l in p.loads] == ["25", "25 + 25"]
+    assert p.total_changes == brute_min_moves([95.0, 145.0]) == 2
+    canon = [stack_for(w, INV, allow_avoided=False) for w in (95.0, 145.0)]
+    flat = [tuple(pl for pl, n in st for _ in range(n)) for st in canon]
+    assert sum(lifo_moves(a, b) for a, b in zip(((),) + tuple(flat), flat)) == 4
+
+
+def test_random_fixed_sequences_reach_the_brute_force_minimum():
+    rng = random.Random(77)
+    for _ in range(150):
+        ws = [45 + 2.5 * rng.randint(0, 100) for _ in range(rng.randint(1, 7))]
+        got = plan_plates([PlateSet(w) for w in ws], INV, step=5).total_changes
+        assert got == brute_min_moves(ws), ws
+
+
+def test_planner_never_costs_more_than_biggest_first_stacks():
+    """The canonical (old) stacks are one candidate among many, so the minimum can only be lower."""
+    rng = random.Random(5)
+    for _ in range(100):
+        ws = [45 + 2.5 * rng.randint(0, 100) for _ in range(rng.randint(1, 8))]
+        canon = [stack_for(w, INV, allow_avoided=False) or stack_for(w, INV, allow_avoided=True)
+                 for w in ws]
+        flat = [tuple(p for p, n in st for _ in range(n)) for st in canon]
+        cost = sum(lifo_moves(a, b) for a, b in zip(((),) + tuple(flat), flat))
+        assert plan_plates([PlateSet(w) for w in ws], INV, step=5).total_changes <= cost, ws

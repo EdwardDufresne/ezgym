@@ -33,6 +33,15 @@ WAVES_PER_MACRO = sum(len(SCHEMES[s]) for _, s in BLOCKS)               # 11
 SESSIONS_PER_MACRO = 2 * WAVES_PER_MACRO                                # 22
 
 
+def lifo_moves(old: list, new: list) -> int:
+    """Plate moves per side between two stacks listed heaviest (innermost) first: take off everything outside
+    the first difference, then put the new outer plates on (spec-v2 "Plates")."""
+    k = 0
+    while k < min(len(old), len(new)) and old[k] == new[k]:
+        k += 1
+    return len(old) - k + len(new) - k
+
+
 def dec(x) -> Decimal:
     return Decimal(str(x))
 

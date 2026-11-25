@@ -29,7 +29,14 @@ def check_loading(sets: list[dict], nominal_must_load: bool = True) -> None:
         assert 0 not in delta.values()
         want = {p: stack.get(p, 0) - prev_stack.get(p, 0) for p in set(stack) | set(prev_stack)}
         assert delta == {p: c for p, c in want.items() if c}, s["slot"]
-        assert plates["changes"] == sum(abs(c) for c in want.values())
+        flat = lambda st: [pl for pl, c in sorted(st.items(), reverse=True) for _ in range(c)]  # noqa: E731
+        assert plates["changes"] == o.lifo_moves(flat(prev_stack), flat(stack)), s["slot"]
+        removed = {d["plate"]: d["count"] for d in plates["removed"]}
+        added = {d["plate"]: d["count"] for d in plates["added"]}
+        assert plates["changes"] == sum(removed.values()) + sum(added.values()), s["slot"]
+        old_flat, rem_flat = flat(prev_stack), flat(removed)
+        assert old_flat[len(old_flat) - len(rem_flat):] == rem_flat, s["slot"]
+        assert old_flat[:len(old_flat) - len(rem_flat)] + flat(added) == flat(stack), s["slot"]
         assert s["weight"] - prev_weight == float(2 * sum(o.dec(p) * c for p, c in delta.items())), s["slot"]
         prev_stack, prev_weight = stack, s["weight"]
     assert sum(s["plates"]["changes"] for s in sets) >= 0

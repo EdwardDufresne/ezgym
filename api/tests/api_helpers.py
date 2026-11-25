@@ -113,7 +113,12 @@ def assert_payload_invariants(payload, program):
             assert s["weight"] >= bar
             assert all(c <= pairs[p] for p, c in stack.items())
             delta = {p["plate"]: p["count"] for p in plates["delta"]}
-            assert plates["changes"] == sum(abs(c) for c in delta.values())
+            flat = lambda st: [pl for pl, c in sorted(st.items(), reverse=True) for _ in range(c)]  # noqa: E731
+            removed = {p: c for p, c in ((d["plate"], d["count"]) for d in plates["removed"])}
+            added = {p: c for p, c in ((d["plate"], d["count"]) for d in plates["added"])}
+            assert plates["changes"] == sum(removed.values()) + sum(added.values())   # moves, not |delta|
+            old_flat = flat(prev)
+            assert old_flat[:len(old_flat) - sum(removed.values())] + flat(added) == flat(stack)
             recon = dict(prev)
             for p, c in delta.items():
                 recon[p] = recon.get(p, 0) + c

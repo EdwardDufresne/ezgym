@@ -2,6 +2,11 @@
 
 Pure functions, no I/O. Public API: PlateInventory, PlateSet, PlateLoad, PlatePlan, plan_plates(),
 stack_for(), nearest_loadable(), format_stack(). Specified in docs/plan-sprint1.md section 5.
+
+Cost model (spec-v2 "Plates"): plates are stacked last-in-first-out, heaviest innermost. A transition
+costs the plates taken off plus the plates put on once the common inner prefix is kept:
+(len(old) - common) + (len(new) - common). The first set is loaded onto the empty bar; the final strip
+after the last set is not counted.
 """
 from __future__ import annotations
 
@@ -12,7 +17,7 @@ from typing import Iterable, Mapping, Sequence
 
 __all__ = [
     "PlateInventory", "PlateSet", "PlateLoad", "PlatePlan", "Stack",
-    "plan_plates", "stack_for", "is_loadable", "nearest_loadable", "format_stack",
+    "plan_plates", "stack_for", "is_loadable", "nearest_loadable", "format_stack", "transition_moves",
 ]
 
 Stack = tuple[tuple[float, int], ...]  # ((plate, count), ...) per side, biggest plate first
@@ -69,13 +74,20 @@ class PlateSet:
 
 @dataclass(frozen=True)
 class PlateLoad:
-    """The loading of one set. Stacks are per side; delta counts are signed (+ add, - remove)."""
+    """The loading of one set. Stacks are per side.
+
+    `delta` is the NET signed per-plate difference from the previous set (+ add, - remove): a plate that
+    is taken off and put back on shows as 0 there. `removed` and `added` are the real moves, so
+    `changes == sum(removed counts) + sum(added counts)`.
+    """
     requested: float
     weight: float
     per_side: Stack
     delta: Stack
-    changes: int
+    changes: int            # plate MOVES (removed + added under LIFO stacking), not the size of `delta`
     flags: tuple[str, ...]  # subset of "adjusted", "unloadable", "avoided_plate"
+    removed: Stack = ()     # plates taken off the outside first (listed biggest first)
+    added: Stack = ()       # plates then put on; changes == plates in removed + plates in added
 
 
 @dataclass(frozen=True)
@@ -166,6 +178,16 @@ def format_stack(stack: Stack) -> str:
 
 # ---------------------------------------------------------------- the planner
 
+_Plates = tuple[Fraction, ...]  # one side's stack, one entry per plate, heaviest (innermost) first
+
+
+def _group(plates: Iterable[Fraction]) -> _FStack:
+    out: dict[Fraction, int] = {}
+    for p in plates:
+        out[p] = out.get(p, 0) + 1
+    return tuple(sorted(out.items(), reverse=True))
+
+
 def _diff(a: _FStack, b: _FStack) -> tuple[tuple[Fraction, int], ...]:
     """Signed per-plate counts b - a, biggest plate first, zeros omitted."""
     da, db = dict(a), dict(b)
@@ -173,11 +195,65 @@ def _diff(a: _FStack, b: _FStack) -> tuple[tuple[Fraction, int], ...]:
                  if db.get(p, 0) != da.get(p, 0))
 
 
+def _common(a: _Plates, b: _Plates) -> int:
+    n = 0
+    for x, y in zip(a, b):
+        if x != y:
+            break
+        n += 1
+    return n
+
+
+def _moves(old: _Plates, new: _Plates) -> int:
+    """LIFO cost of going from one stack to another: take off everything outside the first
+    difference, then put the new outer plates on."""
+    c = _common(old, new)
+    return len(old) + len(new) - 2 * c
+
+
+def transition_moves(old: Stack, new: Stack) -> int:
+    """Plate moves (taken off + put on) to go from one per-side stack to another, last-in-first-out.
+
+    Both stacks are read heaviest-first. Cost = (len(old) - common prefix) + (len(new) - common prefix),
+    so 25+10 -> 25+25 is 2 and 25+10 -> 45+5 is 4.
+    """
+    def flat(st: Stack) -> _Plates:
+        return tuple(p for p, n in sorted(((_fr(p), n) for p, n in st), reverse=True) for _ in range(n))
+    return _moves(flat(old), flat(new))
+
+
+@lru_cache(maxsize=4096)
+def _all_stacks(inv: PlateInventory, p: Fraction) -> tuple[_Plates, ...]:
+    """Every loadable per-side multiset summing to p, as heaviest-first stacks.
+
+    Order is the biggest-first order (lexicographically largest count vector first), so the index
+    of a stack is the final deterministic tie-break.
+    """
+    plates, reach = _plates(inv, True), _reach(inv, True)
+    if p < 0 or p not in reach[0]:
+        return ()
+    out: list[_Plates] = []
+
+    def rec(i: int, rem: Fraction, acc: _Plates) -> None:
+        if i == len(plates):
+            if rem == 0:
+                out.append(acc)
+            return
+        plate, pairs = plates[i]
+        for k in range(min(pairs, int(rem // plate)), -1, -1):
+            if rem - k * plate in reach[i + 1]:
+                rec(i + 1, rem - k * plate, acc + (plate,) * k)
+
+    rec(0, p, ())
+    return tuple(out)
+
+
 @dataclass(frozen=True)
 class _Node:
     weight: Fraction
-    stack: _FStack
+    plates: _Plates
     avoided: int  # 1 if the stack uses an avoided plate
+    key: tuple    # deterministic tie-break: (weight, index in biggest-first order)
 
 
 def _options(s: PlateSet, base: Fraction, inv: PlateInventory, step: Fraction,
@@ -197,28 +273,27 @@ def _options(s: PlateSet, base: Fraction, inv: PlateInventory, step: Fraction,
 
 def _nodes(weights: Iterable[Fraction], inv: PlateInventory) -> list[_Node]:
     avoid = {_fr(a) for a in inv.avoid}
-    nodes: list[_Node] = []
-    for w in weights:
-        p = (w - _fr(inv.bar)) / 2
-        seen: list[_FStack] = []
-        for allow in (False, True):
-            st = _stack(p, inv, allow)
-            if st is not None and st not in seen:
-                seen.append(st)
-                nodes.append(_Node(w, st, int(any(pl in avoid for pl, _ in st))))
-    return nodes
+    bar = _fr(inv.bar)
+    return [_Node(w, st, int(any(pl in avoid for pl in st)), (w, i))
+            for w in weights for i, st in enumerate(_all_stacks(inv, (w - bar) / 2))]
 
 
 def plan_plates(sets: Sequence[PlateSet], inventory: PlateInventory, *,
                 step: float, max_adjust: float = 5.0) -> PlatePlan:
-    """Load an ordered sequence of sets for ONE lift with the fewest plate changes.
+    """Load an ordered sequence of sets for ONE lift with the fewest plate moves.
 
     Weights in lb. Fixed sets (`exact` None) keep their weight (replaced by the nearest
     loadable one, ties lower, and flagged "unloadable" if needed). Adjustable sets may move to
     any multiple of `step` within `max_adjust` of `exact` (>= bar, loadable) when that
-    strictly lowers total changes; adjusted weights never tie with or fall below the previous
-    set. Objective, lexicographic: changes, avoided-plate sets, deviation, plate count. Equal
-    optima are broken deterministically. The first set is measured from the empty bar.
+    strictly lowers total moves; adjusted weights never tie with or fall below the previous
+    set.
+
+    Every loadable plate multiset of every weight is searched (per-side counts are floor(count / 2)).
+    Plates stack last-in-first-out, heaviest innermost, so a transition costs
+    (len(old) - common prefix) + (len(new) - common prefix); the first set is loaded from the empty bar
+    and the final strip is free. Objective, lexicographic: moves, avoided-plate sets (so 35s are used
+    only where they strictly save moves), deviation from the requested weights, plates on the bar,
+    then biggest-first. Equal optima are broken deterministically.
     """
     if step <= 0 or max_adjust < 0:
         raise ValueError("step must be positive and max_adjust non-negative")
@@ -231,14 +306,14 @@ def plan_plates(sets: Sequence[PlateSet], inventory: PlateInventory, *,
     layers = [_nodes(_options(s, bases[i], inventory, fstep, fadj), inventory)
               for i, s in enumerate(sets)]
 
-    best: list[list[tuple]] = []  # per node: (cost, back index)
+    # best[i][j] = (cost, back index); cost = (moves, avoided, deviation, plates, path key)
+    best: list[list[tuple]] = []
     for i, layer in enumerate(layers):
         row = []
         for n in layer:
-            own = (n.avoided, abs(n.weight - reqs[i]), sum(c for _, c in n.stack))
+            own = (n.avoided, abs(n.weight - reqs[i]), len(n.plates))
             if i == 0:
-                cost = (sum(c for _, c in n.stack), own[0], own[1], own[2])
-                row.append((cost, -1))
+                row.append(((len(n.plates), *own, (n.key,)), -1))
                 continue
             pick = None
             for j, q in enumerate(layers[i - 1]):
@@ -247,8 +322,8 @@ def plan_plates(sets: Sequence[PlateSet], inventory: PlateInventory, *,
                 pc = best[i - 1][j][0]
                 if pc is None:  # node unreachable from the start
                     continue
-                ch = sum(abs(c) for _, c in _diff(q.stack, n.stack))
-                cost = (pc[0] + ch, pc[1] + own[0], pc[2] + own[1], pc[3] + own[2])
+                cost = (pc[0] + _moves(q.plates, n.plates), pc[1] + own[0], pc[2] + own[1],
+                        pc[3] + own[2], pc[4] + (n.key,))
                 if pick is None or cost < pick[0]:
                     pick = (cost, j)
             row.append(pick if pick is not None else (None, -1))
@@ -263,7 +338,8 @@ def plan_plates(sets: Sequence[PlateSet], inventory: PlateInventory, *,
     loads, prev = [], ()
     for i, j in enumerate(path):
         n = layers[i][j]
-        delta = _diff(prev, n.stack)
+        c = _common(prev, n.plates)
+        removed, added = _group(prev[c:]), _group(n.plates[c:])
         flags = []
         if sets[i].exact is not None and n.weight != bases[i]:
             flags.append("adjusted")
@@ -271,10 +347,11 @@ def plan_plates(sets: Sequence[PlateSet], inventory: PlateInventory, *,
             flags.append("unloadable")
         if n.avoided:
             flags.append("avoided_plate")
-        loads.append(PlateLoad(float(reqs[i]), float(n.weight), _out(n.stack),
-                               tuple((float(p), c) for p, c in delta),
-                               sum(abs(c) for _, c in delta), tuple(flags)))
-        prev = n.stack
+        loads.append(PlateLoad(float(reqs[i]), float(n.weight), _out(_group(n.plates)),
+                               _out(_diff(_group(prev), _group(n.plates))),
+                               len(prev) + len(n.plates) - 2 * c, tuple(flags),
+                               _out(removed), _out(added)))
+        prev = n.plates
     total_dev = sum(abs(layers[i][j].weight - reqs[i]) for i, j in enumerate(path))
     return PlatePlan(tuple(loads), sum(l.changes for l in loads),
                      sum(1 for l in loads if "avoided_plate" in l.flags), float(total_dev),
