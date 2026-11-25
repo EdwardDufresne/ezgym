@@ -1,14 +1,51 @@
 """FastAPI application factory (chunk 3).
 
-Skeleton only: create_app() returns an app with no routes yet. Chunk 3 loads the program config once
-in a lifespan handler (app.state.program), initialises the database, and includes the routers from
-app.routes under the /api/v2 prefix. See docs/plan-sprint1.md section 6.
+create_app() wires the routers under /api/v2. The lifespan loads the program config once
+(app.state.program) and initialises the database (schema + starting-TM seed). The clock and the
+database path are injectable so tests are deterministic. See docs/plan-sprint1.md section 6.
 """
-from fastapi import FastAPI
+import os
+from contextlib import asynccontextmanager
+from typing import Callable
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from .db import connect, get_db_path, init_db
+from .program.config import load_program
+from .routes import health, program, proposals, sessions
+from .services.errors import ApiError
+from .timeutil import utc_now
+
+API_PREFIX = "/api/v2"
 
 
-def create_app() -> FastAPI:
-    return FastAPI(title="ezgym", version="2.0.0")
+def create_app(*, program_path: str | os.PathLike | None = None, db_path: str | os.PathLike | None = None,
+               clock: Callable | None = None) -> FastAPI:
+    """Build the app. `program_path` and `db_path` default to the environment (see app.settings);
+    `clock` is a zero-argument callable returning an aware datetime (default: the real UTC clock)."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.program = load_program(program_path)
+        app.state.db_path = str(db_path) if db_path is not None else str(get_db_path())
+        conn = connect(app.state.db_path)
+        try:
+            init_db(conn, app.state.program, now=app.state.clock())
+        finally:
+            conn.close()
+        yield
+
+    app = FastAPI(title="ezgym", version="2.0.0", lifespan=lifespan)
+    app.state.clock = clock or utc_now
+
+    @app.exception_handler(ApiError)
+    async def api_error(_: Request, exc: ApiError):
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status)
+
+    for module in (health, program, sessions, proposals):
+        app.include_router(module.router, prefix=API_PREFIX)
+    return app
 
 
 app = create_app()

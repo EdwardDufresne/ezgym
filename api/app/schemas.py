@@ -1,4 +1,52 @@
-"""Pydantic request and response models for the /api/v2 endpoints (chunk 3).
+"""Pydantic request models for the /api/v2 endpoints (chunk 3).
 
-Shapes are specified in docs/plan-sprint1.md section 6.4.
+Shapes are specified in docs/plan-sprint1.md section 6.4. Response bodies are plain dicts built by the
+services. Validation failures are FastAPI's standard 422.
 """
+from datetime import datetime, timezone
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+MAX_SETS = 200
+MAX_REPS = 200
+MAX_WEIGHT = 1500.0
+
+
+class SetLogIn(BaseModel):
+    """One logged set. `weight` is lb (null for accessories without a load and bodyweight work)."""
+    slot: str = Field(min_length=1, max_length=64)
+    prescribed_weight: float | None = Field(default=None, ge=0, le=MAX_WEIGHT)
+    weight: float | None = Field(default=None, ge=0, le=MAX_WEIGHT)
+    reps: int = Field(ge=0, le=MAX_REPS)
+
+
+class SessionLogIn(BaseModel):
+    """A completed session. `seq` omitted means "the next session"."""
+    client_uuid: UUID
+    seq: int | None = Field(default=None, ge=0)
+    session_key: str = Field(min_length=1, max_length=16)
+    performed_at: datetime
+    minimum: bool = False
+    note: str | None = Field(default=None, max_length=2000)
+    sets: list[SetLogIn] = Field(default_factory=list, max_length=MAX_SETS)
+
+    @field_validator("performed_at")
+    @classmethod
+    def _utc(cls, v: datetime) -> datetime:
+        """Naive timestamps are taken as UTC."""
+        return v.replace(tzinfo=timezone.utc) if v.tzinfo is None else v
+
+
+class DecisionIn(BaseModel):
+    """Accept or Hold a TM proposal. `tm` (lb) overrides the proposed TM and only applies to accept."""
+    client_uuid: UUID
+    decision: Literal["accept", "hold"]
+    tm: float | None = Field(default=None, gt=0, le=MAX_WEIGHT)
+
+    @model_validator(mode="after")
+    def _tm_only_with_accept(self) -> "DecisionIn":
+        if self.tm is not None and self.decision != "accept":
+            raise ValueError("tm is only allowed with decision 'accept'")
+        return self
