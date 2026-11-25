@@ -1,0 +1,78 @@
+# ezgym v2: specification (sprint 1)
+
+Source of every decision: Edward, chat 2026-11-25 (ESD vault: `WS - Lifting Comeback`). Research notes: `/mnt/storage/Obsidian/ESD/03 - Areas/Health/Lifting/`.
+
+## User and context
+- Single user (Edward). Phone-first PWA, used in a cold garage with weak Wi-Fi.
+- The full app is offline-first: the client loads the whole session's prescription while online and logs locally.
+
+## Program (defined in a config file, not code)
+Template: Wendler "Training with a Newborn" A/B.
+- Session A = Squat then Bench. Session B = Deadlift then Press.
+- Sessions alternate A, B, A, B... Progress counts sessions, not calendar weeks: a missed day just shifts.
+- A cycle "week" (wave) is complete once both an A and a B session are done at that wave, so a 3-week cycle = 6 sessions.
+
+Block sequence, repeating:
+1. Leader cycle 1 (3 waves)
+2. Leader cycle 2 (3 waves)
+3. 7th-week deload (1 wave)
+4. Anchor cycle (3 waves)
+5. 7th-week TM test (1 wave)
+6. Back to Leader.
+
+Main work as % of training max (TM):
+
+| Block | Wave 1 | Wave 2 | Wave 3 | Supplemental |
+|---|---|---|---|---|
+| Leader (5's PRO) | 65/75/85 x5 | 70/80/90 x5 | 75/85/95 x5 | FSL 5x5 at the first work-set weight |
+| Anchor (5/3/1) | 65x5, 75x5, 85x5+ | 70x3, 80x3, 90x3+ | 75x5, 85x3, 95x1+ | FSL 3x5 at the first work-set weight |
+
+- **Anchor "+" sets:** AMRAP, stopping about 2 reps short of failure. Log the actual reps.
+- **Deload:** 70%x5, 80%x3-5, 90%x1, 100%x1. No supplemental work.
+- **TM test:** 70x5, 80x5, 90x5, 100%x3-5. If fewer than 3 reps at 100%, propose TM -10%.
+- **Warm-ups** before the work sets of every main lift: 40%x5, 50%x5, 60%x3 of the TM. Also an empty bar (45 lb) x5 before squat and deadlift. Warm-up loads may be rounded up to 5 lb off the exact value if that reduces plate changes versus the next set.
+- **Rounding of work and supplemental weights:** 2.5 lb steps for Bench and Press (and accessories), 5 lb for Squat and Deadlift. Round to nearest. Never go below the empty bar.
+
+## Starting TMs
+Squat 240, Bench 180, Deadlift 315, Press 105.
+
+**Calibration**, sessions 1 and 2 only (the first time each lift is trained):
+- The last 5's PRO set (85%) may be taken past 5 reps, stopping at 2 reps in reserve.
+- Estimated 1RM = weight x (1 + reps/30) (Epley).
+- Proposed TM = 85% of the estimate, rounded per lift and clamped to ±10% of the current TM.
+- If fewer than 5 reps: propose TM -10%.
+- The user confirms or holds the proposed TM.
+
+## TM progression
+- After each completed Leader or Anchor cycle: propose +5 lb for Bench and Press and +10 lb for Squat and Deadlift.
+- The user confirms each lift with Accept or Hold. The TM history is stored with dates.
+- After a TM test where a lift got fewer than 3 reps at 100%: propose -10% for that lift (rounded).
+
+## Accessories
+- Defined per session type in config. Each has a name, sets, a rep target or range, an equipment note and optional alternatives. The app never prescribes accessory weight.
+- Logging stores reps (and an optional weight) per set.
+- Starting config:
+  - Session A: pulley face pull 5x12-15 (superset with Squat FSL); one-arm PowerBlock row 5x10-12/arm (with Bench FSL); PowerBlock lateral raise 3x15-20.
+  - Session B: PowerBlock curl 5x10-12 (with Deadlift FSL); chin-ups 5x5-10 (with Press FSL; alternative: one-arm pulley pulldown); pulley triceps pushdown 3x15-20.
+  - PowerBlocks are Elite USA 90 stage 1: 5-50 lb per hand. Note this in config so later logic can suggest pauses when maxed.
+
+## Logging
+- Reps per set. AMRAP reps on "+" sets. No RPE. One optional free-text note per session.
+- "Minimum session" flag: on a bad day only the main work sets count, but the session still counts as done.
+
+## Plates
+- Bar 45 lb. Inventory: 45x6, 35x2, 25x4, 10x4, 5x4, 2.5x4, 1.25x2 (counts are plates total; loading uses pairs).
+- Per side, biggest plates first. Use 35s only where they reduce plate changes between consecutive sets.
+- For each set the app shows the per-side stack and the delta from the previous set (add/remove per side).
+- Across the session's ordered sets for one lift (warm-ups → work → supplemental), minimise total plate changes: prefer loadings where heavier sets add on top of lighter ones.
+- If a weight can't be loaded exactly with the inventory, choose the nearest loadable weight and flag it.
+
+## Data and sync
+- SQLite with a per-request connection.
+- Every client write carries a client-generated UUID, so sync is idempotent (replays don't duplicate).
+- A session's prescription is fetched as one JSON payload (all sets with weights and plate plans) for offline use.
+- Completed logs are posted back and may arrive late or more than once.
+- The server derives program position, TM proposals and history from the logs and the TM history.
+
+## Out of scope for chunks 1-3
+UI, service worker, deploy, Home Assistant hooks, charts and PRs.
