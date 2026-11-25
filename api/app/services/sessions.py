@@ -66,6 +66,8 @@ def log_session(conn: sqlite3.Connection, program: ProgramConfig, data: SessionL
     out-of-order replay is refused and can be retried once its predecessors land. Further errors:
     422 session_mismatch, unknown_slot, duplicate_slot. Unlogged slots are fine; weights are lb.
     Proposals are derived from the logs, never sent by the client.
+
+    A replay body is the stored original, so `new_proposals[].status` can be stale; clients re-GET /tm-proposals.
     """
     uuid = str(data.client_uuid)
     with transaction(conn):

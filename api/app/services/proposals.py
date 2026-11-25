@@ -93,6 +93,10 @@ def decide_proposal(conn: sqlite3.Connection, program: ProgramConfig, proposal_i
     answers 200 duplicate true for the same decision, else 409 already_decided (superseded included).
     Accept applies `data.tm` (lb, a positive multiple of the lift's step; 'manual' source if it differs
     from the proposal) or the proposed TM, effective from the next unlogged session. Hold changes no TM.
+
+    Known limit: re-accepting an accepted proposal with a new uuid and a different manual `tm` is a duplicate
+    (200, duplicate true) that returns the originally applied TM; the new override is NOT applied, so a client
+    must compare `tm_applied` with what it asked for.
     """
     uuid = str(data.client_uuid)
     with transaction(conn):

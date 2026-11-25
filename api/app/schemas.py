@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 MAX_SETS = 200
 MAX_REPS = 200
 MAX_WEIGHT = 1500.0
+MIN_YEAR, MAX_YEAR = 1970, 2999
 
 
 class SetLogIn(BaseModel):
@@ -35,8 +36,16 @@ class SessionLogIn(BaseModel):
     @field_validator("performed_at")
     @classmethod
     def _utc(cls, v: datetime) -> datetime:
-        """Naive timestamps are taken as UTC."""
-        return v.replace(tzinfo=timezone.utc) if v.tzinfo is None else v
+        """Naive timestamps are taken as UTC. The UTC instant must fall in 1970..2999: the limits of the datetime
+        range overflow on conversion (and would be a retryable-looking 500), so they are a plain 422 instead."""
+        v = v.replace(tzinfo=timezone.utc) if v.tzinfo is None else v
+        try:
+            year = v.astimezone(timezone.utc).year
+        except OverflowError:
+            year = -1
+        if not MIN_YEAR <= year <= MAX_YEAR:
+            raise ValueError(f"performed_at must be between years {MIN_YEAR} and {MAX_YEAR} (UTC)")
+        return v
 
 
 class DecisionIn(BaseModel):

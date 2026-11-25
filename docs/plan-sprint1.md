@@ -572,13 +572,14 @@ Errors are `{"detail": {"code": "...", "message": "...", ...extra}}` with the st
  "new_proposals": [ {proposal} ],
  "next": {"seq": 1, "session_key": "B"}}
 ```
-- 409 `seq_conflict` / `seq_gap` (with `expected_seq`), 422 `session_mismatch` / `unknown_slot` / `duplicate_slot` / `uuid_reuse`.
+- 409 `seq_conflict` / `seq_gap` (with `expected_seq`) / `uuid_reuse`, 422 `session_mismatch` / `unknown_slot` / `duplicate_slot`; 422 also for `performed_at` outside the years 1970..2999 (UTC).
+- A replay returns the stored body verbatim: `new_proposals[].status` is as of the original write and may be stale (accepted, held or superseded since). A client must re-GET `/tm-proposals` rather than render proposal status from a replay.
 
 **Proposal object** (everywhere): `{"id": 1, "lift": "squat", "current_tm": 240.0, "proposed_tm": 220.0, "reason": "calibration", "trigger_seq": 0, "detail": {...}, "status": "pending", "created_at": "...", "decided_at": null}`.
 
 **GET /tm-proposals** -> `{"proposals": [ {proposal}, ... ]}` ordered by `id`.
 
-**POST /tm-proposals/{id}/decision** body `{"client_uuid": "...", "decision": "accept" | "hold", "tm": null | 217.5}` -> 200 `{"duplicate": false, "proposal": {proposal}, "tm_applied": 220.0 | null}`. Errors: 404 `proposal_not_found`, 409 `already_decided`, 422 `bad_tm`.
+**POST /tm-proposals/{id}/decision** (`id` is bounded 1..2^63-1, else 422) body `{"client_uuid": "...", "decision": "accept" | "hold", "tm": null | 217.5}` -> 200 `{"duplicate": false, "proposal": {proposal}, "tm_applied": 220.0 | null}`. Errors: 404 `proposal_not_found`, 409 `already_decided`, 422 `bad_tm`.
 
 **GET /tm-history** -> `{"history": [{"id": 1, "lift": "squat", "tm": 240.0, "effective_from_seq": 0, "set_at": "...", "source": "initial", "proposal_id": null}]}` ordered by `id`.
 
@@ -755,7 +756,7 @@ Logging and idempotency:
 - Omitting `seq` logs at the next position. A `minimum: true` session with only main sets still advances the position.
 - POST session B at `seq 1` with deadlift `270 x 6` and press `90 x 9` -> proposals deadlift `315 -> 285` (clamped) and press `105 -> 100`.
 
-Proposals (`test_api_proposals.py`): `GET /tm-proposals` lists four pending after the two sessions above; accept squat (220) -> 200, `tm_applied 220`, `tm_history` gains `(squat, 220, effective_from_seq 2, source accepted)`; hold bench -> status `held`, no history row, TM stays 180; accepting squat again with a new uuid -> 200 `duplicate true`; holding an already accepted proposal -> 409 `already_decided`; replaying the accept uuid -> 200 `duplicate true`, one history row; accept with `tm 217.5` on squat is a 422 `bad_tm` (step 5), `tm 215` is accepted with `source manual`; unknown id -> 404.
+Proposals (`test_api_proposals.py`): `GET /tm-proposals` lists four pending after the two sessions above; accept squat (220) -> 200, `tm_applied 220`, `tm_history` gains `(squat, 220, effective_from_seq 2, source accepted)`; hold bench -> status `held`, no history row, TM stays 180; accepting squat again with a new uuid -> 200 `duplicate true` (returns the originally applied TM; a different manual `tm` on that repeat is ignored, so a client compares `tm_applied`); holding an already accepted proposal -> 409 `already_decided`; replaying the accept uuid -> 200 `duplicate true`, one history row; accept with `tm 217.5` on squat is a 422 `bad_tm` (step 5), `tm 215` is accepted with `source manual`; unknown id -> 404.
 
 The next prescription uses the TM in force: after sessions 0 and 1 are logged and squat 220 and bench 165 are accepted, `GET /sessions/next` (now seq 2 session A, leader wave 2) shows squat work weights `[155, 175, 200]` with supplemental 5x5 at 155 and bench `[115, 132.5, 147.5]` with 5x5 at 115 (squat 220: 70% = 154, 80% = 176, 90% = 198; bench 165: 70% = 115.5, 80% = 132, 90% = 148.5). If bench was held instead, bench shows `[125, 145, 162.5]`.
 
