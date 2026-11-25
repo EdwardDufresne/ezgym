@@ -892,8 +892,12 @@ class Bruteforce:
                 if pick is not None:
                     row[node] = pick
             best.append(row)
-        end = min(best[-1], key=lambda n: best[-1][n])
-        cost = best[-1][end][0]
+        # terminal: the lift ends with the bar stripped, so the last stack's plates all come off (moves += len(stack))
+        def final(n):
+            (c0, *rest), path_ = best[-1][n]
+            return ((c0 + len(n[2]), *rest), path_)
+        end = min(best[-1], key=final)
+        cost = final(end)[0]
         # backtrack: recompute the path by walking nodes whose accumulated (cost, path) matches
         path = [end]
         for i in range(len(layers) - 1, 0, -1):
@@ -944,7 +948,8 @@ def recount(plan, bf, sets, step, max_adjust):
         plates += len(stack)
         prev_stack, prev_w, prev_base = stack, w, bases[i]
     assert plan.total_changes == moves
-    return (moves, avoided, dev, plates)
+    assert plan.strip_moves == len(prev_stack) and plan.total_moves == moves + len(prev_stack)
+    return (moves + len(prev_stack), avoided, dev, plates)             # whole-lift moves: loads + strip
 
 
 def real_session_sets(seq, lift, tm):
@@ -958,7 +963,7 @@ def test_the_oracle_itself_on_the_spec_examples():
     assert Bruteforce.moves((), (F(45), F(10))) == 2 and Bruteforce.moves((F(45), F(10)), ()) == 2
     assert transition_moves(((25.0, 1), (10.0, 1)), ((25.0, 2),)) == 2 and transition_moves(((25.0, 1), (10.0, 1)), ((45.0, 1), (5.0, 1))) == 4
     cost, path = REAL.solve([(95, None), (145, None)], 5)
-    assert cost[0] == 2 and [s for _, s in path][0] == (F(25),)                    # 25 then 25+25, not 25 then 45+5
+    assert cost[0] == 4 and [s for _, s in path][0] == (F(25),)                    # 25, 25+25, strip 2; not 25 then 45+5
     assert REAL.loadable[0] == 45 and REAL.loadable[-1] == 557.5 and all(w % F(5, 2) == 0 for w in REAL.loadable)
 
 
@@ -978,7 +983,7 @@ def test_every_shipped_session_of_the_walk_is_optimal_and_the_payload_is_its_pla
             for s, load in zip(lift["sets"], plan.loads):
                 assert s["weight"] == load.weight and s["plates"]["changes"] == load.changes
                 assert s["plates"]["flags"] == list(load.flags)
-            assert lift["plate_changes"] == plan.total_changes == cost[0]
+            assert lift["plate_changes"] == plan.total_moves == cost[0]
             if [F(str(l.weight)) for l in plan.loads] == [w for w, _ in path]:
                 stacks = [tuple(F(str(pl)) for pl, c in l.per_side for _ in range(c)) for l in plan.loads]
                 assert stacks == [st for _, st in path], (seq, lift["lift"], "biggest-first tie-break")
@@ -1030,7 +1035,7 @@ def test_planner_against_the_oracle_on_random_inventories_and_sequences(seed):
     inv = planner_for(bar, totals, avoid)
     plan = plan_plates([PlateSet(w, e) for w, e in sets_in], inv, step=step, max_adjust=max_adj)
     assert recount(plan, bf, sets_in, step, max_adj) == cost, (seed, sets_in)
-    assert plan.total_changes == cost[0]
+    assert plan.total_moves == cost[0]
     # a fixed set whose weight is not buildable is flagged, and shows the nearest buildable weight (ties lower)
     for load, (w, e) in zip(plan.loads, sets_in):
         if e is None:
@@ -1050,6 +1055,7 @@ def test_the_planner_never_costs_more_than_loading_every_set_from_scratch_or_big
                 stack = REAL.stacks(F(str(w)))[0][1]                                 # canonical biggest-first stack
                 total += Bruteforce.moves(prev, stack)
                 prev = stack
+            total += len(prev)                                                       # strip the last stack
             assert cost[0] <= total
 
 

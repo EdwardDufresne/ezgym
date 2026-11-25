@@ -167,7 +167,8 @@ def side_stacks(weight: float) -> list[tuple]:
 def min_plate_moves(sets: list[dict], lift: str) -> int:
     """Fewest total plate moves for one lift's ordered sets. Fixed sets keep their weight; a warm-up may move to any
     step-multiple within MAX_ADJUST lb of its exact value (never below the bar, only if loadable), and then it must
-    sit strictly above the previous set. The first set is built on the empty bar; the final strip is free."""
+    sit strictly above the previous set. The lift starts on the empty bar (first set costs its plate count) and ends
+    stripped (the last stack's plate count is added), so the total is loads + transitions + strip == 2 x plates added."""
     layers = []
     for s in sets:
         weights = [s["weight"]]
@@ -189,7 +190,7 @@ def min_plate_moves(sets: list[dict], lift: str) -> int:
             if costs:
                 nxt[(w, st)] = min(costs)
         best = nxt
-    return min(best.values())
+    return min(c + len(st) for (w, st), c in best.items())
 
 
 def label_for(s: dict) -> dict | None:

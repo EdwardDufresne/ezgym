@@ -71,7 +71,11 @@ def check_payload(p: dict, seq: int, tms: dict[str, float]) -> None:
             assert g["label"] == o.label_for(w), (g["slot"], "label")
         check_loading(got)
         assert lift["plate_changes"] == o.min_plate_moves(want, name), (name, seq)      # the independent optimum
-        assert lift["plate_changes"] == sum(s["plates"]["changes"] for s in got)
+        last = got[-1]["plates"]["per_side"]
+        assert lift["plate_strip_moves"] == sum(d["count"] for d in last), (name, seq)      # the final strip
+        assert lift["plate_changes"] == sum(s["plates"]["changes"] for s in got) + lift["plate_strip_moves"]
+        added = sum(d["count"] for s in got for d in s["plates"]["added"])
+        assert lift["plate_changes"] == 2 * added, (name, seq)                              # == 2 x plates added
         assert lift["tm"] == tms[name]
         # supplemental sets sit at the first work-set weight
         sup = [s["weight"] for s in got if s["kind"] == "supplemental"]

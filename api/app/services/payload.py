@@ -49,7 +49,8 @@ def _lift_json(program: ProgramConfig, lp: LiftPrescription, inventory: PlateInv
                        "removed": _stack_json(load.removed), "added": _stack_json(load.added),
                        "changes": load.changes, "flags": list(load.flags), "text": format_stack(load.per_side)}})
     return {"lift": lp.lift, "name": lp.name, "tm": lp.tm, "step": lp.step, "sets": sets,
-            "plate_changes": plan.total_changes}
+            # whole-lift plate moves: loads + transitions + the final strip (the lift starts empty and ends stripped)
+            "plate_changes": plan.total_moves, "plate_strip_moves": plan.strip_moves}
 
 
 def _accessory_json(a: AccessoryPrescription) -> dict:

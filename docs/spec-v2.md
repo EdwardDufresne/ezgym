@@ -73,7 +73,9 @@ Cost of a transition per side = (plates removed) + (plates added) under that las
 - Cost = (len(old) - common prefix) + (len(new) - common prefix).
 - Example: 25+10 → 25+25 costs 2; 25+10 → 45+5 costs 4.
 
-The planner searches all loadable plate multisets per weight to minimise total moves across the session's ordered sets for each lift. Ties break by: fewer sets using a 35, then smaller warm-up deviation, then fewer plates on the bar, then biggest-first. This replaces the old "biggest plates first" rule.
+**One rule for the whole lift:** each lift starts on an EMPTY bar and ends with the bar STRIPPED, because Edward clears the bar between lifts to move the hooks. Total moves per lift = (load of the first set, i.e. its plate count) + (the sum of the transitions) + (strip of the last set's stack, i.e. its plate count). Equivalently total moves = 2 × the plates added over the lift. The strip is part of what the planner minimises, not just reported (payload: `plate_changes` is this total, `plate_strip_moves` is the strip part).
+
+The planner searches all loadable plate multisets per weight to minimise total moves (as defined above) across the session's ordered sets for each lift. Ties break by: fewer sets using a 35, then smaller warm-up deviation, then fewer plates on the bar, then biggest-first. This replaces the old "biggest plates first" rule.
 
 - Bar 45 lb. Inventory: 45x6, 35x2, 25x4, 10x4, 5x4, 2.5x4, 1.25x2 (counts are plates total; loading uses pairs).
 - For each set the app shows the per-side stack and the delta from the previous set (add/remove per side).

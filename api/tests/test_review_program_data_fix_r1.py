@@ -738,7 +738,8 @@ def nearest_loadable(w: F) -> F:
 def oracle_plan(sets, step, max_adjust=F(5)):
     """Brute force: minimise (moves, avoided-35 sets, deviation, plates) over every loadable multiset of every
     candidate weight, with the LIFO cost model of the spec. `sets` = [(requested weight, exact or None)].
-    Returns the optimal cost tuple. Written independently of app.plates (own enumeration and own DP)."""
+    Moves = load of the first set + LIFO transitions + strip of the last stack (each lift starts empty and ends
+    stripped). Returns the optimal cost tuple. Written independently of app.plates (own enumeration and own DP)."""
     layers, bases, reqs = [], [], []
     for w, exact in sets:
         base = w if (w - BAR) / 2 in SIDE_STACKS else nearest_loadable(w)
@@ -775,7 +776,8 @@ def oracle_plan(sets, step, max_adjust=F(5)):
             if pick is not None:
                 row[node] = pick
         best.append(row)
-    return min(best[-1].values())
+    # terminal cost: the lift ends with the bar stripped, so the last stack's plates all come off
+    return min((c[0] + len(node[1]), *c[1:]) for node, c in best[-1].items())
 
 
 def spec_sets_for(seq, lift, tm, adjustable_warmups=True):
@@ -797,7 +799,7 @@ def spec_sets_for(seq, lift, tm, adjustable_warmups=True):
 def test_oracle_sanity_examples():
     assert lifo((F(25), F(10)), (F(25), F(25))) == 2
     assert lifo((F(25), F(10)), (F(45), F(5))) == 4
-    assert oracle_plan([(F(95), None), (F(135), None)], 5)[0] == 1 + 2        # load 25; then take it off and put 45 on
+    assert oracle_plan([(F(95), None), (F(135), None)], 5)[0] == 1 + 2 + 1    # load 25; take it off and put 45 on; strip the 45
     assert len(LOADABLE) == len(set(LOADABLE)) and LOADABLE[-1] == BAR + 2 * sum(p * k for p, k in PAIRS.items())
 
 
@@ -820,6 +822,7 @@ def _check_plan_is_valid(plan, sets):
         total += load.changes
         prev = flat
     assert total == plan.total_changes
+    assert plan.strip_moves == len(prev) and plan.total_moves == total + len(prev)
 
 
 @pytest.mark.parametrize("tm_seed", range(6))
@@ -834,7 +837,7 @@ def test_planner_matches_the_brute_force_oracle_on_every_shipped_session(tm_seed
             opt = oracle_plan(sets, STEP[lift])
             plan = _planner_cost(sets, STEP[lift])
             _check_plan_is_valid(plan, sets)
-            assert plan.total_changes == opt[0], (seq, lift, tm, plan.total_changes, opt)
+            assert plan.total_moves == opt[0], (seq, lift, tm, plan.total_moves, opt)
             assert (plan.avoided_sets, round(plan.total_deviation, 6), plan.total_plates) == \
                    (opt[1], round(float(opt[2]), 6), opt[3]), (seq, lift, tm, plan.cost, opt)
             checked += 1
@@ -852,7 +855,7 @@ def test_the_glue_in_the_service_agrees_with_the_oracle_inputs():
             tm = float(half_up(F(rnd.randint(100, 400)), STEP[lift]))
             rx = prescribe_session(prog, {k: (tm if k == lift else float(START_TM[k])) for k in START_TM}, position_for(prog, seq))
             lp = next(x for x in rx.lifts if x.lift == lift)
-            assert plan_lift(prog, lp, inv).total_changes == oracle_plan(spec_sets_for(seq, lift, tm), STEP[lift])[0]
+            assert plan_lift(prog, lp, inv).total_moves == oracle_plan(spec_sets_for(seq, lift, tm), STEP[lift])[0]
 
 
 def test_planner_matches_the_oracle_on_random_sequences():
@@ -877,7 +880,7 @@ def test_planner_matches_the_oracle_on_random_sequences():
         plan = _planner_cost(sets, step)
         _check_plan_is_valid(plan, sets)
         opt = oracle_plan(sets, step)
-        assert plan.total_changes == opt[0], (trial, [(float(a), b and float(b)) for a, b in sets], plan.total_changes, opt)
+        assert plan.total_moves == opt[0], (trial, [(float(a), b and float(b)) for a, b in sets], plan.total_moves, opt)
         assert (plan.avoided_sets, round(plan.total_deviation, 6), plan.total_plates) == (opt[1], round(float(opt[2]), 6), opt[3]), trial
         n_adjusted += any("adjusted" in l.flags for l in plan.loads)
     assert n_adjusted > 0

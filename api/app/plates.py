@@ -5,8 +5,12 @@ stack_for(), nearest_loadable(), format_stack(). Specified in docs/plan-sprint1.
 
 Cost model (spec-v2 "Plates"): plates are stacked last-in-first-out, heaviest innermost. A transition
 costs the plates taken off plus the plates put on once the common inner prefix is kept:
-(len(old) - common) + (len(new) - common). The first set is loaded onto the empty bar; the final strip
-after the last set is not counted.
+(len(old) - common) + (len(new) - common).
+
+Each lift starts on an EMPTY bar and ends with the bar STRIPPED (Edward clears the bar between lifts to move
+the hooks). Total moves per lift = load of the first set (len(first)) + the sum of the transitions + the strip
+of the last set's stack (len(last)); equivalently 2 x the plates added over the lift. The strip is part of the
+DP objective, not just reported.
 """
 from __future__ import annotations
 
@@ -93,15 +97,21 @@ class PlateLoad:
 @dataclass(frozen=True)
 class PlatePlan:
     loads: tuple[PlateLoad, ...]
-    total_changes: int
+    total_changes: int      # loading moves: first load + transitions (sum of PlateLoad.changes); excludes the strip
     avoided_sets: int
     total_deviation: float
     total_plates: int
+    strip_moves: int = 0    # plates taken off to strip the bar after the last set (= plates per side of the last stack)
+
+    @property
+    def total_moves(self) -> int:
+        """Moves over the whole lift: total_changes + strip_moves (== 2 x plates added)."""
+        return self.total_changes + self.strip_moves
 
     @property
     def cost(self) -> tuple[int, int, float, int]:
-        """(total_changes, avoided_sets, total_deviation, total_plates), the DP objective."""
-        return (self.total_changes, self.avoided_sets, self.total_deviation, self.total_plates)
+        """(total_moves, avoided_sets, total_deviation, total_plates), the DP objective."""
+        return (self.total_moves, self.avoided_sets, self.total_deviation, self.total_plates)
 
 
 # ---------------------------------------------------------------- stacks and loadability
@@ -290,15 +300,16 @@ def plan_plates(sets: Sequence[PlateSet], inventory: PlateInventory, *,
 
     Every loadable plate multiset of every weight is searched (per-side counts are floor(count / 2)).
     Plates stack last-in-first-out, heaviest innermost, so a transition costs
-    (len(old) - common prefix) + (len(new) - common prefix); the first set is loaded from the empty bar
-    and the final strip is free. Objective, lexicographic: moves, avoided-plate sets (so 35s are used
+    (len(old) - common prefix) + (len(new) - common prefix). The lift starts on the empty bar (first set costs
+    len(new)) and ends stripped (the last set's len(stack) is added to the cost, inside the DP, so the plan is
+    optimal for loads + transitions + strip). Objective, lexicographic: total moves, avoided-plate sets (so 35s are used
     only where they strictly save moves), deviation from the requested weights, plates on the bar,
     then biggest-first. Equal optima are broken deterministically.
     """
     if step <= 0 or max_adjust < 0:
         raise ValueError("step must be positive and max_adjust non-negative")
     if not sets:
-        return PlatePlan((), 0, 0, 0.0, 0)
+        return PlatePlan((), 0, 0, 0.0, 0, 0)
     fstep, fadj = _fr(step), _fr(max_adjust)
     reqs = [_fr(s.weight) for s in sets]
     bases = [reqs[i] if is_loadable(s.weight, inventory)
@@ -329,7 +340,11 @@ def plan_plates(sets: Sequence[PlateSet], inventory: PlateInventory, *,
             row.append(pick if pick is not None else (None, -1))
         best.append(row)
 
-    idx = min((j for j, r in enumerate(best[-1]) if r[0] is not None), key=lambda j: best[-1][j][0])
+    def final(j: int) -> tuple:  # terminal cost: the strip of the last stack counts as moves
+        c = best[-1][j][0]
+        return (c[0] + len(layers[-1][j].plates), *c[1:])
+
+    idx = min((j for j, r in enumerate(best[-1]) if r[0] is not None), key=final)
     path = [idx]
     for i in range(len(layers) - 1, 0, -1):
         path.append(best[i][path[-1]][1])
@@ -355,4 +370,4 @@ def plan_plates(sets: Sequence[PlateSet], inventory: PlateInventory, *,
     total_dev = sum(abs(layers[i][j].weight - reqs[i]) for i, j in enumerate(path))
     return PlatePlan(tuple(loads), sum(l.changes for l in loads),
                      sum(1 for l in loads if "avoided_plate" in l.flags), float(total_dev),
-                     sum(c for l in loads for _, c in l.per_side))
+                     sum(c for l in loads for _, c in l.per_side), len(prev))

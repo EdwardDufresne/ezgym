@@ -375,10 +375,12 @@ class PlateLoad:
 @dataclass(frozen=True)
 class PlatePlan:
     loads: tuple[PlateLoad, ...]                  # same length and order as the input sets
-    total_changes: int                            # total plate moves
+    total_changes: int                            # loading moves: first load + transitions (sum of PlateLoad.changes); excludes the strip
     avoided_sets: int                             # sets whose stack uses an avoided plate (the 35s)
     total_deviation: float                        # sum |weight - requested| over all sets
     total_plates: int                             # sum of per-side plate counts over all sets
+    strip_moves: int = 0                          # plates taken off to strip the bar after the last set (= plate count of the last stack)
+    # property total_moves = total_changes + strip_moves (== 2 x plates added); cost = (total_moves, avoided_sets, total_deviation, total_plates)
 
 def plan_plates(sets: Sequence[PlateSet], inventory: PlateInventory, *,
                 step: float, max_adjust: float = 5.0) -> PlatePlan
@@ -394,7 +396,7 @@ def transition_moves(old: Stack, new: Stack) -> int                         # LI
 - Per-side target `p = (weight - bar) / 2`. Loading uses pairs: plate `d` can appear at most `count_d // 2` times per side. `weight` is loadable if some multiset of plates sums to `p` (the bar alone, `p = 0`, is loadable). With the real inventory every multiple of 2.5 from 45 to 557.5 is loadable.
 - **Canonical stack** for `p`: among all feasible multisets, the one whose count vector is lexicographically largest when read from the biggest plate down (so 45s first, then 35s, then 25s, ...). `stack_for(..., allow_avoided=False)` excludes avoided plates from the multiset; `allow_avoided=True` allows all. Returns `None` if infeasible. The planner no longer limits itself to canonical stacks; they are only the public helper and the final tie-break order.
 - **Candidate stacks** for a weight: EVERY multiset of the inventory's plate pairs whose sum is `p` (at most `floor(count / 2)` of each plate per side), for example 205 has `[45,25,10]`, `[45,35]`, `[45,25,5,5]`, `[45,25,5,2.5,2.5]` and so on where the pairs allow. A stack is the list of its plates sorted heaviest-first (innermost first).
-- **Plate move** (spec-v2 "Plates", Edward 2026-11-25): plates stack last-in-first-out, heaviest innermost, so changing a plate means taking off everything outside it. The cost of a transition per side is `moves(old, new) = (len(old) - common) + (len(new) - common)`, where `common` is the length of the longest common prefix of the two heaviest-first stacks. `25+10 -> 25+25` costs 2; `25+10 -> 45+5` costs 4; `45+10 -> 45+25+10` costs 3 (the 10 comes off and goes back on). The first set is measured from the empty bar, so it costs `len(new)`. The final strip after the last set is not counted.
+- **Plate move** (spec-v2 "Plates", Edward 2026-11-25): plates stack last-in-first-out, heaviest innermost, so changing a plate means taking off everything outside it. The cost of a transition per side is `moves(old, new) = (len(old) - common) + (len(new) - common)`, where `common` is the length of the longest common prefix of the two heaviest-first stacks. `25+10 -> 25+25` costs 2; `25+10 -> 45+5` costs 4; `45+10 -> 45+25+10` costs 3 (the 10 comes off and goes back on). The first set is measured from the empty bar, so it costs `len(new)`. **The final strip IS counted:** each lift starts empty and ends stripped (Edward clears the bar between lifts to move the hooks), so total moves per lift = first load + transitions + `len(last stack)` = 2 x plates added. `PlatePlan.total_changes` is the loading part, `PlatePlan.strip_moves` the strip, `PlatePlan.total_moves` the sum (the DP objective). Only the plan total includes the strip; no `PlateLoad` field changes.
 - `PlateLoad.changes` is that move count. `removed` and `added` list the plates actually taken off and put on (so `changes == plates in removed + plates in added`); `delta` stays the NET per-plate difference (a plate that comes off and goes back on shows as zero there), and `delta` of set i is still `per_side` of set i minus `per_side` of set i-1.
 
 ### 5.2 Algorithm
@@ -405,7 +407,7 @@ Input is the ordered weights for ONE lift for one session (bar set, warm-ups, wo
 2. **Stack options.** Each weight option expands into ALL its loadable plate multisets (5.1), in biggest-first order (lexicographically largest count vector first); a stack's index in that order is the final tie-break key.
 3. **Admissible transitions.** From the previous chosen weight `pw` (nominal `pn`) to a chosen weight `w` (nominal `n`): allowed iff `w > pw`, or (`w == n` and `pw == pn`). So adjustments never create a tie or a reversal (warm-ups stay strictly increasing), while a plain nominal sequence (even `205 -> 155`, or clamped equal weights) is always allowed. The first set has no predecessor.
 4. **Cost** is a vector summed along the whole path and compared lexicographically:
-   1. `total_changes`: total plate MOVES per side (5.1)
+   1. `total_moves`: total plate MOVES per side over the lift, strip included (5.1); the DP adds `len(stack)` of the last set to every path's cost before taking the minimum
    2. `avoided_sets`: number of sets using an avoided plate (so 35s are used only where they strictly reduce moves; spec: "use 35s only where they reduce plate changes")
    3. `total_deviation`: sum of `|chosen weight - nominal|` (adjustments only when they strictly save a move)
    4. `total_plates`: sum of stack sizes (fewest plates on the bar)
@@ -416,6 +418,8 @@ Input is the ordered weights for ONE lift for one session (bar set, warm-ups, wo
 The 35s rule and the within-5-lb rule are therefore the same mechanism: a costlier-in-the-tie-break option is only chosen when it strictly lowers total moves. Searching all multisets (instead of only the biggest-first stack) is what lets the planner find, for example, `[95, 145]` at 2 moves instead of 4.
 
 ### 5.3 What the glue does (chunk 3)
+
+Per lift the payload carries `plate_changes` (whole-lift moves including the strip, = `plan.total_moves`) and `plate_strip_moves` (the strip part, = `plan.strip_moves`).
 
 `services/payload.py` builds, per lift, `[PlateSet(bar)] + [PlateSet(w, exact=e) for warm-ups] + [PlateSet(w) for work sets] + [PlateSet(w) for supplemental sets]` in prescription order (the bar set is fixed; press and bench, which have no empty-bar set, simply start at the first warm-up), calls `plan_plates(..., step=lift.step, max_adjust=program.warmups.max_adjust)`, and writes the loaded `weight` (not the nominal) into the payload while keeping `nominal_weight`. Each set also carries `label`: `null` or `{"kind": "amrap" | "range", "text": ..., "long_text": ...}` (section 4.4 step 6), e.g. `{"kind": "amrap", "text": "AMRAP @ 2 RIR", "long_text": "As many reps as possible, stop with 2 reps in reserve"}` on the calibration set and Anchor "+" sets, and `{"kind": "range", "text": "3-5 reps", ...}` on the TM-test 100% set. Clients show `text` and reveal `long_text` on tap.
 
@@ -727,42 +731,43 @@ Inventory: bar 45; 45x6, 35x2, 25x4, 10x4, 5x4, 2.5x4, 1.25x2 (pairs 3, 1, 2, 2,
 
 **Fixed sequences** (all sets non-adjustable; `changes` are LIFO plate moves, section 5.1; every value below was also recomputed with a standalone brute-force script, `itertools` over all multisets plus a plain Viterbi, not with the planner):
 1. `[155, 180, 205]`: stacks `[45,10]`, `[45,10,10,2.5]`, `[45,35]`; removed `-`, `-`, `10 10 2.5`; added `45 10`, `10 2.5`, `35`; `changes` 2, 2, 4; `total_changes == 8`, `avoided_sets == 1`. `45+25+10` for the 205 would cost 5, so the 35 stack wins. Net `delta`s: `+45 +10`, `+10 +2.5`, `+35 -10 -10 -2.5`.
-2. `[117.5]` alone: `[35, 1.25]`, `changes == 2` (2 plates beats 3), flag `avoided_plate`, `avoided_sets == 1`.
-3. `[135, 117.5]`: `[45]` then `[35, 1.25]`; moves 1 and 3; `total_changes == 4`, `avoided_sets == 1` (the default stack `[25,10,1.25]` would cost 4 for the second set, 5 total).
-4. `[95, 117.5]`: `[25]` then `[25,10,1.25]`; moves 1 and 2; `total_changes == 3`, `avoided_sets == 0` (the 35 variant costs 3 for the second set).
-5. `[155, 155, 155]`: moves 2, 0, 0; `total_changes == 2`.
-6. `[155]` alone costs 2 (the strip afterwards is free); `[155, 45]` costs 4 (stripping to the bar mid-lift counts).
-7. Spec examples (`transition_moves`): `25+10 -> 25+25 == 2`, `25+10 -> 45+5 == 4`, `45+10 -> 45+25+10 == 3`. With an inventory without 35s, `[115, 145]` loads `[25,10]` then `[25,25]` (removed `10`, added `25`), not `[45,5]`; `total_changes == 4`.
-8. Global minimum: for `[80, 90, 137.5]`, `[95, 145]`, `[115, 145, 175]` and `[100, 145]` the planner equals a brute-force minimum over every multiset; for `[95, 145]` that is 2 (`25` then `25+25`) where the biggest-first stacks `25`, `45+5` cost 4.
+2. `[117.5]` alone: `[35, 1.25]`, `changes == 2` (2 plates beats 3), flag `avoided_plate`, `avoided_sets == 1`; `strip_moves == 2`, `total_moves == 4`.
+3. `[135, 117.5]`: `[45]` then `[35, 1.25]`; moves 1 and 3; `total_changes == 4`, `strip_moves == 2`, `total_moves == 6`, `avoided_sets == 1` (the default stack `[25,10,1.25]` would cost 4 for the second set and 3 to strip: 8 in all).
+4. `[95, 117.5]`: `[25]` then `[25,10,1.25]`; moves 1 and 2; `total_changes == 3`, `strip_moves == 3`, `total_moves == 6`, `avoided_sets == 0` (the 35 variant also totals 6, 1 + 3 + strip 2, so the tie-break keeps the 35 off).
+5. `[155, 155, 155]`: moves 2, 0, 0; `total_changes == 2`, `strip_moves == 2`, `total_moves == 4`.
+6. `[155]` alone: 2 to load + 2 to strip = `total_moves == 4`; `[155, 45]`: 4 (stripping to the bar mid-lift counts, and the lift already ends on the bar so the final strip is 0).
+6b. The strip changes plans: `[172.5, 270, 287.5]` loads `[45,10,5,2.5,1.25]`, `[45,45,10,10,2.5]`, `[45,45,25,5,1.25]` for 5 + 8 + 6 = 19 loading moves + 5 strip = 24; the stacks that minimise loading alone (starting `35+25+2.5+1.25`) cost 26 once stripped.
+7. Spec examples (`transition_moves`): `25+10 -> 25+25 == 2`, `25+10 -> 45+5 == 4`, `45+10 -> 45+25+10 == 3`. With an inventory without 35s, `[115, 145]` loads `[25,10]` then `[25,25]` (removed `10`, added `25`), not `[45,5]`; `total_changes == 4`, `total_moves == 6`.
+8. Global minimum: for `[80, 90, 137.5]`, `[95, 145]`, `[115, 145, 175]` and `[100, 145]` the planner equals a brute-force minimum over every multiset; for `[95, 145]` that is 4 with the strip (`25` then `25+25`: 1 + 1 + 2) where the biggest-first stacks `25`, `45+5` cost 6 (1 + 3 + 2).
 9. Tie-breaks: `[145]` alone loads `[45,5]` rather than `[25,25]` (same moves and plates, biggest-first wins).
 
-**Adjustable warm-up** (step 5, `max_adjust` 5): `[PlateSet(45), PlateSet(100, exact=99), PlateSet(135)]` -> loaded weights `[45, 95, 135]`, stacks `[]`, `[25]`, `[45]`; net deltas none, `+25`, `-25 +45`; moves 0, 1, 2; `total_changes == 3` (the nominal path 45, 100, 135 costs 5), `total_deviation == 5`, flags `adjusted` on the middle set. With `max_adjust=0` the result is `[45, 100, 135]` with `total_changes == 5`. A plan never produces non-increasing adjusted weights (property test: for random warm-up sequences the adjusted weights are strictly increasing and each within `max_adjust` of `exact`).
+**Adjustable warm-up** (step 5, `max_adjust` 5): `[PlateSet(45), PlateSet(100, exact=99), PlateSet(135)]` -> loaded weights `[45, 95, 135]`, stacks `[]`, `[25]`, `[45]`; net deltas none, `+25`, `-25 +45`; moves 0, 1, 2; `total_changes == 3`, `strip_moves == 1`, `total_moves == 4` (the nominal path 45, 100, 135 costs 5 + 1 = 6), `total_deviation == 5`, flags `adjusted` on the middle set. With `max_adjust=0` the result is `[45, 100, 135]` with `total_changes == 5`, `total_moves == 6`. A plan never produces non-increasing adjusted weights (property test: for random warm-up sequences the adjusted weights are strictly increasing and each within `max_adjust` of `exact`).
 
 **Full sessions** (inputs from the section 7.1 prescriptions; warm-ups adjustable, everything else fixed; `max_adjust` 5). Squat leader wave 1 has two tied optima (145 as `25+25` or `45+5`), deadlift leader wave 1 a unique one:
 
 - Squat TM 240, leader wave 1, sets `[45, 95*, 120*, 145*, 155, 180, 205, 155 x5]` (`*` = adjustable, exact 96 / 120 / 144):
-  loaded weights `[45, 95, 115, 145, 155, 180, 205, 155x5]`; cost `total_changes == 16`, `avoided_sets == 1` (the 205 as `45+35`), `total_deviation == 5` (only 120 moved to 115), `total_plates == 23`. The planner's deterministic pick: stacks `[]`, `[25]`, `[25,10]`, `[45,5]`, `[45,10]`, `[45,10,10,2.5]`, `[45,35]`, `[45,10]` x5; per-set moves `0, 1, 1, 4, 2, 2, 4, 2, 0, 0, 0, 0`. The same session with no adjusting costs 18.
+  loaded weights `[45, 95, 115, 145, 155, 180, 205, 155x5]`; cost `total_moves == 18` (`total_changes == 16` loading + `strip_moves == 2` for the last `45+10`), `avoided_sets == 1` (the 205 as `45+35`), `total_deviation == 5` (only 120 moved to 115), `total_plates == 23`. The planner's deterministic pick: stacks `[]`, `[25]`, `[25,10]`, `[45,5]`, `[45,10]`, `[45,10,10,2.5]`, `[45,35]`, `[45,10]` x5; per-set moves `0, 1, 1, 4, 2, 2, 4, 2, 0, 0, 0, 0`. The same session with no adjusting costs 20 (18 loading + 2 strip).
 - Deadlift TM 315, leader wave 1, sets `[45, 125*, 160*, 190*, 205, 235, 270, 205 x5]` (exact 126 / 157.5 / 189):
-  loaded weights `[45, 125, 155, 185, 205, 235, 270, 205x5]`; stacks `[]`, `[35,5]`, `[45,10]`, `[45,25]`, `[45,25,10]`, `[45,25,25]`, `[45,25,25,10,5,2.5]`, `[45,25,10]` x5; per-set moves `0, 2, 4, 2, 1, 2, 3, 5, 0, 0, 0, 0`; `total_changes == 19`, `avoided_sets == 1`, `total_deviation == 10`, `total_plates == 33`. Without adjusting it costs 23.
+  loaded weights `[45, 125, 155, 185, 205, 235, 270, 205x5]`; stacks `[]`, `[35,5]`, `[45,10]`, `[45,25]`, `[45,25,10]`, `[45,25,25]`, `[45,25,25,10,5,2.5]`, `[45,25,10]` x5; per-set moves `0, 2, 4, 2, 1, 2, 3, 5, 0, 0, 0, 0`; `total_moves == 22` (`total_changes == 19` + `strip_moves == 3` for the last `45+25+10`), `avoided_sets == 1`, `total_deviation == 10`, `total_plates == 33`. Without adjusting it costs 26 (23 + 3).
 
-Cost vectors for the remaining sessions (`total_changes, avoided_sets, total_deviation, total_plates`; assert these, not the stacks, because most optima are not unique):
+Cost vectors for the remaining sessions (`total_moves` including the strip, `avoided_sets, total_deviation, total_plates`; assert these, not the stacks, because most optima are not unique):
 
 | Lift | Session | Cost vector |
 |---|---|---|
-| Squat | leader wave 1 | 16, 1, 5, 23 |
-| Squat | anchor wave 3 (warm-ups, 180/205/230, 3x5 at 180) | 22, 1, 5, 26 |
-| Squat | deload and TM test (same weights) | 17, 4, 5, 20 |
-| Bench | leader wave 1 (no bar set) | 19, 0, 10, 32 |
-| Bench | anchor wave 3 (135/152.5/170, 3x5 at 135) | 21, 0, 10, 17 |
-| Bench | deload and TM test | 21, 0, 10, 20 |
-| Deadlift | leader wave 1 | 19, 1, 10, 33 |
-| Deadlift | anchor wave 3 (235/270/300, 3x5 at 235) | 23, 1, 10, 32 |
-| Deadlift | deload and TM test | 25, 1, 10, 22 |
-| Press | leader wave 1 (no bar set) | 14, 0, 5, 20 |
-| Press | anchor wave 3 (80/90/100, 3x5 at 80) | 17, 0, 5, 21 |
-| Press | deload and TM test | 10, 0, 5, 14 |
+| Squat | leader wave 1 | 18, 1, 5, 23 |
+| Squat | anchor wave 3 (warm-ups, 180/205/230, 3x5 at 180) | 26, 1, 5, 26 |
+| Squat | deload and TM test (same weights) | 22, 4, 5, 20 |
+| Bench | leader wave 1 (no bar set) | 22, 0, 10, 32 |
+| Bench | anchor wave 3 (135/152.5/170, 3x5 at 135) | 22, 0, 10, 17 |
+| Bench | deload and TM test | 26, 0, 10, 18 |
+| Deadlift | leader wave 1 | 22, 1, 10, 33 |
+| Deadlift | anchor wave 3 (235/270/300, 3x5 at 235) | 26, 1, 10, 32 |
+| Deadlift | deload and TM test | 28, 1, 10, 22 |
+| Press | leader wave 1 (no bar set) | 16, 0, 5, 20 |
+| Press | anchor wave 3 (80/90/100, 3x5 at 80) | 20, 0, 5, 21 |
+| Press | deload and TM test | 14, 0, 5, 10 |
 
-Before and after (LIFO plate moves per lift summed over the 11 sessions of one macro cycle at the starting TMs, 22 sessions in all; "before" is the earlier biggest-first planner, its plans re-costed under the LIFO rule): squat 252 -> 199, bench 254 -> 225, deadlift 323 -> 260, press 190 -> 152; total 1019 -> 836 (-18%). Every one of the 44 lift-sessions was cross-checked against the independent script.
+Before and after (plate moves per lift summed over the 11 sessions of one macro cycle at the starting TMs, 22 sessions in all). Before (final strip free, optimum under that rule): squat 199, bench 225, deadlift 260, press 152; total 836. After (strip counted, optimum under the new rule): squat 236, bench 256, deadlift 296, press 184; total 972 (the +136 is the strip: the old plans end with 136 plates to strip over the cycle). The old plans re-costed with their strip also come to 236 / 256 / 296 / 184, so at the starting TMs the new objective picks different stacks in 4 of the 44 lift-sessions (the new plans carry 130 plates to strip and pay 6 more moves loading) but leaves the cycle totals unchanged; at other weights it can also lower the total (see 6b). All figures come from a standalone brute-force script (`itertools` over every loadable multiset plus a plain Viterbi with the strip in the terminal cost) that imports nothing from `app`, and every one of the 44 lift-sessions agrees with the planner.
 
 Invariants (property tests over random inputs and these sessions): `delta` of set i equals `per_side` of set i minus `per_side` of set i-1 (net) and cumulative deltas reproduce `per_side`; taking `removed` off the outside of set i-1's heaviest-first stack and putting `added` on gives set i's stack, the first removed plate differs from the first added plate, and `changes` is their total count and equals `transition_moves`; each `weight == bar + 2 * sum(plate * count)`; no plate count exceeds `inventory.pairs`; stacks are sorted biggest plate first; `plan_plates` is deterministic; sum of `changes` equals `total_changes`; every `weight >= bar`; `total_changes` equals an independent brute-force minimum over all multisets for fixed weights and never exceeds the cost of the biggest-first stacks.
 
@@ -804,7 +809,7 @@ Each is implemented as stated and is a config or small code change to reverse.
 2. **Clamp window is [-10% rounded to nearest, +10% rounded down]**: squat 240 -> 215..260, bench 180 -> 162.5..197.5. The low end is the same value the fail rule proposes, so the spec's "5 reps -> 215" is reachable (a strict grid-inside-the-window rule would give 220); the high end never exceeds +10% (squat 14 reps: 267 -> capped at 264 -> 260). If you would rather have a strict window on both sides, change `lo` in `propose_calibration` to `ceil_to_step`.
 3. **"Rounded up to 5 lb off the exact value"** is read as: a warm-up may be loaded anywhere within 5 lb of its exact percentage (either direction, on the lift's step grid) if that lowers total plate moves for the lift's session, never creating ties or reversals with neighbouring sets. This can move 90 to 95 on bench or 120 to 115 on squat.
 4. **35s are an avoid-by-default plate** (`avoid_by_default` in config), used only where they strictly reduce plate moves (the cost vector ranks `avoided_sets` right after moves). A 35s stack may therefore appear for one block of sets and not another at the same weight.
-4b. **Plate cost is LIFO moves** (spec-v2 "Plates", Edward 2026-11-25): heaviest innermost, lightest outermost, and changing a plate means taking off everything outside it; the planner searches every loadable multiset per weight. This supersedes "biggest plates first" as a hard rule (it survives as the last tie-break), so a lighter stack such as `25+25` can beat `45+5` when it is cheaper to reach. The final strip after the last set is not counted, and `delta` stays the net per-plate difference while `removed`/`added` carry the real moves.
+4b. **Plate cost is LIFO moves** (spec-v2 "Plates", Edward 2026-11-25): heaviest innermost, lightest outermost, and changing a plate means taking off everything outside it; the planner searches every loadable multiset per weight. This supersedes "biggest plates first" as a hard rule (it survives as the last tie-break), so a lighter stack such as `25+25` can beat `45+5` when it is cheaper to reach. The lift starts on the empty bar and ends stripped (Edward clears the bar between lifts to move the hooks), so the final strip of the last stack IS counted (total moves = loads + transitions + strip = 2 x plates added), and `delta` stays the net per-plate difference while `removed`/`added` carry the real moves.
 5. **Position is the count of completed sessions**, strictly A, B, A, B. Doing B first or skipping a session is not modelled; a missed day simply shifts everything.
 6. **TM decisions never block training.** The next session is prescribed with the TM in force; the client is expected to nag when `pending_proposal_count > 0`. A new proposal for a lift supersedes its undecided older one.
 7. **Slots are strict.** The client may not log sets that were not prescribed (no ad-hoc extra sets) in sprint 1; extra accessory sets beyond the prescribed count are rejected too.

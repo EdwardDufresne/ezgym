@@ -5,7 +5,8 @@ integer quarter-pound units, a plain memoised recursion over (set, weight option
 the planner's helpers other than the public interface under test. Cost rules used by the oracle:
 
 * stacks are heaviest-first, transition cost = (len(old) - common prefix) + (len(new) - common prefix);
-* the first set costs len(new) from the empty bar, the final strip after the last set is free;
+* the first set costs len(new) from the empty bar, and the final strip of the last stack to the empty bar
+  costs len(last) (each lift starts empty and ends stripped); total moves == 2 x plates added;
 * options per set: the nominal weight (nearest loadable, ties lower), plus for adjustable warm-ups every
   multiple of the step within max_adjust of the exact value that is >= bar and loadable;
 * a transition is legal if the new weight is above the old one, or both sets sit at their nominal weight;
@@ -92,7 +93,7 @@ class Oracle:
         def go(i, w, st):
             o = own(i, w, st)
             if i == len(layers) - 1:
-                return o
+                return (len(st),) + o[1:]          # terminal: strip the last stack
             res = None
             for w2, st2 in layers[i + 1][2]:
                 if not (w2 > w or (w2 == layers[i + 1][0] and w == layers[i][0])):
@@ -127,7 +128,7 @@ LIFTS = ("squat", "bench", "deadlift", "press")
 
 
 def planner_cost(plan):
-    return (plan.total_changes, plan.avoided_sets, round(plan.total_deviation * Q), plan.total_plates)
+    return (plan.total_moves, plan.avoided_sets, round(plan.total_deviation * Q), plan.total_plates)
 
 
 def flat(per_side):
@@ -167,6 +168,8 @@ def check_plan(plan, sets, inv, orc, step, max_adjust):
         moves += c
         prev = st
     assert plan.total_changes == moves
+    assert plan.strip_moves == len(prev) and plan.total_moves == moves + len(prev)
+    assert plan.total_moves == 2 * sum(n for l in plan.loads for _, n in l.added)
     assert plan.total_plates == sum(len(flat(l.per_side)) for l in plan.loads)
     assert plan.avoided_sets == sum(any(u(p) in orc.avoid for p, _ in l.per_side) for l in plan.loads)
     ws = [l.weight for l in plan.loads]
@@ -213,17 +216,21 @@ def test_spec_example_through_the_planner_25_10_to_25_25():
     p = plan_plates([PlateSet(115), PlateSet(145)], NO35, step=5)
     assert [format_stack(l.per_side) for l in p.loads] == ["25 + 10", "25 + 25"]
     assert [l.changes for l in p.loads] == [2, 2] and p.total_changes == 4
-    # costing the biggest-first alternative by hand: 2 + (2 + 2) = 6
-    assert OR_NO35.best([(115, None), (145, None)], 5, order="moves") == (4,)
+    assert p.strip_moves == 2 and p.total_moves == 6          # 2 + 2 loading, then 25+25 comes off
+    # costing the biggest-first alternative by hand: 2 + (2 + 2) + strip 2 = 8
+    assert OR_NO35.best([(115, None), (145, None)], 5, order="moves") == (6,)
     assert transition_moves(p.loads[0].per_side, ((45.0, 1), (5.0, 1))) == 4
 
 
-def test_first_set_costs_its_plate_count_and_final_strip_is_free():
-    assert plan_plates([PlateSet(155)], INV, step=5).total_changes == 2
-    assert plan_plates([PlateSet(45)], INV, step=5).total_changes == 0
-    # stripping to the bar in the MIDDLE counts, at the end it does not
-    assert plan_plates([PlateSet(155), PlateSet(45)], INV, step=5).total_changes == 4
-    assert plan_plates([PlateSet(45), PlateSet(155)], INV, step=5).total_changes == 2
+def test_first_set_costs_its_plate_count_and_the_final_strip_is_counted():
+    one = plan_plates([PlateSet(155)], INV, step=5)
+    assert (one.total_changes, one.strip_moves, one.total_moves) == (2, 2, 4)
+    assert plan_plates([PlateSet(45)], INV, step=5).total_moves == 0
+    # stripping to the bar in the MIDDLE counts, and so does the strip at the end (empty already here: free)
+    assert plan_plates([PlateSet(155), PlateSet(45)], INV, step=5).total_moves == 4
+    assert plan_plates([PlateSet(45), PlateSet(155)], INV, step=5).total_moves == 4      # 2 on, 2 off
+    p = plan_plates([PlateSet(155), PlateSet(155)], INV, step=5)
+    assert p.total_moves == 2 * sum(n for l in p.loads for _, n in l.added) == 4
 
 
 # --------------------------------------------------------------------------- global minimum vs oracle
@@ -235,7 +242,7 @@ def test_every_shipped_session_at_starting_tms_is_minimal_and_valid():
             plan = plan_plates(sets, INV, step=lp.step, max_adjust=5.0)
             oin = session_oracle_input(lp)
             assert planner_cost(plan) == OR.best(oin, lp.step), (seq, lp.lift)
-            assert plan.total_changes == OR.best(oin, lp.step, order="moves")[0]
+            assert plan.total_moves == OR.best(oin, lp.step, order="moves")[0]
             check_plan(plan, sets, INV, OR, lp.step, 5.0)
 
 
@@ -254,16 +261,16 @@ def test_shipped_sessions_at_other_tms_match_oracle(tms):
             check_plan(plan, sets, INV, OR, lp.step, 5.0)
 
 
-def test_shipped_program_totals_are_199_225_260_152():
+def test_shipped_program_totals_are_236_256_296_184():
     """Moves per lift over one 11-session cycle, from the oracle's own minimum (not the planner's report)."""
     tms = {"squat": 240.0, "bench": 180.0, "deadlift": 315.0, "press": 105.0}
     inv = plate_inventory(PROGRAM)
     got, want = dict.fromkeys(LIFTS, 0), dict.fromkeys(LIFTS, 0)
     for seq in range(22):
         for lp in prescribe_session(PROGRAM, tms, position_for(PROGRAM, seq)).lifts:
-            got[lp.lift] += plan_lift(PROGRAM, lp, inv).total_changes
+            got[lp.lift] += plan_lift(PROGRAM, lp, inv).total_moves
             want[lp.lift] += OR.best(session_oracle_input(lp), lp.step, order="moves")[0]
-    assert got == want == {"squat": 199, "bench": 225, "deadlift": 260, "press": 152}
+    assert got == want == {"squat": 236, "bench": 256, "deadlift": 296, "press": 184}
 
 
 def test_random_fixed_sequences_match_oracle_with_shipped_inventory():
@@ -323,7 +330,7 @@ def test_without_avoided_plates_ties_break_on_fewest_plates():
         ws = [45 + 2.5 * rng.randint(0, 120) for _ in range(rng.randint(1, 8))]
         plan = plan_plates([PlateSet(w) for w in ws], NO35, step=5)
         want = OR_NO35.best([(w, None) for w in ws], 5, order="plates")
-        assert (plan.total_changes, plan.total_plates) == want, ws
+        assert (plan.total_moves, plan.total_plates) == want, ws
 
 
 def test_biggest_first_breaks_the_last_tie():

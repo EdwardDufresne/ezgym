@@ -1,7 +1,10 @@
 """Chunk 2: plate engine tests. Expected values are the hand-computed ones in plan section 7.2.
 
-Cost model: last-in-first-out plate MOVES (spec-v2 "Plates"). Session cost vectors were recomputed with a
-standalone brute-force script (itertools over every loadable multiset, plain Viterbi), not the planner.
+Cost model: last-in-first-out plate MOVES (spec-v2 "Plates"). Each lift starts on the empty bar and ends
+stripped, so a lift costs loads + transitions + the strip of the last stack (`total_moves`; `total_changes` is the
+loads + transitions part, `strip_moves` the strip). Session cost vectors were recomputed with a standalone
+brute-force script (itertools over every loadable multiset, plain Viterbi, strip in the terminal cost) that
+imports nothing from app.
 """
 import random
 from fractions import Fraction
@@ -115,6 +118,40 @@ def test_sequence_155_180_205():
     assert [l.changes for l in p.loads] == [2, 2, 4]
     assert p.total_changes == 8 and p.avoided_sets == 1
     assert [l.flags for l in p.loads] == [(), (), ("avoided_plate",)]
+
+
+def test_final_strip_is_counted_in_the_objective():
+    """Each lift ends with the bar stripped, so the last stack's plates count. Minimising loads + transitions
+    alone picks 35+25+... stacks (26 moves with the strip); counting the strip finds 24 (hand count below)."""
+    p = plan([172.5, 270, 287.5])
+    assert [l.per_side for l in p.loads] == [
+        S((45, 1), (10, 1), (5, 1), (2.5, 1), (1.25, 1)),
+        S((45, 2), (10, 2), (2.5, 1)),
+        S((45, 2), (25, 1), (5, 1), (1.25, 1))]
+    # load 5; 45+10+5+2.5+1.25 -> 45+45+10+10+2.5 = 4 off + 4 on = 8; -> 45+45+25+5+1.25 = 3 + 3 = 6
+    assert [l.changes for l in p.loads] == [5, 8, 6]
+    assert p.total_changes == 19 and p.strip_moves == 5 and p.total_moves == 24
+    assert p.cost[0] == 24
+    # the stacks that minimise loads + transitions alone (strip ignored), flat heaviest-first
+    old = [(35, 25, 2.5, 1.25), (35, 25, 25, 10, 10, 5, 2.5), (35, 25, 25, 10, 10, 5, 5, 2.5, 2.5, 1.25)]
+    seq = [()] + old + [()]
+
+    def lifo(x, y):
+        k = next((i for i, (u, v) in enumerate(zip(x, y)) if u != v), min(len(x), len(y)))
+        return len(x) + len(y) - 2 * k
+    assert sum(lifo(x, y) for x, y in zip(seq, seq[1:])) == 26
+
+
+def test_total_moves_is_twice_the_plates_added():
+    p = plan([155, 180, 205, 155])
+    added = sum(n for l in p.loads for _, n in l.added)
+    assert p.total_moves == 2 * added == p.total_changes + p.strip_moves
+    assert p.strip_moves == sum(n for _, n in p.loads[-1].per_side)
+
+
+def test_strip_of_a_bar_only_lift_is_free():
+    p = plan([45, 45])
+    assert p.strip_moves == 0 and p.total_moves == 0
 
 
 def test_single_117_5_uses_35():
@@ -240,12 +277,12 @@ def test_squat_leader_wave1_plan():
     sets = session(240, 5, True, [155, 180, 205], 155, 5)
     p = run(sets, 5)
     assert [l.weight for l in p.loads] == [45, 95, 115, 145, 155, 180, 205] + [155] * 5
-    assert p.cost == (16, 1, 5, 23)
-    assert sum(l.changes for l in p.loads) == 16
+    assert p.cost == (18, 1, 5, 23)          # 16 loading moves + 2 to strip the last 45+10
+    assert sum(l.changes for l in p.loads) == p.total_changes == 16 and p.strip_moves == 2
     assert [l.flags for l in p.loads if "adjusted" in l.flags] == [("adjusted",)]
     assert p.loads[2].requested == 120 and p.loads[2].flags == ("adjusted",)
-    # without adjusting the warm-ups the same session costs 18
-    assert plan_plates(sets, INV, step=5, max_adjust=0).total_changes == 18
+    # without adjusting the warm-ups the same session costs 18 loading moves, 20 with the strip
+    assert plan_plates(sets, INV, step=5, max_adjust=0).total_moves == 20
 
 
 def test_deadlift_leader_wave1_exact_plan():
@@ -258,8 +295,9 @@ def test_deadlift_leader_wave1_exact_plan():
         S((45, 1), (25, 1), (10, 1)), S((45, 1), (25, 2)),
         S((45, 1), (25, 2), (10, 1), (5, 1), (2.5, 1))] + [S((45, 1), (25, 1), (10, 1))] * 5
     assert [l.changes for l in p.loads] == [0, 2, 4, 2, 1, 2, 3, 5, 0, 0, 0, 0]
-    assert p.cost == (19, 1, 10, 33)
-    assert plan_plates(sets, INV, step=5, max_adjust=0).total_changes == 23
+    assert p.cost == (22, 1, 10, 33)         # 19 loading moves + 3 to strip the last 45+25+10
+    assert p.total_changes == 19 and p.strip_moves == 3
+    assert plan_plates(sets, INV, step=5, max_adjust=0).total_moves == 26      # 23 loading + 3 strip
 
 
 SQ_DELOAD = [170, 190, 215, 240]
@@ -269,18 +307,18 @@ OHP_DELOAD = [72.5, 85, 95, 105]
 
 
 @pytest.mark.parametrize("name,sets,step,cost", [
-    ("squat leader w1", session(240, 5, True, [155, 180, 205], 155, 5), 5, (16, 1, 5, 23)),
-    ("squat anchor w3", session(240, 5, True, [180, 205, 230], 180, 3), 5, (22, 1, 5, 26)),
-    ("squat deload/test", session(240, 5, True, SQ_DELOAD), 5, (17, 4, 5, 20)),
-    ("bench leader w1", session(180, 2.5, False, [117.5, 135, 152.5], 117.5, 5), 2.5, (19, 0, 10, 32)),
-    ("bench anchor w3", session(180, 2.5, False, [135, 152.5, 170], 135, 3), 2.5, (21, 0, 10, 17)),
-    ("bench deload/test", session(180, 2.5, False, BP_DELOAD), 2.5, (21, 0, 10, 20)),
-    ("deadlift leader w1", session(315, 5, True, [205, 235, 270], 205, 5), 5, (19, 1, 10, 33)),
-    ("deadlift anchor w3", session(315, 5, True, [235, 270, 300], 235, 3), 5, (23, 1, 10, 32)),
-    ("deadlift deload/test", session(315, 5, True, DL_DELOAD), 5, (25, 1, 10, 22)),
-    ("press leader w1", session(105, 2.5, False, [67.5, 80, 90], 67.5, 5), 2.5, (14, 0, 5, 20)),
-    ("press anchor w3", session(105, 2.5, False, [80, 90, 100], 80, 3), 2.5, (17, 0, 5, 21)),
-    ("press deload/test", session(105, 2.5, False, OHP_DELOAD), 2.5, (10, 0, 5, 14)),
+    ("squat leader w1", session(240, 5, True, [155, 180, 205], 155, 5), 5, (18, 1, 5, 23)),
+    ("squat anchor w3", session(240, 5, True, [180, 205, 230], 180, 3), 5, (26, 1, 5, 26)),
+    ("squat deload/test", session(240, 5, True, SQ_DELOAD), 5, (22, 4, 5, 20)),
+    ("bench leader w1", session(180, 2.5, False, [117.5, 135, 152.5], 117.5, 5), 2.5, (22, 0, 10, 32)),
+    ("bench anchor w3", session(180, 2.5, False, [135, 152.5, 170], 135, 3), 2.5, (22, 0, 10, 17)),
+    ("bench deload/test", session(180, 2.5, False, BP_DELOAD), 2.5, (26, 0, 10, 18)),
+    ("deadlift leader w1", session(315, 5, True, [205, 235, 270], 205, 5), 5, (22, 1, 10, 33)),
+    ("deadlift anchor w3", session(315, 5, True, [235, 270, 300], 235, 3), 5, (26, 1, 10, 32)),
+    ("deadlift deload/test", session(315, 5, True, DL_DELOAD), 5, (28, 1, 10, 22)),
+    ("press leader w1", session(105, 2.5, False, [67.5, 80, 90], 67.5, 5), 2.5, (16, 0, 5, 20)),
+    ("press anchor w3", session(105, 2.5, False, [80, 90, 100], 80, 3), 2.5, (20, 0, 5, 21)),
+    ("press deload/test", session(105, 2.5, False, OHP_DELOAD), 2.5, (14, 0, 5, 10)),
 ])
 def test_session_cost_vectors(name, sets, step, cost):
     assert run(sets, step).cost == cost, name
