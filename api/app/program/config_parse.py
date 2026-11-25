@@ -132,8 +132,9 @@ def _plates(t: Mapping[str, Any]) -> PlatesConfig:
 def _calibration(t: Mapping[str, Any]) -> CalibrationConfig:
     def f(key: str, minimum: int | None = None, maximum: int | None = None) -> int:
         return _int(_get(t, key, "calibration"), f"calibration.{key}", minimum=minimum, maximum=maximum)
+    rir = f("rir", 0, 10) if "rir" in t else 2
     return CalibrationConfig(sessions=f("sessions", 0), tm_pct_of_e1rm=f("tm_pct_of_e1rm", 1, MAX_PCT), clamp_pct=f("clamp_pct", 0, 100),
-                             min_reps=f("min_reps", 0), fail_adjust_pct=f("fail_adjust_pct"))
+                             min_reps=f("min_reps", 0), fail_adjust_pct=f("fail_adjust_pct"), rir=rir)
 
 
 def _work_set(s: Mapping[str, Any], path: str) -> WorkSetSpec:

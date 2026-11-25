@@ -47,8 +47,8 @@ class Model:
     def all_tms(self, seq):
         return {l: self.tm_at(l, seq) for l in START_TMS}
 
-    def derive(self, seq, tops):
-        """tops: lift -> (weight, reps) of the logged top set (weight > 0)."""
+    def derive(self, seq, tops, presc):
+        """tops: lift -> (weight, reps) of the logged top set (weight > 0); presc: lift -> prescribed (loaded) weight."""
         pos = oracle_position(seq)
         tms = self.all_tms(seq)
         lifts = SESSION_LIFTS[pos["session_key"]]
@@ -62,8 +62,8 @@ class Model:
                 if reps < 5:
                     prop = rhu(tm * 90 / 100, step)
                 else:
-                    raw = F(str(w)) * (1 + F(reps, 30)) * 85 / 100
-                    lo, hi = ceil_step(tm * 90 / 100, step), floor_step(tm * 110 / 100, step)
+                    raw = F(str(w)) * (1 + F(reps + 2, 30)) * 85 / 100          # RIR-adjusted: reps + 2
+                    lo, hi = rhu(tm * 90 / 100, step), floor_step(tm * 110 / 100, step)
                     prop = min(max(rhu(raw, step), lo), hi)
                 if prop != tm:
                     out.append((lift, tm, prop, "calibration"))
@@ -71,13 +71,13 @@ class Model:
             out += [(l, tms[l], tms[l] + INC[l], "cycle_end") for l in START_TMS]
         if pos["kind"] == "tm_test":
             for lift in lifts:
-                if lift in tops and tops[lift][1] < 3:
+                if lift in tops and (tops[lift][1] < 3 or F(str(tops[lift][0])) < F(str(presc[lift]))):
                     out.append((lift, tms[lift], rhu(tms[lift] * 90 / 100, STEP[lift]), "tm_test_fail"))
         return out
 
-    def log(self, seq, tops):
+    def log(self, seq, tops, presc):
         new = []
-        for lift, cur, prop, reason in self.derive(seq, tops):
+        for lift, cur, prop, reason in self.derive(seq, tops, presc):
             for p in self.props.values():
                 if p["lift"] == lift and p["status"] == "pending":
                     p["status"] = "superseded"
@@ -132,7 +132,7 @@ def run_random(client, seed, n_sessions):
         check_payload(payload, seq, tms)
         assert payload["pending_proposal_count"] == sum(p["status"] == "pending" for p in m.props.values())
         # choose top-set results for each lift of the session
-        overrides, tops = {}, {}
+        overrides, tops, presc_w = {}, {}, {}
         for lift in SESSION_LIFTS[payload["session_key"]]:
             slot = top_slot(payload, lift)
             presc = next(s for s in lift_sets(payload, lift) if s["slot"] == slot)
@@ -143,6 +143,7 @@ def run_random(client, seed, n_sessions):
             reps = rnd.choice([0, 1, 2, 2, 3, 4, 5, 5, 6, 8, 9, 11, 13, 15])
             overrides[slot] = (weight, reps)
             tops[lift] = (weight, reps)
+            presc_w[lift] = presc["weight"]
         only = None
         if rnd.random() < 0.3:                         # a "minimum" session: main sets only
             only = {s["slot"] for l in payload["lifts"] for s in l["sets"] if s["main"]}
@@ -161,7 +162,7 @@ def run_random(client, seed, n_sessions):
         r = post(client, "/sessions", body)
         assert r.status_code == 201, r.text
         out = r.json()
-        want = m.log(seq, tops)
+        want = m.log(seq, tops, presc_w)
         assert [prop_tuple(p) for p in out["new_proposals"]] == [prop_tuple_m(p) for p in want], (seed, seq)
         assert all(p["status"] == "pending" for p in out["new_proposals"])
         assert out["next"] == {"seq": seq + 1, "session_key": "AB"[(seq + 1) % 2]}
@@ -181,13 +182,13 @@ def run_random(client, seed, n_sessions):
             if how == "manual":
                 step = STEP[p["lift"]]
                 tm = float(F(p["current_tm"]) + step * rnd.choice([-4, -1, 1, 3, 6]))
-            r = decide(client, p["id"], "hold" if how == "hold" else "accept", tm=tm, uuid=uuid)
+            r = decide(client, p["id"], "hold" if how == "hold" else "accept", tm=tm, uuid=uuid, confirm=True)
             assert r.status_code == 200, r.text
             applied = m.decide(p["id"], "hold" if how == "hold" else "accept", tm)
             assert r.json()["tm_applied"] == applied
             decisions.append((p["id"], uuid, {"decision": "hold" if how == "hold" else "accept", "tm": tm}, r.json()))
             # replay the same decision uuid: stored body, no second history row
-            r2 = decide(client, p["id"], "hold" if how == "hold" else "accept", tm=tm, uuid=uuid)
+            r2 = decide(client, p["id"], "hold" if how == "hold" else "accept", tm=tm, uuid=uuid, confirm=True)
             assert r2.status_code == 200 and r2.json() == {**r.json(), "duplicate": True}
         # deciding something already decided is a 409 (other decision) or a duplicate (same decision)
         if decisions:
@@ -253,32 +254,29 @@ def test_restart_keeps_data_and_does_not_reseed(db_path, clock_box):
         assert r.status_code == 200 and r.json()["duplicate"] is True
 
 
-@pytest.mark.xfail(reason="plan 6.4 specifies 422 session_mismatch; but with `seq` omitted a not-yet-due session is "
-                          "indistinguishable from a wrong one, and 422 reads as permanent", strict=False)
 def test_omitted_seq_with_wrong_session_is_retryable_conflict_not_a_permanent_422(client):
-    """An offline queue that omits `seq` and delivers B before A gets session_mismatch (422). Everything else
-    about an early session is a retryable 409 (seq_gap), so a client cannot tell this one will succeed later."""
+    """An offline queue that omits `seq` and delivers B before A gets a retryable 409 session_not_due (with the
+    expected seq and key), the same class as seq_gap, and the same body succeeds once A has landed."""
     first = next_payload(client)
     b_body = dict(build_body(first), client_uuid=new_uuid(), session_key="B", seq=None, sets=[])
     r = post(client, "/sessions", b_body)
     assert r.status_code == 409, f"{r.status_code} {r.text}: B arriving before A should be retryable"
+    assert r.json()["detail"]["code"] == "session_not_due"
+    assert (r.json()["detail"]["expected_seq"], r.json()["detail"]["expected_session_key"]) == (0, "A")
+    assert post(client, "/sessions", build_body(first)).status_code == 201          # A lands
+    assert post(client, "/sessions", b_body).status_code == 201                      # the identical retry now succeeds
 
 
-@pytest.mark.xfail(reason="design gap: a main-lift top set logged with weight null (or 0) is stored but silently "
-                          "produces no calibration/TM-test proposal; it should be rejected or fall back to "
-                          "prescribed_weight", strict=False)
 def test_top_set_without_weight_is_not_silently_ignored(client):
+    """A null weight on the top set falls back to the prescribed weight: the proposal is still derived."""
     p = next_payload(client)
     top = top_slot(p, "squat")
     body = build_body(p, only={top}, overrides={top: (205.0, 8)})
     body["sets"][0]["weight"] = None
     r = post(client, "/sessions", body)
-    assert r.status_code == 422 or [x["lift"] for x in r.json()["new_proposals"]] == ["squat"], r.text
+    assert [x["lift"] for x in r.json()["new_proposals"]] == ["squat"], r.text
 
 
-@pytest.mark.xfail(reason="no sanity bound on manual TM overrides: a typo such as 5 (for 175) or 1500 is accepted "
-                          "and prescribed; a floor at the 45 lb bar and a window around the current TM would catch it",
-                   strict=False)
 @pytest.mark.parametrize("tm", [5.0, 17.5, 1500.0])
 def test_manual_tm_typos_are_rejected(client, tm):
     for _ in range(2):
@@ -293,11 +291,11 @@ def test_manual_tm_typos_are_rejected(client, tm):
 # ---------------------------------------------------------------------------------------------------
 def test_decisions_racing_a_session_log_leave_consistent_tm_in_force(client, db):
     p0 = next_payload(client)
-    assert post(client, "/sessions", build_body(p0, overrides={top_slot(p0, "squat"): (205.0, 8),
-                                                                top_slot(p0, "bench"): (152.5, 8)})).status_code == 201
+    assert post(client, "/sessions", build_body(p0, overrides={top_slot(p0, "squat"): (205.0, 6),
+                                                                top_slot(p0, "bench"): (152.5, 6)})).status_code == 201
     p1 = next_payload(client)
-    assert post(client, "/sessions", build_body(p1, overrides={top_slot(p1, "deadlift"): (270.0, 6),
-                                                                top_slot(p1, "press"): (90.0, 9)})).status_code == 201
+    assert post(client, "/sessions", build_body(p1, overrides={top_slot(p1, "deadlift"): (270.0, 5),
+                                                                top_slot(p1, "press"): (90.0, 7)})).status_code == 201
     pending = get(client, "/tm-proposals").json()["proposals"]
     assert len(pending) == 4
     p2 = next_payload(client)

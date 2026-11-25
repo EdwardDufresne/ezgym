@@ -87,7 +87,7 @@ The file is written out in full and is the authority for the numbers; do not cop
 | `[lifts.<key>]` name, step, tm_increment, empty_bar_warmup | rounding step (5 or 2.5), cycle-end bump, empty-bar x5 set | `LiftConfig` |
 | `[warmups]` pcts, reps, bar_reps, max_adjust | 40/50/60 x 5/5/3; bar x5; plate-saving adjust window (lb) | `WarmupConfig` |
 | `[plates]` bar, avoid_by_default, `inventory = [{plate,count}]` | bar weight; plates only used when they save a move; plate counts are totals | `PlatesConfig` |
-| `[calibration]` | sessions=2, tm_pct_of_e1rm=85, clamp_pct=10, min_reps=5, fail_adjust_pct=-10 | `CalibrationConfig` |
+| `[calibration]` | sessions=2, tm_pct_of_e1rm=85, clamp_pct=10, min_reps=5, fail_adjust_pct=-10, rir=2 (optional, default 2: the e1RM counts reps + rir) | `CalibrationConfig` |
 | `[schemes.<key>]` label, kind, tm_bump, supplemental, test | `kind` in leader/anchor/deload/tm_test | `SchemeConfig` |
 | `[[schemes.<key>.waves]] sets = [{pct, reps, reps_max?, amrap?}]` | one table per wave | `SchemeConfig.waves` |
 | `[[blocks]]` key, name, scheme | the repeating block sequence; block length = number of waves in its scheme | `BlockConfig` |
@@ -155,7 +155,7 @@ class PlatesConfig:
 
 @dataclass(frozen=True)
 class CalibrationConfig:
-    sessions: int; tm_pct_of_e1rm: int; clamp_pct: int; min_reps: int; fail_adjust_pct: int
+    sessions: int; tm_pct_of_e1rm: int; clamp_pct: int; min_reps: int; fail_adjust_pct: int; rir: int = 2
 
 @dataclass(frozen=True)
 class EquipmentConfig:
@@ -256,6 +256,7 @@ class PrescribedSet:
     step: float
     amrap: bool          # "+" set: take it to ~2 reps short of failure, log the reps
     calibration: bool    # last main set of a calibration lift in a calibration session: may exceed `reps`, stop at 2 RIR
+    label: SetLabel | None = None   # compact on-screen wording, see below
     @property
     def main(self) -> bool: ...        # kind in ("work", "amrap"): the sets a "minimum session" still counts
 
@@ -291,6 +292,7 @@ Algorithm per lift:
 3. For each work set spec of `scheme.waves[position.wave]`: kind is `amrap` if `spec.amrap` else `work`; `n` counts within kind (anchor wave 1: `work:1`, `work:2`, `amrap:1`); weight by the same rule.
 4. If `scheme.supplemental`: `supplemental:1..sets` with `pct` and `weight` of the wave's first work set, `reps = supplemental.reps`.
 5. `calibration = True` on the last main set if `lift in position.calibration_lifts`.
+6. `label` (screen space is tight, so these are standard abbreviations; `SetLabel(kind, text, long_text)`): a set with `amrap` or `calibration` gets `kind "amrap"`, `text "AMRAP @ 2 RIR"`, `long_text "As many reps as possible, stop with 2 reps in reserve"` (AMRAP = as many reps as possible, RIR = reps in reserve; the number is `calibration.rir`); any other main set with `reps_max` (the TM-test 100% set, the deload 80% set) gets `kind "range"`, `text "3-5 reps"`, `long_text "Aim for 3 to 5 reps"`; every other set has `label None`. The calibration set keeps `reps 5` as its target; the label tells the user to rep out.
 
 The warm-up sets are the same for every scheme (including deload and TM test). Accessory slots are not part of `lifts`.
 
@@ -302,6 +304,7 @@ ProposalReason = Literal["calibration", "cycle_end", "tm_test_fail"]
 @dataclass(frozen=True)
 class TopSetResult:                  # the LAST main (work/amrap) set of the prescription, if it was logged
     lift: str; weight: float; reps: int; slot: str = ""
+    prescribed_weight: float | None = None   # loaded weight the set was prescribed at; excluded from ==; None = unchecked
     # Build with top_set_results(prescription, logged). propose_calibration / propose_tm_test return no proposal
     # when a non-empty slot differs from top_slot(program, position, lift), and raise ValueError for weight <= 0
     # or non-finite, or reps that are not a non-negative int. An empty slot means "caller vouches" (tests only).
@@ -315,7 +318,7 @@ class TmProposal:
     trigger_seq: int                 # seq of the session whose logging produced it
     detail: Mapping[str, float | int | str | bool]
 
-def epley_e1rm(weight: float, reps: int) -> float            # weight * (1 + reps / 30)
+def epley_e1rm(weight: float, reps: int, rir: int = 0) -> float   # weight * (1 + (reps + rir) / 30)
 def adjust_tm(program: ProgramConfig, lift: str, tm: float, pct: int) -> float
     # round_to_step(tm * (100 + pct) / 100, step); pct=-10 is the "-10%" rule
 
@@ -330,9 +333,10 @@ def derive_proposals(program, position, tms: Mapping[str, float],
 ```
 
 Rules:
-- **Calibration** (`reason="calibration"`): only if `lift in position.calibration_lifts`. If `top.reps < min_reps` the proposal is `adjust_tm(..., fail_adjust_pct)`. Otherwise `raw = e1rm * tm_pct_of_e1rm / 100`, `proposed = round_to_step(raw, step)`, then clamp to `[ceil_to_step(tm * (100 - clamp_pct)/100, step), floor_to_step(tm * (100 + clamp_pct)/100, step)]` (the step-grid points inside the strict window). Return `None` if `proposed == tm`. `detail = {weight, reps, e1rm (2 dp), raw_tm (2 dp), lo, hi, clamped}`.
+- **Calibration** (`reason="calibration"`): only if `lift in position.calibration_lifts`. If the ACTUAL `top.reps < min_reps` the proposal is `adjust_tm(..., fail_adjust_pct)`. Otherwise the user stopped with 2 reps in reserve, so `e1rm = weight * (1 + (reps + rir) / 30)` (RIR-adjusted Epley, `rir = 2`), `raw = e1rm * tm_pct_of_e1rm / 100`, `proposed = round_to_step(raw, step)`, then clamp to `[round_to_step(tm * (100 - clamp_pct)/100, step), floor_to_step(tm * (100 + clamp_pct)/100, step)]`: the low end is the same value the fail rule proposes (squat 240 -> 215), the high end rounds DOWN so a proposal never exceeds +10% (squat 240 -> 260, not 265). Return `None` if `proposed == tm`. `detail = {weight, reps, rir, e1rm (2 dp), raw_tm (2 dp), lo, hi, clamped}`.
 - **Cycle end** (`reason="cycle_end"`): if `position.is_block_end` and the scheme has `tm_bump`: one proposal per lift in `program.lifts` with `proposed = tms[lift] + lift.tm_increment`. `detail = {block_key, increment}`.
-- **TM test** (`reason="tm_test_fail"`): if `position.scheme_kind == "tm_test"`: for each lift in the session with a result and `reps < scheme.test.top_min_reps`: `adjust_tm(..., fail_adjust_pct)`. Lifts with enough reps produce nothing. `detail = {weight, reps, min_reps}`.
+- **TM test** (`reason="tm_test_fail"`): if `position.scheme_kind == "tm_test"`: for each lift in the session with a result that FAILED: `reps < scheme.test.top_min_reps`, OR (when the result carries `prescribed_weight`) the logged weight is lighter than the prescribed 100% weight. A lighter set never passes, whatever the reps; a heavier one is fine. A failed lift gets `adjust_tm(..., fail_adjust_pct)`; passing lifts produce nothing. `detail = {weight, reps, min_reps, prescribed_weight, lighter_than_prescribed}`.
+- **`top_set_results(prescription, logged, loaded=None)`**: `logged` is `{slot: (weight | None, reps)}`. The lift's top set is its last main set. A null or 0 weight falls back to the prescribed weight (the top set was done as shown). The prescribed weight is `loaded[slot]` (the plate plan's loaded weight, so an unloadable weight is judged against what the screen showed) or else the program's rounded weight, and is stored on the result as `prescribed_weight`.
 - Deload block end, and any non-final session, produce nothing.
 
 ## 5. Chunk 2: plate engine (`app/plates.py`)
@@ -412,7 +416,7 @@ The 35s rule and the within-5-lb rule are therefore the same mechanism: a costli
 
 ### 5.3 What the glue does (chunk 3)
 
-`services/payload.py` builds, per lift, `[PlateSet(bar)] + [PlateSet(w, exact=e) for warm-ups] + [PlateSet(w) for work sets] + [PlateSet(w) for supplemental sets]` in prescription order (the bar set is fixed; press and bench, which have no empty-bar set, simply start at the first warm-up), calls `plan_plates(..., step=lift.step, max_adjust=program.warmups.max_adjust)`, and writes the loaded `weight` (not the nominal) into the payload while keeping `nominal_weight`.
+`services/payload.py` builds, per lift, `[PlateSet(bar)] + [PlateSet(w, exact=e) for warm-ups] + [PlateSet(w) for work sets] + [PlateSet(w) for supplemental sets]` in prescription order (the bar set is fixed; press and bench, which have no empty-bar set, simply start at the first warm-up), calls `plan_plates(..., step=lift.step, max_adjust=program.warmups.max_adjust)`, and writes the loaded `weight` (not the nominal) into the payload while keeping `nominal_weight`. Each set also carries `label`: `null` or `{"kind": "amrap" | "range", "text": ..., "long_text": ...}` (section 4.4 step 6), e.g. `{"kind": "amrap", "text": "AMRAP @ 2 RIR", "long_text": "As many reps as possible, stop with 2 reps in reserve"}` on the calibration set and Anchor "+" sets, and `{"kind": "range", "text": "3-5 reps", ...}` on the TM-test 100% set. Clients show `text` and reveal `long_text` on tap.
 
 ## 6. Chunk 3: data and sync
 
@@ -483,14 +487,14 @@ def decide_proposal(conn, program, proposal_id: int, data: "DecisionIn", *, now:
 `log_session` algorithm (one `BEGIN IMMEDIATE` transaction):
 1. If `client_writes` has `data.client_uuid` for kind `session`: return its stored body with `duplicate: true` and status 200. (A uuid used for a different kind is a 409 `uuid_reuse`.)
 2. `next_seq = completed_count`; `seq = data.seq if given else next_seq`. `seq < next_seq` -> 409 `seq_conflict` (that position is already logged under another uuid); `seq > next_seq` -> 409 `seq_gap` with `expected_seq`.
-3. `position = position_for(program, seq)`; `data.session_key` must equal `position.session_key` else 422 `session_mismatch`.
+3. `position = position_for(program, seq)`; `data.session_key` must equal `position.session_key`, else: if `data.seq` was omitted, 409 `session_not_due` (retryable, with `expected_seq` and `expected_session_key`: with `seq` omitted a wrong key is indistinguishable from a session that is simply early); if `seq` was given, 422 `session_mismatch` (the client contradicted itself).
 4. `tms = current_tms(conn, program, as_of_seq=seq)`; `prescription = prescribe_session(...)`.
 5. Every `data.sets[].slot` must be in `prescription.all_slots()` (accessory slot index in `1..sets`) else 422 `unknown_slot`; duplicate slots in one request -> 422 `duplicate_slot`. Missing slots are fine (unlogged sets); skipped sets are simply absent.
 6. Insert `sessions`, then `set_logs` (derive `exercise`, `kind`, `n`, `ord`, `pct`, `tm`, `amrap`, `calibration` from the prescription; `weight`, `reps`, `prescribed_weight` from the client).
-7. `results = top_set_results(prescription, logged)` where `logged` maps each logged slot with a non-null weight to `(weight, reps)`. A lift whose last main set (the flagged calibration set, the 100% TM-test set) was not logged is omitted and gets no proposal: never substitute an earlier set. `new = derive_proposals(program, position, tms, results)`; for each: supersede that lift's pending proposals, then `INSERT OR IGNORE` the proposal.
+7. `results = top_set_results(prescription, logged, loaded)` where `logged` maps each COUNTED slot to `(weight, reps)` (a null or 0 weight is passed through and falls back to the prescribed weight, section 4.5) and `loaded` is the plate plan's weight for the top slots. Counted slots: every non-accessory set, or on a `minimum` session only the main (work and "+") sets; all sets are stored regardless. A lift whose last main set (the flagged calibration set, the 100% TM-test set) was not logged is omitted and gets no proposal: never substitute an earlier set. `new = derive_proposals(program, position, tms, results)`; for each: supersede that lift's pending proposals, then `INSERT OR IGNORE` the proposal.
 8. Build the response body, insert `client_writes` with status 201, `COMMIT`. Return 201.
 
-`decide_proposal` (one `BEGIN IMMEDIATE`): replay check on `client_uuid` (kind `tm_decision`); 404 `proposal_not_found`; if the proposal is not `pending`: same decision already recorded -> 200 with `duplicate: true` and no change, otherwise 409 `already_decided` (including `superseded`). `accept`: `tm = data.tm if given else proposed_tm`, validate it is positive and a multiple of the lift's step (422 `bad_tm`), insert `tm_history(source='accepted'` or `'manual'` when overridden`)`, set status `accepted`. `hold`: status `held`, `tm_history` untouched. Record `client_writes`, commit, 200.
+`decide_proposal` (one `BEGIN IMMEDIATE`): replay check on `client_uuid` (kind `tm_decision`); 404 `proposal_not_found`; if the proposal is not `pending`: same decision already recorded -> 200 with `duplicate: true` and no change, otherwise 409 `already_decided` (including `superseded`). `accept`: `tm = data.tm if given else proposed_tm`, validate it is positive, a multiple of the lift's step and at least the bar (422 `bad_tm`); a manual `tm` (one that differs from the proposal) more than 25% above or below the TM in force needs `confirm: true`, else 422 `tm_needs_confirm` (`current_tm`, `requested_tm`, `max_deviation_pct`; nothing is recorded, so a retry with `confirm` may reuse the uuid), insert `tm_history(source='accepted'` or `'manual'` when overridden`)`, set status `accepted`. `hold`: status `held`, `tm_history` untouched. Record `client_writes`, commit, 200.
 
 ### 6.4 REST endpoints (all under `/api/v2`)
 
@@ -541,6 +545,8 @@ Errors are `{"detail": {"code": "...", "message": "...", ...extra}}` with the st
       "slot": "squat:work:3", "kind": "work", "n": 3, "pct": 85, "reps": 5, "reps_max": null,
       "weight": 205.0, "nominal_weight": 205.0, "exact_weight": 204.0,
       "amrap": false, "calibration": true, "main": true,
+      "label": {"kind": "amrap", "text": "AMRAP @ 2 RIR",
+                "long_text": "As many reps as possible, stop with 2 reps in reserve"},
       "plates": {"per_side": [{"plate": 45.0, "count": 1}, {"plate": 35.0, "count": 1}],
                  "delta": [{"plate": 35.0, "count": 1}, {"plate": 10.0, "count": -2}, {"plate": 2.5, "count": -1}],
                  "removed": [{"plate": 10.0, "count": 2}, {"plate": 2.5, "count": 1}],
@@ -571,22 +577,23 @@ Errors are `{"detail": {"code": "...", "message": "...", ...extra}}` with the st
   ]
 }
 ```
-`seq` is optional (omitted = next). `weight` is nullable (accessories and bodyweight). Limits: at most 200 sets, `reps` 0..200, `weight` 0..1500. Responses:
+`seq` is optional (omitted = next). `weight` is nullable (accessories and bodyweight; on a main-lift top set a null or 0 weight means "as prescribed" for derivation, while the log keeps what was sent). `minimum: true` stores every set sent but only the main sets count toward derivation. Limits: at most 200 sets, `reps` 0..200, `weight` 0..1500. Responses:
 - 201 first time, 200 on replay (same body plus `duplicate: true`):
 ```json
 {"duplicate": false,
- "session": {"id": 1, "seq": 0, "session_key": "A", "client_uuid": "...", "performed_at": "...", "minimum": false, "sets_logged": 2},
+ "session": {"id": 1, "seq": 0, "session_key": "A", "client_uuid": "...", "performed_at": "...", "minimum": false, "sets_logged": 2, "sets_counted": 2},
  "new_proposals": [ {proposal} ],
  "next": {"seq": 1, "session_key": "B"}}
 ```
-- 409 `seq_conflict` / `seq_gap` (with `expected_seq`) / `uuid_reuse`, 422 `session_mismatch` / `unknown_slot` / `duplicate_slot`; 422 also for `performed_at` outside the years 1970..2999 (UTC).
+- 409 `seq_conflict` / `seq_gap` (with `expected_seq`) / `session_not_due` (with `expected_seq`, `expected_session_key`) / `uuid_reuse`, 422 `session_mismatch` / `unknown_slot` / `duplicate_slot`; 422 also for `performed_at` outside the years 1970..2999 (UTC).
+- **Client protocol for offline queues.** Always send `seq` (the `seq` of the payload the session was prescribed from); then a future session is `seq_gap` and an already-logged position is `seq_conflict`. The retryable 409s (`seq_gap`, `session_not_due`) mean "not yet": keep the item and its `client_uuid` in the queue, deliver the sessions before it first (or `GET /sessions/next` and compare `seq`), and resend the identical body; nothing was recorded and the uuid is not burnt. `seq_conflict` (that position is taken by another uuid) and 422s are permanent: surface them, do not retry. A client that omits `seq` and gets `session_not_due` must treat it as retryable, never as an error; a 200 `duplicate` means it already landed.
 - A replay returns the stored body verbatim: `new_proposals[].status` is as of the original write and may be stale (accepted, held or superseded since). A client must re-GET `/tm-proposals` rather than render proposal status from a replay.
 
 **Proposal object** (everywhere): `{"id": 1, "lift": "squat", "current_tm": 240.0, "proposed_tm": 220.0, "reason": "calibration", "trigger_seq": 0, "detail": {...}, "status": "pending", "created_at": "...", "decided_at": null}`.
 
 **GET /tm-proposals** -> `{"proposals": [ {proposal}, ... ]}` ordered by `id`.
 
-**POST /tm-proposals/{id}/decision** (`id` is bounded 1..2^63-1, else 422) body `{"client_uuid": "...", "decision": "accept" | "hold", "tm": null | 217.5}` -> 200 `{"duplicate": false, "proposal": {proposal}, "tm_applied": 220.0 | null}`. Errors: 404 `proposal_not_found`, 409 `already_decided`, 422 `bad_tm`.
+**POST /tm-proposals/{id}/decision** (`id` is bounded 1..2^63-1, else 422) body `{"client_uuid": "...", "decision": "accept" | "hold", "tm": null | 217.5, "confirm": false}` -> 200 `{"duplicate": false, "proposal": {proposal}, "tm_applied": 220.0 | null}`. A manual `tm` must be a multiple of the lift's step and at least the 45 lb bar (else 422 `bad_tm`, `confirm` cannot override it); if it is more than 25% above or below the TM in force it also needs `"confirm": true`, else 422 `tm_needs_confirm` with `current_tm`, `requested_tm`, `max_deviation_pct`. Errors: 404 `proposal_not_found`, 409 `already_decided`, 422 `bad_tm` / `tm_needs_confirm`.
 
 **GET /tm-history** -> `{"history": [{"id": 1, "lift": "squat", "tm": 240.0, "effective_from_seq": 0, "set_at": "...", "source": "initial", "proposal_id": null}]}` ordered by `id`.
 
@@ -665,28 +672,34 @@ Warm-ups, identical in every block (`reps` 5, 5, 3):
 
 Structure assertions: Squat leader wave 1 yields slots in this order: `squat:bar:1`, `squat:warmup:1..3`, `squat:work:1..3`, `squat:supplemental:1..5` (12 sets); anchor wave 1 slots end `squat:work:1`, `squat:work:2`, `squat:amrap:1`, then 3 supplemental; `squat:amrap:1.amrap` is true; with `position_for(0)` `squat:work:3.calibration` and `bench:work:3.calibration` are true and nothing else is; at `position_for(2)` none are. Session A lifts are `[squat, bench]`, session B `[deadlift, press]`; accessories: A = face_pull 5x12-15, one_arm_row 5x10-12 per_side, lateral_raise 3x15-20; B = curl 5x10-12, chin_up 5x5-10 with alternative "One-arm pulley pulldown", triceps_pushdown 3x15-20; accessory prescriptions carry no weight field. After TM bumps (squat 250): wave 1 is 165 / 190 / 215, warm-ups 100 / 125 / 150. Later in the macro (squat 270, bench 200, deadlift 355, press 125) the TM-test sets are squat 190/215/245/270, bench 140/160/180/200, deadlift 250/285/320/355, press 87.5/100/112.5/125.
 
-**Calibration (`test_progression.py`)**. Clamp window = grid points inside `[0.9 TM, 1.1 TM]` per lift step (strict).
+**Calibration (`test_progression.py`)**. The e1RM counts reps + 2 (RIR-adjusted Epley). Clamp window per lift step = `[round(0.9 TM), floor(1.1 TM)]`.
 
-| Lift (TM) | 85% set weight x reps | e1RM | raw TM (85%) | rounded | window | proposed |
+| Lift (TM) | 85% set weight x reps | e1RM (reps + 2) | raw TM (85%) | rounded | window | proposed |
 |---|---|---|---|---|---|---|
-| Squat (240) | 205 x 8 | 259.67 | 220.72 | 220 | 220-260 | 220 |
-| Squat (240) | 205 x 10 | 273.33 | 232.33 | 230 | 220-260 | 230 |
-| Squat (240) | 205 x 12 | 287.00 | 243.95 | 245 | 220-260 | 245 |
-| Squat (240) | 205 x 5 | 239.17 | 203.29 | 205 | 220-260 | 220 (clamped up) |
-| Squat (240) | 205 x 20 | 341.67 | 290.42 | 290 | 220-260 | 260 (clamped down) |
-| Squat (240) | 205 x 4 | n/a | n/a | n/a | n/a | 215 (fewer than 5 reps: -10% of 240 = 216, rounded) |
-| Bench (180) | 152.5 x 8 | 193.17 | 164.19 | 165 | 162.5-197.5 | 165 |
-| Bench (180) | 152.5 x 5 | 177.92 | 151.23 | 150 | 162.5-197.5 | 162.5 (clamped) |
+| Squat (240) | 205 x 5 | 252.83 | 214.91 | 215 | 215-260 | 215 |
+| Squat (240) | 205 x 8 | 273.33 | 232.33 | 230 | 215-260 | 230 |
+| Squat (240) | 205 x 9 | 280.17 | 238.14 | 240 | 215-260 | none (equals the TM: hold) |
+| Squat (240) | 205 x 10 | 287.00 | 243.95 | 245 | 215-260 | 245 |
+| Squat (240) | 205 x 12 | 300.67 | 255.57 | 255 | 215-260 | 255 |
+| Squat (240) | 205 x 14 | 314.33 | 267.18 | 265 | 215-260 | 260 (capped: +10% = 264, floored to the grid) |
+| Squat (240) | 205 x 20 | 355.33 | 302.03 | 300 | 215-260 | 260 (capped) |
+| Squat (240) | 205 x 4 | n/a | n/a | n/a | n/a | 215 (fewer than 5 actual reps: -10% of 240 = 216, rounded) |
+| Bench (180) | 152.5 x 8 | 203.33 | 172.83 | 172.5 | 162.5-197.5 | 172.5 |
+| Bench (180) | 152.5 x 9 | 208.42 | 177.16 | 177.5 | 162.5-197.5 | 177.5 |
+| Bench (180) | 152.5 x 10 | 213.50 | 181.48 | 182.5 | 162.5-197.5 | 182.5 |
+| Bench (180) | 152.5 x 5 | 188.08 | 159.87 | 160 | 162.5-197.5 | 162.5 (clamped up) |
 | Bench (180) | 152.5 x 4 | n/a | n/a | n/a | n/a | 162.5 (-10% of 180 = 162, rounded to 162.5) |
-| Deadlift (315) | 270 x 6 | 324.00 | 275.40 | 275 | 285-345 | 285 (clamped) |
-| Deadlift (315) | 270 x 10 | 360.00 | 306.00 | 305 | 285-345 | 305 |
-| Press (105) | 90 x 9 | 117.00 | 99.45 | 100 | 95-115 | 100 |
+| Deadlift (315) | 270 x 5 | 333.00 | 283.05 | 285 | 285-345 | 285 |
+| Deadlift (315) | 270 x 6 | 342.00 | 290.70 | 290 | 285-345 | 290 |
+| Deadlift (315) | 270 x 10 | 378.00 | 321.30 | 320 | 285-345 | 320 |
+| Press (105) | 90 x 7 | 117.00 | 99.45 | 100 | 95-115 | 100 |
+| Press (105) | 90 x 9 | 123.00 | 104.55 | 105 | 95-115 | none (equals the TM) |
 
-Also: `propose_calibration` returns `None` outside `calibration_lifts` (e.g. position seq 2); returns `None` when the proposal equals the current TM; `epley_e1rm(205, 8) == 259.666...`.
+Also: `propose_calibration` returns `None` outside `calibration_lifts` (e.g. position seq 2); returns `None` when the proposal equals the current TM; `epley_e1rm(205, 8) == 259.666...` and `epley_e1rm(205, 8, rir=2) == 273.333...`. TM test (`test_progression.py`, `test_rules_v2.py`): a top set lighter than the prescribed 100% weight fails with any rep count (squat TM 240, 235 x 5 -> 215), prescribed weight with 3 reps passes, heavier passes, prescribed weight with 2 reps fails; a null top-set weight counts as the prescribed weight.
 
 **Cycle end**: at `position_for(5)`, `position_for(11)`, `position_for(19)` with TMs 240/180/315/105: proposals squat 250, bench 185, deadlift 325, press 110 (increments +10/+5/+10/+5), `reason == "cycle_end"`, `trigger_seq` equal to the seq. No proposals at seq 12 or 13 (deload), at seq 21 with enough reps, or at any non-block-end seq (e.g. 4).
 
-**TM test fails** at `position_for(21)`: results with reps 2 give: squat TM 250 -> 225, bench 185 -> 167.5, deadlift 325 -> 295 (292.5 ties up), press 110 -> 100. Reps 3 (equal to the minimum) or more give no proposal for that lift. A lift with no result gives none.
+**TM test fails** at `position_for(21)` (results at the prescribed weight): results with reps 2 give: squat TM 250 -> 225, bench 185 -> 167.5, deadlift 325 -> 295 (292.5 ties up), press 110 -> 100. Reps 3 (equal to the minimum) or more give no proposal for that lift. A lift with no result gives none.
 
 ### 7.2 Chunk 2 (plate engine), real inventory
 
@@ -763,13 +776,15 @@ API, fresh database (`test_api_health_program.py`, `test_api_sessions.py`), fixe
 - `GET /sessions/next` -> `seq 0`, `session_key A`, lifts `[squat, bench]`; squat sets match section 7.1 and 7.2 (weights `[45, 95, 115, 145, 155, 180, 205, 155x5]`, the `115` set has flag `adjusted` and `nominal_weight 120`); set `squat:work:3` has `calibration true`, `plates.text "45 + 35"`, `plates.changes 4`, `removed [10 x2, 2.5]`, `added [35]`; bench `weight` list `[70, 95, 107.5, 117.5, 135, 152.5, 117.5x5]` is not asserted exactly (non-unique plan), only its cost via `sum(changes) == 19`; the three session A accessories (face_pull 5 slots, one_arm_row 5, lateral_raise 3) with their `slots` lists; `pending_proposal_count 0`.
 
 Logging and idempotency:
-- POST a full session A at `seq 0` with squat top set `205 x 8` and bench top set `152.5 x 8` (other sets optional) -> 201; `session.sets_logged` equals the number posted; `new_proposals` has exactly squat `240 -> 220` and bench `180 -> 165`, both `calibration`, `trigger_seq 0`; `next == {seq 1, session_key B}`.
+- POST a full session A at `seq 0` with squat top set `205 x 6` and bench top set `152.5 x 6` (other sets optional) -> 201; `session.sets_logged` equals the number posted; `new_proposals` has exactly squat `240 -> 220` and bench `180 -> 165`, both `calibration`, `trigger_seq 0`; `next == {seq 1, session_key B}`.
 - Re-POST the identical body -> 200, `duplicate true`, body otherwise identical, and `COUNT(sessions) == 1`, no new proposal rows. Re-POST the same `client_uuid` with different contents -> still the stored response (replay wins). 20 concurrent identical POSTs (threads) -> exactly one 201, the rest 200.
-- POST with a new uuid and `seq 0` -> 409 `seq_conflict`; with `seq 2` when 1 is expected -> 409 `seq_gap`, `expected_seq 1`; `session_key "B"` at `seq 0` -> 422 `session_mismatch`; slot `squat:work:9` -> 422 `unknown_slot`; the same slot twice -> 422 `duplicate_slot`; `reps -1` -> 422.
-- Omitting `seq` logs at the next position. A `minimum: true` session with only main sets still advances the position.
-- POST session B at `seq 1` with deadlift `270 x 6` and press `90 x 9` -> proposals deadlift `315 -> 285` (clamped) and press `105 -> 100`.
+- POST with a new uuid and `seq 0` -> 409 `seq_conflict`; with `seq 2` when 1 is expected -> 409 `seq_gap`, `expected_seq 1`; `session_key "B"` at `seq 0` -> 422 `session_mismatch`; the same B with `seq` omitted -> 409 `session_not_due` (`expected_seq 0`, `expected_session_key A`) that succeeds unchanged once A is logged; slot `squat:work:9` -> 422 `unknown_slot`; the same slot twice -> 422 `duplicate_slot`; `reps -1` -> 422.
+- Omitting `seq` logs at the next position. A `minimum: true` session still advances the position; sent with every set it stores them all, `sets_counted` is the number of main sets, and the proposals equal those of the same session with only the main sets (extra sets never stand in for a missing top set).
+- A top set with weight `null` or `0` derives from the prescribed weight (squat `205 x 10` with a null weight -> 245, detail weight 205); the stored row keeps the null. With a custom program whose inventory (45s and 25s only) cannot load any squat work weight, the payload has `weight != nominal_weight` and `unloadable` in the flags on each work set, and a null-weight top set derives from the loaded weight (`test_rules_v2.py`).
+- Labels: seq 0 and 1 calibration sets are `AMRAP @ 2 RIR`; seq 14 `squat:amrap:1` and `bench:amrap:1` are `AMRAP @ 2 RIR`; seq 20 `squat:work:4` is `3-5 reps`; ordinary sets have `label null`.
+- POST session B at `seq 1` with deadlift `270 x 5` and press `90 x 7` -> proposals deadlift `315 -> 285` and press `105 -> 100`; deadlift `260 x 5` gives `285` clamped up.
 
-Proposals (`test_api_proposals.py`): `GET /tm-proposals` lists four pending after the two sessions above; accept squat (220) -> 200, `tm_applied 220`, `tm_history` gains `(squat, 220, effective_from_seq 2, source accepted)`; hold bench -> status `held`, no history row, TM stays 180; accepting squat again with a new uuid -> 200 `duplicate true` (returns the originally applied TM; a different manual `tm` on that repeat is ignored, so a client compares `tm_applied`); holding an already accepted proposal -> 409 `already_decided`; replaying the accept uuid -> 200 `duplicate true`, one history row; accept with `tm 217.5` on squat is a 422 `bad_tm` (step 5), `tm 215` is accepted with `source manual`; unknown id -> 404.
+Proposals (`test_api_proposals.py`): `GET /tm-proposals` lists four pending after the two sessions above; accept squat (220) -> 200, `tm_applied 220`, `tm_history` gains `(squat, 220, effective_from_seq 2, source accepted)`; hold bench -> status `held`, no history row, TM stays 180; accepting squat again with a new uuid -> 200 `duplicate true` (returns the originally applied TM; a different manual `tm` on that repeat is ignored, so a client compares `tm_applied`); holding an already accepted proposal -> 409 `already_decided`; replaying the accept uuid -> 200 `duplicate true`, one history row; accept with `tm 217.5` on squat is a 422 `bad_tm` (step 5), `tm 220` is accepted with `source manual`; `tm` below 45 -> 422 `bad_tm` even with `confirm`; squat `tm 300` (exactly +25%) is accepted, `305` -> 422 `tm_needs_confirm` until `confirm: true`; unknown id -> 404.
 
 The next prescription uses the TM in force: after sessions 0 and 1 are logged and squat 220 and bench 165 are accepted, `GET /sessions/next` (now seq 2 session A, leader wave 2) shows squat work weights `[155, 175, 200]` with supplemental 5x5 at 155 and bench `[115, 132.5, 147.5]` with 5x5 at 115 (squat 220: 70% = 154, 80% = 176, 90% = 198; bench 165: 70% = 115.5, 80% = 132, 90% = 148.5). If bench was held instead, bench shows `[125, 145, 162.5]`.
 
@@ -779,8 +794,8 @@ End-of-cycle flow (`test_flow_macro.py`): log sessions 0-5 (calibration proposal
 
 Each is implemented as stated and is a config or small code change to reverse.
 
-1. **Calibration drops TMs for ordinary results.** With Epley and 85% of the estimate, 5 reps at the 85% set gives `0.85 x 0.85 x (1 + 5/30) = 0.84 TM`, so the proposal lands at the -10% clamp. A hold-or-raise needs roughly 12 or more reps at that set. This follows the spec literally; if the 85% was meant to mean "TM = 85% of the e1RM *at the prescribed 5 reps*", `tm_pct_of_e1rm` needs revisiting. Because the user confirms or holds, nothing is applied silently.
-2. **Clamp window is strict** (review r1): the step-grid points inside 90%..110% of the TM (squat 220-260, bench 162.5-197.5), so a calibration proposal never moves more than 10%. The separate fewer-than-5-reps rule is still "-10% rounded" (squat 240 -> 215).
+1. **Calibration counts reps + 2 (RIR-adjusted Epley)** (spec-v2 "Calibration", Edward 2026-11-25): the user stops the set with 2 reps in reserve, so `e1RM = weight x (1 + (reps + 2)/30)` and `TM = 85%` of that. At squat TM 240 the 85% set is 205: 5 reps proposes 215, 9 reps holds the TM (238.1 rounds to 240, no proposal), 10 gives 245. Fewer than 5 ACTUAL reps is still the -10% rule (reps + 2 is only used for the estimate). Because the user confirms or holds, nothing is applied silently. `calibration.rir` (default 2) makes the 2 a config value, and the label text follows it.
+2. **Clamp window is [-10% rounded to nearest, +10% rounded down]**: squat 240 -> 215..260, bench 180 -> 162.5..197.5. The low end is the same value the fail rule proposes, so the spec's "5 reps -> 215" is reachable (a strict grid-inside-the-window rule would give 220); the high end never exceeds +10% (squat 14 reps: 267 -> capped at 264 -> 260). If you would rather have a strict window on both sides, change `lo` in `propose_calibration` to `ceil_to_step`.
 3. **"Rounded up to 5 lb off the exact value"** is read as: a warm-up may be loaded anywhere within 5 lb of its exact percentage (either direction, on the lift's step grid) if that lowers total plate moves for the lift's session, never creating ties or reversals with neighbouring sets. This can move 90 to 95 on bench or 120 to 115 on squat.
 4. **35s are an avoid-by-default plate** (`avoid_by_default` in config), used only where they strictly reduce plate moves (the cost vector ranks `avoided_sets` right after moves). A 35s stack may therefore appear for one block of sets and not another at the same weight.
 4b. **Plate cost is LIFO moves** (spec-v2 "Plates", Edward 2026-11-25): heaviest innermost, lightest outermost, and changing a plate means taking off everything outside it; the planner searches every loadable multiset per weight. This supersedes "biggest plates first" as a hard rule (it survives as the last tie-break), so a lighter stack such as `25+25` can beat `45+5` when it is cheaper to reach. The final strip after the last set is not counted, and `delta` stays the net per-plate difference while `removed`/`added` carry the real moves.
@@ -788,6 +803,11 @@ Each is implemented as stated and is a config or small code change to reverse.
 6. **TM decisions never block training.** The next session is prescribed with the TM in force; the client is expected to nag when `pending_proposal_count > 0`. A new proposal for a lift supersedes its undecided older one.
 7. **Slots are strict.** The client may not log sets that were not prescribed (no ad-hoc extra sets) in sprint 1; extra accessory sets beyond the prescribed count are rejected too.
 8. **The program file lives at `api/programs/newborn_531.toml`** (inside the Docker build context), not the repo root.
+9. **TM test needs the prescribed weight** (spec-v2 "TM test"): the 100% top set passes only with at least 3 reps AND a logged weight not lighter than the prescribed one; lighter is a fail (-10%) however many reps. "Prescribed" is the weight the screen showed (the plate plan's loaded weight), so an unloadable weight is not held against the lifter. A missing (null or 0) top-set weight counts as the prescribed weight, for calibration too.
+10. **Manual TM guards**: a manual TM below the 45 lb bar is 422 `bad_tm`; more than 25% away from the TM in force needs `confirm: true` (422 `tm_needs_confirm` otherwise). The proposal's own value never needs confirmation, and `confirm` cannot waive the bar floor.
+11. **Early sessions are retryable**: with `seq` omitted, a `session_key` that is not the one due is 409 `session_not_due`, not a permanent 422 (an offline queue cannot tell "early" from "wrong"). With `seq` given a wrong key remains 422. Client protocol in section 6.4.
+12. **Minimum sessions store everything, count the main sets**: extra sets are kept in the log but only work and "+" sets feed derivation; `sets_counted` in the response says how many counted. The session still advances the program.
+13. **Labels**: `AMRAP @ 2 RIR` (long: "As many reps as possible, stop with 2 reps in reserve") on the calibration rep-out and Anchor "+" sets; `3-5 reps` on ranged main sets (TM-test 100% set and also the deload 80% set, which has the same 3-5 range).
 
 ## 9. Definition of done per chunk
 

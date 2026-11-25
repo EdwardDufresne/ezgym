@@ -79,10 +79,32 @@ def _replay(conn: sqlite3.Connection, uuid: str, proposal_id: int) -> Outcome | 
     return Outcome(200, {**body, "duplicate": True})
 
 
+MANUAL_TM_MAX_DEVIATION_PCT = 25     # a manual TM further than this from the TM in force needs confirm=true
+
+
 def _validate_tm(program: ProgramConfig, lift: str, tm: float) -> None:
     step = to_fraction(program.lifts[lift].step)
     if tm <= 0 or to_fraction(tm) % step != Fraction(0):
         raise ApiError(422, "bad_tm", f"tm must be a positive multiple of {program.lifts[lift].step} for {lift}")
+    if tm < program.plates.bar:
+        raise ApiError(422, "bad_tm", f"tm must be at least the {program.plates.bar:g} lb bar", min_tm=program.plates.bar)
+
+
+def _tm_in_force(conn: sqlite3.Connection, lift: str, seq: int) -> float:
+    """The lift's TM for the next session (latest tm_history row effective at `seq`, ties by id)."""
+    row = conn.execute("SELECT tm FROM tm_history WHERE lift = ? AND effective_from_seq <= ? "
+                       "ORDER BY effective_from_seq DESC, id DESC LIMIT 1", (lift, seq)).fetchone()
+    return float(row["tm"])
+
+
+def _check_manual_deviation(program: ProgramConfig, lift: str, tm: float, current: float, confirm: bool) -> None:
+    """422 tm_needs_confirm when a manual TM is more than 25% above or below the TM in force."""
+    limit = to_fraction(MANUAL_TM_MAX_DEVIATION_PCT) / 100
+    if not confirm and abs(to_fraction(tm) - to_fraction(current)) > to_fraction(current) * limit:
+        raise ApiError(422, "tm_needs_confirm",
+                       f"{tm:g} is more than {MANUAL_TM_MAX_DEVIATION_PCT}% from the current {lift} TM of {current:g}: "
+                       f"resend with confirm=true if it is intended",
+                       current_tm=current, requested_tm=tm, max_deviation_pct=MANUAL_TM_MAX_DEVIATION_PCT)
 
 
 def decide_proposal(conn: sqlite3.Connection, program: ProgramConfig, proposal_id: int, data: DecisionIn,
@@ -91,8 +113,9 @@ def decide_proposal(conn: sqlite3.Connection, program: ProgramConfig, proposal_i
 
     Replay of `client_uuid` returns the stored body (200, duplicate true). An already decided proposal
     answers 200 duplicate true for the same decision, else 409 already_decided (superseded included).
-    Accept applies `data.tm` (lb, a positive multiple of the lift's step; 'manual' source if it differs
-    from the proposal) or the proposed TM, effective from the next unlogged session. Hold changes no TM.
+    Accept applies `data.tm` (lb, a positive multiple of the lift's step and at least the bar; 'manual' source
+    if it differs from the proposal) or the proposed TM, effective from the next unlogged session. A manual TM
+    more than 25% from the TM in force is a 422 tm_needs_confirm unless `data.confirm` is true. Hold changes no TM.
 
     Known limit: re-accepting an accepted proposal with a new uuid and a different manual `tm` is a duplicate
     (200, duplicate true) that returns the originally applied TM; the new override is NOT applied, so a client
@@ -121,6 +144,8 @@ def decide_proposal(conn: sqlite3.Connection, program: ProgramConfig, proposal_i
             _validate_tm(program, row["lift"], applied)
             manual = data.tm is not None and applied != float(row["proposed_tm"])
             seq = conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
+            if manual:
+                _check_manual_deviation(program, row["lift"], applied, _tm_in_force(conn, row["lift"], seq), data.confirm)
             conn.execute("INSERT INTO tm_history (lift, tm, effective_from_seq, set_at, source, proposal_id) "
                          "VALUES (?, ?, ?, ?, ?, ?)",
                          (row["lift"], applied, seq, iso_z(now), "manual" if manual else "accepted", proposal_id))

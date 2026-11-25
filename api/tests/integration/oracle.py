@@ -124,12 +124,13 @@ def epley(weight, reps) -> Decimal:
 
 
 def calibration_tm(lift: str, tm: float, weight: float, reps: int) -> float:
-    """Spec: 85% of the Epley e1RM, rounded per lift, clamped to +/-10% of the TM; < 5 reps is TM -10%."""
+    """Spec: 85% of the RIR-adjusted Epley e1RM (reps + 2), rounded per lift, clamped to [-10% rounded to
+    nearest, +10% rounded down] of the TM; < 5 actual reps is TM -10%."""
     step, tmd = STEP[lift], dec(tm)
     if reps < 5:
         return float(round_half_up(tmd * Decimal("0.9"), step))
-    rounded = round_half_up(epley(weight, reps) * Decimal("0.85"), step)
-    lo = (tmd * Decimal("0.9") / step).to_integral_value(ROUND_CEILING) * step
+    rounded = round_half_up(epley(weight, reps + 2) * Decimal("0.85"), step)
+    lo = round_half_up(tmd * Decimal("0.9"), step)
     hi = (tmd * Decimal("1.1") / step).to_integral_value(ROUND_FLOOR) * step
     return float(min(max(rounded, lo), hi))
 

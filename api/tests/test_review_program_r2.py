@@ -332,18 +332,20 @@ def e1rm_oracle(w, r) -> D:
     return D(str(w)) * (30 + r) / 30
 
 
+RIR = 2          # calibration sets are stopped with 2 reps in reserve: the estimate counts reps + 2
+
+
 def calib_oracle(lift, tm, w, r):
     step = STEP[lift]
     tm_d = D(str(tm))
     if r < 5:
         out = hu(tm_d * 90 / 100, step)
     else:
-        raw = e1rm_oracle(w, r) * 85 / 100
-        lo_pt = tm_d * D("0.9")
+        raw = e1rm_oracle(w, r + RIR) * 85 / 100
+        lo = hu(tm_d * D("0.9"), step)                    # the fail rule's -10% value (squat 240 -> 215)
         hi_pt = tm_d * D("1.1")
-        grid = [step * k for k in range(int(lo_pt / step) - 1, int(hi_pt / step) + 2)]
-        inside = [g for g in grid if lo_pt <= g <= hi_pt]
-        out = min(max(hu(raw, step), min(inside)), max(inside))
+        hi = max(step * k for k in range(int(hi_pt / step) + 2) if step * k <= hi_pt)       # never above +10%
+        out = min(max(hu(raw, step), lo), hi)
     return None if out == tm_d else float(out)
 
 
@@ -362,15 +364,18 @@ def test_calibration_matches_integer_oracle_over_weight_rep_grid(lift):
 
 def test_calibration_spec_row_values_recomputed():
     pos0 = position_for(P, 0)
-    cases = [("squat", 240, 205, 8, 220), ("squat", 240, 205, 10, 230), ("squat", 240, 205, 12, 245),
-             ("squat", 240, 205, 5, 220), ("squat", 240, 205, 20, 260), ("squat", 240, 205, 4, 215),
-             ("bench", 180, 152.5, 8, 165), ("bench", 180, 152.5, 5, 162.5), ("bench", 180, 152.5, 4, 162.5)]
+    cases = [("squat", 240, 205, 8, 230), ("squat", 240, 205, 10, 245), ("squat", 240, 205, 12, 255),
+             ("squat", 240, 205, 5, 215), ("squat", 240, 205, 14, 260), ("squat", 240, 205, 20, 260),
+             ("squat", 240, 205, 4, 215),
+             ("bench", 180, 152.5, 8, 172.5), ("bench", 180, 152.5, 9, 177.5), ("bench", 180, 152.5, 10, 182.5),
+             ("bench", 180, 152.5, 5, 162.5), ("bench", 180, 152.5, 4, 162.5)]
     for lift, tm, w, r, exp in cases:
         assert propose_calibration(P, pos0, lift, tm, TopSetResult(lift, w, r)).proposed_tm == exp
+    assert propose_calibration(P, pos0, "squat", 240, TopSetResult("squat", 205, 9)) is None      # 238.1 -> 240: hold
     pos1 = position_for(P, 1)
-    assert propose_calibration(P, pos1, "deadlift", 315, TopSetResult("deadlift", 270, 6)).proposed_tm == 285
-    assert propose_calibration(P, pos1, "deadlift", 315, TopSetResult("deadlift", 270, 10)).proposed_tm == 305
-    assert propose_calibration(P, pos1, "press", 105, TopSetResult("press", 90, 9)).proposed_tm == 100
+    assert propose_calibration(P, pos1, "deadlift", 315, TopSetResult("deadlift", 270, 6)).proposed_tm == 290
+    assert propose_calibration(P, pos1, "deadlift", 315, TopSetResult("deadlift", 270, 10)).proposed_tm == 320
+    assert propose_calibration(P, pos1, "press", 105, TopSetResult("press", 90, 7)).proposed_tm == 100
     assert epley_e1rm(205, 8) == pytest.approx(259.6667, abs=1e-3)
 
 

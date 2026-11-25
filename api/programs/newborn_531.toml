@@ -72,14 +72,17 @@ inventory = [
 
 # First-time calibration. Applies to the first `sessions` sessions of the program (seq 0 and 1),
 # on the LAST main work set of each lift in that session (the 85% set of Leader wave 1).
-# Proposed TM = tm_pct_of_e1rm % of the Epley e1RM, rounded per lift, clamped to +/- clamp_pct %.
-# Fewer than min_reps reps: propose fail_adjust_pct % instead.
+# The user stops the set with `rir` reps in reserve, so the estimate counts reps + rir (RIR-adjusted Epley):
+# e1RM = weight * (1 + (reps + rir) / 30).
+# Proposed TM = tm_pct_of_e1rm % of that e1RM, rounded per lift, clamped to +/- clamp_pct %.
+# Fewer than min_reps ACTUAL reps: propose fail_adjust_pct % instead.
 [calibration]
 sessions = 2
 tm_pct_of_e1rm = 85
 clamp_pct = 10
 min_reps = 5
 fail_adjust_pct = -10
+rir = 2
 
 # ---------------------------------------------------------------------------
 # Schemes: the main work as % of TM, per wave. Supplemental sets use the weight of

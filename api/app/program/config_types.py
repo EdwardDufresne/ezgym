@@ -88,6 +88,7 @@ class CalibrationConfig:
     clamp_pct: int
     min_reps: int
     fail_adjust_pct: int
+    rir: int = 2                # reps in reserve the user stops at: the e1RM counts reps + rir
 
 
 @dataclass(frozen=True)

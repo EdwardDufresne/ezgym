@@ -78,11 +78,11 @@ def test_full_program_cycle(client, clock_box, db):
     assert "bench:bar:1" not in bn
 
     # ------------------------------------------------------------------ session 0: calibration rep-outs (A)
-    # squat 205 x 12: e1RM 287, 85% = 243.95 -> 245 (raise, inside +/-10%).
+    # squat 205 x 10: the e1RM counts reps + 2 (RIR): 287, 85% = 243.95 -> 245 (raise, inside +/-10%).
     # bench 152.5 x 4: under 5 reps -> TM -10% = 162 -> 162.5 (cut).
     clock_box[0] = datetime(2026, 11, 26, 19, 0, tzinfo=timezone.utc)
-    out, _ = log(client, tms, seq=0, overrides={"squat:work:3": (205.0, 12), "bench:work:3": (152.5, 4)})
-    assert o.calibration_tm("squat", 240, 205, 12) == 245.0 and o.calibration_tm("bench", 180, 152.5, 4) == 162.5
+    out, _ = log(client, tms, seq=0, overrides={"squat:work:3": (205.0, 10), "bench:work:3": (152.5, 4)})
+    assert o.calibration_tm("squat", 240, 205, 10) == 245.0 and o.calibration_tm("bench", 180, 152.5, 4) == 162.5
     assert summary(out["new_proposals"]) == [("squat", 240.0, 245.0, "calibration", 0, "pending"),
                                              ("bench", 180.0, 162.5, "calibration", 0, "pending")]
     assert out["new_proposals"][0]["detail"]["clamped"] is False
@@ -100,10 +100,10 @@ def test_full_program_cycle(client, clock_box, db):
     assert get(client, "/tm-history", params={"lift": "bench"}).json()["history"][-1]["source"] == "initial"
 
     # ------------------------------------------------------------------ session 1: capped and floored calibration (B)
-    # deadlift 270 x 20: e1RM 450, 85% = 382.5 -> capped at +10% = 345 (floor(346.5) on the 5 lb grid).
-    # press 90 x 6: e1RM 108, 85% = 91.8 -> 92.5, but -10% of 105 = 94.5 -> lower bound 95 (clamped).
-    out, _ = log(client, tms, seq=1, overrides={"deadlift:work:3": (270.0, 20), "press:work:3": (90.0, 6)})
-    assert o.calibration_tm("deadlift", 315, 270, 20) == 345.0 and o.calibration_tm("press", 105, 90, 6) == 95.0
+    # deadlift 270 x 18: e1RM (20 reps) 450, 85% = 382.5 -> capped at +10% = 345 (floor(346.5) on the 5 lb grid).
+    # press 85 x 5: e1RM (7 reps) 104.8, 85% = 89.1 -> 90, but -10% of 105 = 94.5 -> lower bound 95 (clamped).
+    out, _ = log(client, tms, seq=1, overrides={"deadlift:work:3": (270.0, 18), "press:work:3": (85.0, 5)})
+    assert o.calibration_tm("deadlift", 315, 270, 18) == 345.0 and o.calibration_tm("press", 105, 85, 5) == 95.0
     assert summary(out["new_proposals"]) == [("deadlift", 315.0, 345.0, "calibration", 1, "pending"),
                                              ("press", 105.0, 95.0, "calibration", 1, "pending")]
     dl, pr = out["new_proposals"]
@@ -227,7 +227,8 @@ def test_full_program_cycle(client, clock_box, db):
                  overrides={"squat:work:4": 2, "bench:work:4": 3})
     assert summary(out["new_proposals"]) == [("squat", 275.0, 250.0, "tm_test_fail", 20, "pending")]
     assert o.minus_ten("squat", 275) == 250.0                         # 247.5 rounds half up on the 5 lb grid
-    assert out["new_proposals"][0]["detail"] == {"weight": 275.0, "reps": 2, "min_reps": 3}
+    assert out["new_proposals"][0]["detail"] == {"weight": 275.0, "reps": 2, "min_reps": 3, "prescribed_weight": 275.0,
+                                                       "lighter_than_prescribed": False}
     p21 = next_payload(client)
     assert [s["weight"] for s in lift_sets(p21, "press") if s["main"]] == [85.0, 95.0, 107.5, 120.0]
     out, _ = log(client, tms, seq=21, overrides={"deadlift:work:4": 5, "press:work:4": 4})
@@ -278,7 +279,7 @@ def test_full_program_cycle(client, clock_box, db):
 def test_replays_and_out_of_order_sync_never_double_count(client, db):
     tms = dict(TMS)
     p0 = next_payload(client)
-    out0, body0 = log(client, tms, seq=0, overrides={"squat:work:3": (205.0, 12), "bench:work:3": (152.5, 8)})
+    out0, body0 = log(client, tms, seq=0, overrides={"squat:work:3": (205.0, 10), "bench:work:3": (152.5, 6)})
     p1 = next_payload(client)
     out1, body1 = log(client, tms, seq=1)
     for p in pending(client).values():
@@ -414,8 +415,8 @@ def test_four_macro_cycles_every_payload_is_loadable_and_consistent(client):
 def test_calibration_applies_only_to_the_first_two_sessions(client):
     """Heavy reps on the flagged set of session 0 propose a TM; the same set later in the program does not."""
     tms = dict(TMS)
-    out, _ = log(client, tms, seq=0, overrides={"squat:work:3": (205.0, 12)})
-    # squat 205 x 12 -> 245; bench as prescribed (152.5 x 5) -> e1RM 177.9, 85% = 151.2, clamped up to -10% = 162.5
+    out, _ = log(client, tms, seq=0, overrides={"squat:work:3": (205.0, 10)})
+    # squat 205 x 10 -> 245; bench as prescribed (152.5 x 5) -> e1RM (7 reps) 188.1, 85% = 159.9, clamped up to -10% = 162.5
     assert summary(out["new_proposals"]) == [("squat", 240.0, 245.0, "calibration", 0, "pending"),
                                              ("bench", 180.0, 162.5, "calibration", 0, "pending")]
     for p in pending(client).values():

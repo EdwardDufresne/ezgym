@@ -19,18 +19,18 @@ def calibrate(lift, weight, reps, tm=None):
     return propose_calibration(P, pos, lift, TMS[lift] if tm is None else tm, TopSetResult(lift, weight, reps))
 
 
-# lift, weight, reps, e1rm, raw TM, proposed
+# lift, weight, reps, e1rm, raw TM, proposed. The e1RM counts reps + 2 (RIR-adjusted Epley).
 CAL_TABLE = [
-    ("squat", 205, 8, 259.67, 220.72, 220),
-    ("squat", 205, 10, 273.33, 232.33, 230),
-    ("squat", 205, 12, 287.00, 243.95, 245),
-    ("squat", 205, 5, 239.17, 203.29, 220),       # clamped up (strict -10% = 216, grid 220)
-    ("squat", 205, 20, 341.67, 290.42, 260),      # clamped down (strict +10% = 264, grid 260)
-    ("bench", 152.5, 8, 193.17, 164.19, 165),
-    ("bench", 152.5, 5, 177.92, 151.23, 162.5),   # clamped
-    ("deadlift", 270, 6, 324.00, 275.40, 285),    # clamped
-    ("deadlift", 270, 10, 360.00, 306.00, 305),
-    ("press", 90, 9, 117.00, 99.45, 100),
+    ("squat", 205, 8, 273.33, 232.33, 230),
+    ("squat", 205, 10, 287.00, 243.95, 245),
+    ("squat", 205, 12, 300.67, 255.57, 255),
+    ("squat", 205, 5, 252.83, 214.91, 215),       # lowest window value (-10% = 216 rounds to 215), not clamped
+    ("squat", 205, 20, 355.33, 302.03, 260),      # clamped down (+10% = 264, grid 260)
+    ("bench", 152.5, 8, 203.33, 172.83, 172.5),
+    ("bench", 152.5, 5, 188.08, 159.87, 162.5),   # clamped up (162 -> 162.5)
+    ("deadlift", 270, 6, 342.00, 290.70, 290),
+    ("deadlift", 270, 10, 378.00, 321.30, 320),
+    ("press", 90, 10, 126.00, 107.10, 107.5),
 ]
 
 
@@ -47,17 +47,18 @@ def test_calibration_table(lift, weight, reps, e1rm, raw, proposed):
 
 
 @pytest.mark.parametrize("lift, weight, expected_window", [
-    ("squat", 205, (220, 260)), ("bench", 152.5, (162.5, 197.5)), ("deadlift", 270, (285, 345)), ("press", 90, (95, 115)),
+    ("squat", 205, (215, 260)), ("bench", 152.5, (162.5, 197.5)), ("deadlift", 270, (285, 345)), ("press", 90, (95, 115)),
 ])
-def test_clamp_window_is_the_grid_inside_strict_ten_percent(lift, weight, expected_window):
+def test_clamp_window_is_minus_ten_rounded_to_nearest_and_plus_ten_rounded_down(lift, weight, expected_window):
     d = calibrate(lift, weight, 8).detail
     assert (d["lo"], d["hi"]) == expected_window
 
 
 def test_clamped_flag():
-    assert calibrate("squat", 205, 5).detail["clamped"] is True
+    assert calibrate("bench", 152.5, 5).detail["clamped"] is True
     assert calibrate("squat", 205, 20).detail["clamped"] is True
     assert calibrate("squat", 205, 8).detail["clamped"] is False
+    assert calibrate("squat", 205, 5).detail["clamped"] is False
 
 
 @pytest.mark.parametrize("lift, weight, proposed", [("squat", 205, 215), ("bench", 152.5, 162.5)])
@@ -82,8 +83,8 @@ def test_calibration_not_proposed_outside_calibration_lifts():
 
 
 def test_calibration_none_when_proposal_equals_current_tm():
-    # squat TM 220, 205 x 8 -> raw 220.72 -> 220 == TM
-    assert calibrate("squat", 205, 8, tm=220.0) is None
+    # squat TM 230, 205 x 8 -> raw 232.33 -> 230 == TM
+    assert calibrate("squat", 205, 8, tm=230.0) is None
     # a fail that rounds back to the TM: -10% of 50 is 45
     assert calibrate("squat", 205, 4, tm=215.0) is not None
     pos = position_for(P, 0)
@@ -105,6 +106,7 @@ def test_epley():
     assert epley_e1rm(100, 0) == 100
     assert epley_e1rm(100, 30) == 200
     assert epley_e1rm(152.5, 8) == pytest.approx(193.1666667)
+    assert epley_e1rm(205, 8, rir=2) == pytest.approx(273.3333333)       # reps + rir
 
 
 @pytest.mark.parametrize("lift, tm, pct, expected", [
@@ -163,7 +165,8 @@ def test_tm_test_fails_at_two_reps():
     out = propose_tm_test(P, position_for(P, 20), TMS_AT_TEST, all_fail)      # session A: squat, bench
     assert [(p.lift, p.current_tm, p.proposed_tm) for p in out] == [("squat", 250.0, 225.0), ("bench", 185.0, 167.5)]
     assert all(p.reason == "tm_test_fail" and p.trigger_seq == 20 for p in out)
-    assert out[0].detail == {"weight": 250.0, "reps": 2, "min_reps": 3}
+    assert out[0].detail == {"weight": 250.0, "reps": 2, "min_reps": 3, "prescribed_weight": None,
+                             "lighter_than_prescribed": False}
     out = propose_tm_test(P, position_for(P, 21), TMS_AT_TEST, all_fail)      # session B: deadlift, press
     assert [(p.lift, p.current_tm, p.proposed_tm) for p in out] == [("deadlift", 325.0, 295.0), ("press", 110.0, 100.0)]
     assert all(p.trigger_seq == 21 for p in out)
@@ -196,19 +199,19 @@ def test_derive_calibration_session_a():
     res = {"squat": TopSetResult("squat", 205, 8), "bench": TopSetResult("bench", 152.5, 8)}
     out = derive_proposals(P, position_for(P, 0), TMS, res)
     assert [(p.lift, p.current_tm, p.proposed_tm, p.reason) for p in out] == [
-        ("squat", 240.0, 220.0, "calibration"), ("bench", 180.0, 165.0, "calibration")]
+        ("squat", 240.0, 230.0, "calibration"), ("bench", 180.0, 172.5, "calibration")]
 
 
 def test_derive_calibration_session_b():
-    res = {"deadlift": TopSetResult("deadlift", 270, 6), "press": TopSetResult("press", 90, 9)}
+    res = {"deadlift": TopSetResult("deadlift", 270, 6), "press": TopSetResult("press", 90, 7)}
     out = derive_proposals(P, position_for(P, 1), TMS, res)
-    assert [(p.lift, p.proposed_tm) for p in out] == [("deadlift", 285.0), ("press", 100.0)]
+    assert [(p.lift, p.proposed_tm) for p in out] == [("deadlift", 290.0), ("press", 100.0)]
     assert all(p.trigger_seq == 1 for p in out)
 
 
 def test_derive_skips_lifts_without_results_and_unchanged_tms():
     assert derive_proposals(P, position_for(P, 0), TMS, {}) == []
-    out = derive_proposals(P, position_for(P, 0), {**TMS, "squat": 220.0}, {
+    out = derive_proposals(P, position_for(P, 0), {**TMS, "squat": 230.0}, {
         "squat": TopSetResult("squat", 205, 8), "bench": TopSetResult("bench", 152.5, 8)})
     assert [p.lift for p in out] == ["bench"]
 
@@ -343,7 +346,7 @@ def test_proposals_ignore_a_result_whose_slot_is_not_the_top_slot():
     pos = position_for(P, 0)
     early = TopSetResult("squat", 155, 5, "squat:work:1")
     assert propose_calibration(P, pos, "squat", 240, early) is None
-    assert propose_calibration(P, pos, "squat", 240, TopSetResult("squat", 205, 8, "squat:work:3")).proposed_tm == 220.0
+    assert propose_calibration(P, pos, "squat", 240, TopSetResult("squat", 205, 8, "squat:work:3")).proposed_tm == 230.0
     assert derive_proposals(P, pos, TMS, {"squat": early}) == []
     test_pos = position_for(P, 20)
     assert propose_tm_test(P, test_pos, TMS_AT_TEST, {"squat": TopSetResult("squat", 170, 0, "squat:work:3")}) == []
@@ -358,3 +361,64 @@ def test_garbage_top_sets_raise_value_error():
             propose_calibration(P, position_for(P, 0), "squat", 240, bad)
         with pytest.raises(ValueError):
             propose_tm_test(P, position_for(P, 20), TMS_AT_TEST, {"squat": bad})
+
+
+# ---- RIR-adjusted calibration boundaries (spec: reps + 2) ------------------------------------------------
+
+@pytest.mark.parametrize("lift, weight, tm, reps, expected", [
+    # Squat TM 240, 85% set 205: 9 reps holds the TM (no proposal), 10 gives 245, 14 is capped at +10% (264 -> 260)
+    ("squat", 205, 240, 5, 215), ("squat", 205, 240, 9, None), ("squat", 205, 240, 10, 245), ("squat", 205, 240, 14, 260),
+    # Bench TM 180, 85% set 152.5
+    ("bench", 152.5, 180, 9, 177.5), ("bench", 152.5, 180, 10, 182.5),
+])
+def test_calibration_rir_boundaries(lift, weight, tm, reps, expected):
+    p = calibrate(lift, weight, reps, tm=tm)
+    assert (p.proposed_tm if p else None) == expected
+
+
+def test_calibration_detail_records_the_rir_and_counts_reps_plus_two():
+    d = calibrate("squat", 205, 10).detail
+    assert d["rir"] == 2 and d["reps"] == 10                         # the logged reps stay as logged
+    assert d["e1rm"] == pytest.approx(205 * (1 + 12 / 30), abs=0.01)
+
+
+def test_upper_clamp_never_exceeds_the_cap_after_rounding():
+    for reps in range(5, 40):
+        p = calibrate("squat", 205, reps)
+        if p:
+            assert p.proposed_tm <= 240 * 1.1
+
+
+def test_fewer_than_five_actual_reps_still_fails_even_though_rir_adds_two():
+    assert calibrate("squat", 205, 4).proposed_tm == 215.0 and "min_reps" in calibrate("squat", 205, 4).detail
+
+
+# ---- TM test: a lighter top set never passes -----------------------------------------------------------------
+
+def test_tm_test_lighter_than_prescribed_fails_even_with_enough_reps():
+    res = {"squat": TopSetResult("squat", 245.0, 5, "squat:work:4", prescribed_weight=250.0)}
+    out = propose_tm_test(P, position_for(P, 20), TMS_AT_TEST, res)
+    assert [(p.lift, p.proposed_tm) for p in out] == [("squat", 225.0)]
+    assert out[0].detail["lighter_than_prescribed"] is True and out[0].detail["prescribed_weight"] == 250.0
+
+
+@pytest.mark.parametrize("weight", [250.0, 252.5, 300.0])
+def test_tm_test_at_or_above_prescribed_with_three_reps_passes(weight):
+    res = {"squat": TopSetResult("squat", weight, 3, "squat:work:4", prescribed_weight=250.0)}
+    assert propose_tm_test(P, position_for(P, 20), TMS_AT_TEST, res) == []
+
+
+def test_tm_test_at_prescribed_but_two_reps_still_fails():
+    res = {"squat": TopSetResult("squat", 250.0, 2, "squat:work:4", prescribed_weight=250.0)}
+    out = propose_tm_test(P, position_for(P, 20), TMS_AT_TEST, res)
+    assert out[0].detail["lighter_than_prescribed"] is False
+
+
+def test_top_set_results_carries_the_prescribed_weight_and_fills_a_missing_weight():
+    rx = prescribe_session(P, TMS_AT_TEST, position_for(P, 20))
+    res = top_set_results(rx, {"squat:work:4": (None, 4)})
+    assert res["squat"].weight == 250.0 and res["squat"].prescribed_weight == 250.0 and res["squat"].reps == 4
+    assert top_set_results(rx, {"squat:work:4": (0, 4)})["squat"].weight == 250.0
+    # the loaded weight (plate plan) wins over the nominal one as the prescribed weight
+    res = top_set_results(rx, {"squat:work:4": (None, 4)}, {"squat:work:4": 247.5})
+    assert res["squat"].weight == 247.5 and res["squat"].prescribed_weight == 247.5

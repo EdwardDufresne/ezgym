@@ -5,8 +5,8 @@ from tests.api_helpers import (
     accept_all_pending, decide, get, log_next, new_uuid, next_payload, post, work_weights,
 )
 
-CAL_A = {"squat:work:3": (205.0, 8), "bench:work:3": (152.5, 8)}
-CAL_B = {"deadlift:work:3": (270.0, 6), "press:work:3": (90.0, 9)}
+CAL_A = {"squat:work:3": (205.0, 6), "bench:work:3": (152.5, 6)}
+CAL_B = {"deadlift:work:3": (270.0, 5), "press:work:3": (90.0, 7)}
 
 
 @pytest.fixture

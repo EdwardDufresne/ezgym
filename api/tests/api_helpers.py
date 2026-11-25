@@ -72,9 +72,11 @@ def log_next(client, *, overrides=None, only=None, uuid=None, minimum=False, exp
     return r.json()
 
 
-def decide(client, proposal_id, decision="accept", *, tm=None, uuid=None):
-    return post(client, f"/tm-proposals/{proposal_id}/decision",
-                {"client_uuid": uuid or new_uuid(), "decision": decision, "tm": tm})
+def decide(client, proposal_id, decision="accept", *, tm=None, uuid=None, confirm=None):
+    body = {"client_uuid": uuid or new_uuid(), "decision": decision, "tm": tm}
+    if confirm is not None:
+        body["confirm"] = confirm
+    return post(client, f"/tm-proposals/{proposal_id}/decision", body)
 
 
 def accept_all_pending(client):

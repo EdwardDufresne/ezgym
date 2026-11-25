@@ -10,7 +10,7 @@ from tests.api_helpers import (
     build_body, decide, get, lift_sets, log_next, new_uuid, next_payload, post, top_slot,
 )
 
-CAL = {"squat:work:3": (205.0, 8), "bench:work:3": (152.5, 8)}
+CAL = {"squat:work:3": (205.0, 6), "bench:work:3": (152.5, 6)}
 
 
 def count(db, table):
@@ -43,8 +43,8 @@ def test_log_first_session_derives_calibration_proposals(client, db):
     props = out["new_proposals"]
     assert [(p["lift"], p["current_tm"], p["proposed_tm"], p["reason"], p["trigger_seq"], p["status"]) for p in props] == [
         ("squat", 240.0, 220.0, "calibration", 0, "pending"), ("bench", 180.0, 165.0, "calibration", 0, "pending")]
-    assert props[0]["detail"] == {"weight": 205.0, "reps": 8, "e1rm": 259.67, "raw_tm": 220.72, "lo": 220.0, "hi": 260.0,
-                                  "clamped": False}
+    assert props[0]["detail"] == {"weight": 205.0, "reps": 6, "rir": 2, "e1rm": 259.67, "raw_tm": 220.72, "lo": 215.0,
+                                  "hi": 260.0, "clamped": False}
     assert props[1]["detail"]["e1rm"] == 193.17 and props[1]["detail"]["lo"] == 162.5
     assert props[0]["created_at"] == "2026-11-26T18:00:00Z" and props[0]["decided_at"] is None
     assert count(db, "sessions") == 1 and count(db, "tm_proposals") == 2
@@ -58,7 +58,7 @@ def test_stored_rows_are_derived_from_the_prescription(client, db):
     assert row["received_at"] == "2026-11-26T18:00:00Z"
     top = db.execute("SELECT * FROM set_logs WHERE slot = 'squat:work:3'").fetchone()
     assert (top["exercise"], top["kind"], top["n"], top["pct"], top["tm"], top["prescribed_weight"], top["weight"],
-            top["reps"], top["amrap"], top["calibration"]) == ("squat", "work", 3, 85, 240.0, 205.0, 205.0, 8, 0, 1)
+            top["reps"], top["amrap"], top["calibration"]) == ("squat", "work", 3, 85, 240.0, 205.0, 205.0, 6, 0, 1)
     acc = db.execute("SELECT * FROM set_logs WHERE slot = 'face_pull:2'").fetchone()
     assert (acc["exercise"], acc["kind"], acc["n"], acc["pct"], acc["tm"], acc["weight"], acc["reps"]) == \
         ("face_pull", "accessory", 2, None, None, None, 12)
@@ -106,7 +106,7 @@ def test_minimum_session_still_advances(client, db):
 
 def test_session_b_proposals_include_clamp(client):
     first_session(client)
-    body = build_body(next_payload(client), overrides={"deadlift:work:3": (270.0, 6), "press:work:3": (90.0, 9)})
+    body = build_body(next_payload(client), overrides={"deadlift:work:3": (260.0, 5), "press:work:3": (90.0, 7)})
     out = post(client, "/sessions", body).json()
     got = {p["lift"]: p for p in out["new_proposals"]}
     assert (got["deadlift"]["proposed_tm"], got["deadlift"]["detail"]["clamped"]) == (285.0, True)
@@ -115,14 +115,14 @@ def test_session_b_proposals_include_clamp(client):
 
 
 def test_logged_weight_not_prescribed_weight_drives_proposal(client):
-    body = build_body(next_payload(client), overrides={"squat:work:3": (215.0, 8)})
+    body = build_body(next_payload(client), overrides={"squat:work:3": (215.0, 6)})
     sq = next(s for s in body["sets"] if s["slot"] == "squat:work:3")
     sq["prescribed_weight"] = 205.0
     p = post(client, "/sessions", body).json()["new_proposals"]
     assert [(x["lift"], x["proposed_tm"], x["detail"]["weight"]) for x in p if x["lift"] == "squat"] == [("squat", 230.0, 215.0)]
 
 
-@pytest.mark.parametrize("reps,expected", [(4, 215.0), (5, 220.0), (10, 230.0), (12, 245.0), (20, 260.0)])
+@pytest.mark.parametrize("reps,expected", [(4, 215.0), (5, 215.0), (10, 245.0), (12, 255.0), (14, 260.0), (20, 260.0)])
 def test_squat_calibration_table_through_api(client, reps, expected):
     body = build_body(next_payload(client), overrides={"squat:work:3": (205.0, reps)})
     out = post(client, "/sessions", body).json()
@@ -136,19 +136,32 @@ def test_no_proposal_when_top_set_not_logged(client):
     assert post(client, "/sessions", body).json()["new_proposals"] == []
 
 
-def test_no_proposal_when_top_set_has_no_weight(client):
+def test_top_set_without_weight_derives_from_the_prescribed_weight(client, db):
+    """Spec: a main-lift top set logged with a null or 0 weight uses the prescribed weight for derivation."""
     body = build_body(next_payload(client))
     for s in body["sets"]:
         if s["slot"] == "squat:work:3":
-            s["weight"], s["reps"] = None, 9
+            s["weight"], s["reps"] = None, 10          # prescribed 205 x 10 -> 245
         if s["slot"] == "bench:work:3":
-            s["weight"], s["reps"] = 0, 9
+            s["weight"], s["reps"] = 0, 9              # prescribed 152.5 x 9 -> 177.5
+    p = post(client, "/sessions", body).json()["new_proposals"]
+    assert [(x["lift"], x["proposed_tm"], x["detail"]["weight"]) for x in p] == [
+        ("squat", 245.0, 205.0), ("bench", 177.5, 152.5)]
+    # the log itself is stored as sent: the missing weight is not invented
+    assert db.execute("SELECT weight FROM set_logs WHERE slot = 'squat:work:3'").fetchone()[0] is None
+    assert db.execute("SELECT weight FROM set_logs WHERE slot = 'bench:work:3'").fetchone()[0] == 0
+
+
+def test_missing_weight_on_a_lower_set_derives_nothing(client):
+    body = build_body(next_payload(client), only={"squat:work:2", "bench:work:2"})
+    for s in body["sets"]:
+        s["weight"], s["reps"] = None, 15
     assert post(client, "/sessions", body).json()["new_proposals"] == []
 
 
 def test_calibration_equal_to_tm_makes_no_proposal(client):
-    """205 x 11 -> e1RM 280.2, 85% = 238.2, rounds to 240 = the current TM: nothing to propose for squat."""
-    body = build_body(next_payload(client), overrides={"squat:work:3": (205.0, 11)})
+    """205 x 9 -> e1RM (11 reps) 280.2, 85% = 238.2, rounds to 240 = the current TM: nothing to propose for squat."""
+    body = build_body(next_payload(client), overrides={"squat:work:3": (205.0, 9)})
     out = post(client, "/sessions", body).json()
     assert [p["lift"] for p in out["new_proposals"]] == ["bench"]        # bench still got its default 5 reps
 

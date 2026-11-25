@@ -8,8 +8,8 @@ from tests.api_helpers import (
     top_slot, work_weights,
 )
 
-CAL_A = {"squat:work:3": (205.0, 8), "bench:work:3": (152.5, 8)}
-CAL_B = {"deadlift:work:3": (270.0, 6), "press:work:3": (90.0, 9)}
+CAL_A = {"squat:work:3": (205.0, 6), "bench:work:3": (152.5, 6)}
+CAL_B = {"deadlift:work:3": (270.0, 5), "press:work:3": (90.0, 7)}
 
 
 def half_up(value: Decimal, step: str) -> float:
@@ -122,7 +122,8 @@ def test_full_macro_cycle(client, program):
     assert [(p["lift"], p["current_tm"], p["proposed_tm"], p["reason"]) for p in out["new_proposals"]] == [
         ("squat", 270.0, half_up(Decimal(270) * Decimal("0.9"), "5"), "tm_test_fail")]
     assert out["new_proposals"][0]["proposed_tm"] == 245.0
-    assert out["new_proposals"][0]["detail"] == {"weight": 270.0, "reps": 2, "min_reps": 3}
+    assert out["new_proposals"][0]["detail"] == {"weight": 270.0, "reps": 2, "min_reps": 3, "prescribed_weight": 270.0,
+                                                       "lighter_than_prescribed": False}
     p21 = check_payload_against_engines(client, program, 21)
     out = post(client, "/sessions", build_body(p21, overrides={top_slot(p21, "deadlift"): 5, top_slot(p21, "press"): 2})).json()
     assert [(p["lift"], p["proposed_tm"]) for p in out["new_proposals"]] == [("press", half_up(Decimal(120) * Decimal("0.9"), "2.5"))]

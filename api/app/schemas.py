@@ -49,10 +49,12 @@ class SessionLogIn(BaseModel):
 
 
 class DecisionIn(BaseModel):
-    """Accept or Hold a TM proposal. `tm` (lb) overrides the proposed TM and only applies to accept."""
+    """Accept or Hold a TM proposal. `tm` (lb) overrides the proposed TM and only applies to accept.
+    `confirm` must be true for an override more than 25% away from the TM in force (typo guard)."""
     client_uuid: UUID
     decision: Literal["accept", "hold"]
     tm: float | None = Field(default=None, gt=0, le=MAX_WEIGHT)
+    confirm: bool = False
 
     @model_validator(mode="after")
     def _tm_only_with_accept(self) -> "DecisionIn":

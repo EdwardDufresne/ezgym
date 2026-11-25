@@ -162,12 +162,12 @@ def test_full_macro_cycle_with_accepts_follows_independent_tm_oracle(client):
         return {p["lift"]: (p["current_tm"], p["proposed_tm"], p["reason"], p["trigger_seq"])
                 for p in out["new_proposals"]}
 
-    # calibration: 205x8 squat, 152.5x8 bench, 270x6 deadlift, 90x9 press (hand-derived in plan 7.1)
+    # calibration: 205x6 squat, 152.5x6 bench, 270x5 deadlift, 90x7 press (hand-derived in plan 7.1; e1RM counts reps + 2)
     p0 = next_payload(client)
-    _, out0 = run(0, {top_slot(p0, "squat"): (205.0, 8), top_slot(p0, "bench"): (152.5, 8)})
+    _, out0 = run(0, {top_slot(p0, "squat"): (205.0, 6), top_slot(p0, "bench"): (152.5, 6)})
     assert proposals(out0) == {"squat": (240, 220, "calibration", 0), "bench": (180, 165, "calibration", 0)}
     p1 = next_payload(client)
-    _, out1 = run(1, {top_slot(p1, "deadlift"): (270.0, 6), top_slot(p1, "press"): (90.0, 9)})
+    _, out1 = run(1, {top_slot(p1, "deadlift"): (270.0, 5), top_slot(p1, "press"): (90.0, 7)})
     assert proposals(out1) == {"deadlift": (315, 285, "calibration", 1), "press": (105, 100, "calibration", 1)}
     accept_all_pending(client)                      # applies from seq 2
     table.append((2, {"squat": F(220), "bench": F(165), "deadlift": F(285), "press": F(100)}))
@@ -252,7 +252,8 @@ def test_manual_tm_beyond_the_inventory_is_flagged_not_a_crash(client):
     log_next(client)
     log_next(client)
     ids = {p["lift"]: p["id"] for p in get(client, "/tm-proposals").json()["proposals"]}
-    assert decide(client, ids["deadlift"], tm=700.0).status_code == 200
+    assert decide(client, ids["deadlift"], tm=700.0).status_code == 422          # > 25% away: needs confirm
+    assert decide(client, ids["deadlift"], tm=700.0, confirm=True).status_code == 200
     log_next(client)                                                       # seq 2 (A)
     p3 = next_payload(client)                                              # seq 3 (B), deadlift wave 2
     work = [s for s in lift_sets(p3, "deadlift") if s["kind"] == "work"]
@@ -271,9 +272,9 @@ def oracle_calibration(lift, tm, weight, reps):
     if reps < 5:
         proposed = rhu(tm * F(9, 10), step)
     else:
-        e1rm = F(str(weight)) * (1 + F(reps, 30))
+        e1rm = F(str(weight)) * (1 + F(reps + 2, 30))       # RIR-adjusted: the set was stopped with 2 in reserve
         proposed = rhu(e1rm * F(85, 100), step)
-        lo = math.ceil(tm * F(9, 10) / step) * step
+        lo = rhu(tm * F(9, 10), step)                       # the fail rule's -10% value
         hi = math.floor(tm * F(11, 10) / step) * step
         proposed = min(max(proposed, lo), hi)
     return None if proposed == tm else float(proposed)
@@ -320,7 +321,7 @@ def test_decision_uuid_replay_with_other_decision_returns_the_stored_one(client)
     r = decide(client, ids["squat"], "hold", uuid=u)         # same uuid, different payload: replay wins
     assert r.status_code == 200 and r.json()["duplicate"] is True
     assert r.json()["proposal"]["status"] == "accepted"
-    assert [h["tm"] for h in get(client, "/tm-history?lift=squat").json()["history"]] == [240.0, 220.0]
+    assert [h["tm"] for h in get(client, "/tm-history?lift=squat").json()["history"]] == [240.0, 215.0]
 
 
 def test_rejected_decisions_do_not_burn_the_uuid(client):
@@ -328,8 +329,8 @@ def test_rejected_decisions_do_not_burn_the_uuid(client):
     u = new_uuid()
     assert decide(client, ids["squat"], tm=217.5, uuid=u).status_code == 422        # off the 5 lb grid
     assert decide(client, 9999, uuid=u).status_code == 404
-    r = decide(client, ids["squat"], tm=215.0, uuid=u)
-    assert r.status_code == 200 and r.json()["duplicate"] is False and r.json()["tm_applied"] == 215.0
+    r = decide(client, ids["squat"], tm=220.0, uuid=u)
+    assert r.status_code == 200 and r.json()["duplicate"] is False and r.json()["tm_applied"] == 220.0
     assert [h["source"] for h in get(client, "/tm-history?lift=squat").json()["history"]] == ["initial", "manual"]
 
 

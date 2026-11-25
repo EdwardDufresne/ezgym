@@ -236,6 +236,9 @@ def e1(weight, reps):
     return F(str(weight)) * (1 + F(reps, 30))
 
 
+RIR = 2          # calibration counts reps + 2 (stopped with 2 reps in reserve)
+
+
 @pytest.mark.parametrize("lift,seq", [("squat", 0), ("bench", 0), ("deadlift", 1), ("press", 1)])
 def test_calibration_matches_independent_oracle_over_a_grid(lift, seq):
     pos = position_for(P, seq)
@@ -247,9 +250,9 @@ def test_calibration_matches_independent_oracle_over_a_grid(lift, seq):
                 if reps < 5:
                     exp = float(rhu(F(str(tm)) * F(90, 100), step))
                 else:
-                    raw = e1(pw, reps) * F(85, 100)
-                    # strict +/-10%: grid points inside [0.9 TM, 1.1 TM]
-                    lo = -((-F(str(tm)) * F(90, 100) / F(str(step))) // 1) * F(str(step))
+                    raw = e1(pw, reps + RIR) * F(85, 100)
+                    # window: -10% rounded to nearest (= the fail rule's value), +10% rounded DOWN (never above the cap)
+                    lo = rhu(F(str(tm)) * F(90, 100), step)
                     hi = (F(str(tm)) * F(110, 100) / F(str(step)) // 1) * F(str(step))
                     exp = float(min(max(rhu(raw, step), lo), hi))
                 assert (got.proposed_tm if got else tm) == exp, (lift, tm, pw, reps)
@@ -261,11 +264,11 @@ def test_epley_oracle():
 
 
 def test_spec_calibration_examples():
-    # 205x8 at TM 240 -> e1RM 259.67 -> 85% = 220.72 -> 220
-    assert propose_calibration(P, position_for(P, 0), "squat", 240.0, TopSetResult("squat", 205, 8)).proposed_tm == 220.0
-    # exactly 5 reps is NOT a fail: goes through Epley (then clamps), reason stays calibration
+    # 205x8 at TM 240 -> e1RM (10 reps) 273.33 -> 85% = 232.33 -> 230
+    assert propose_calibration(P, position_for(P, 0), "squat", 240.0, TopSetResult("squat", 205, 8)).proposed_tm == 230.0
+    # exactly 5 reps is NOT a fail: goes through Epley, reason stays calibration (214.91 -> 215)
     p = propose_calibration(P, position_for(P, 0), "squat", 240.0, TopSetResult("squat", 205, 5))
-    assert p.reason == "calibration" and p.detail["clamped"] is True
+    assert p.reason == "calibration" and p.proposed_tm == 215.0 and p.detail["clamped"] is False
 
 
 def test_tm_test_boundaries_for_every_lift_and_tm():
@@ -321,11 +324,11 @@ def test_tm_test_ignores_results_for_lifts_not_in_the_session():
     assert out == []
 
 
-def test_calibration_clamp_is_strictly_ten_percent():
+def test_calibration_clamp_never_exceeds_the_cap_and_never_goes_below_the_fail_value():
     p = propose_calibration(P, position_for(P, 0), "squat", 240.0, TopSetResult("squat", 205, 20))
     assert p.proposed_tm <= 240 * 1.10
     p = propose_calibration(P, position_for(P, 0), "squat", 240.0, TopSetResult("squat", 205, 5))
-    assert p.proposed_tm >= 240 * 0.90
+    assert p.proposed_tm >= 215.0 == float(rhu(F(240) * F(9, 10), 5))        # the "-10%" rule's rounded value
 
 
 def _mutated(fn):

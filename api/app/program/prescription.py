@@ -18,6 +18,23 @@ SetKind = Literal["bar", "warmup", "work", "amrap", "supplemental"]   # "accesso
 
 
 @dataclass(frozen=True)
+class SetLabel:
+    """Compact on-screen wording for a set whose rep target is not a plain number (cover screens are small)."""
+    kind: Literal["amrap", "range"]
+    text: str          # e.g. "AMRAP @ 2 RIR"
+    long_text: str     # shown on tap, e.g. "As many reps as possible, stop with 2 reps in reserve"
+
+
+def amrap_label(rir: int) -> SetLabel:
+    """AMRAP = as many reps as possible, RIR = reps in reserve (standard lifting notation)."""
+    return SetLabel("amrap", f"AMRAP @ {rir} RIR", f"As many reps as possible, stop with {rir} reps in reserve")
+
+
+def range_label(reps: int, reps_max: int) -> SetLabel:
+    return SetLabel("range", f"{reps}-{reps_max} reps", f"Aim for {reps} to {reps_max} reps")
+
+
+@dataclass(frozen=True)
 class PrescribedSet:
     slot: str            # f"{lift}:{kind}:{n}", stable identity used by logs, e.g. "squat:work:3"
     lift: str
@@ -31,6 +48,7 @@ class PrescribedSet:
     step: float
     amrap: bool          # "+" set: take it to ~2 reps short of failure, log the reps
     calibration: bool    # last main set of a calibration lift in a calibration session: may exceed `reps`, stop at 2 RIR
+    label: SetLabel | None = None   # "AMRAP @ 2 RIR" on "+" and calibration sets, "3-5 reps" on rep ranges
 
     @property
     def main(self) -> bool:
@@ -163,7 +181,17 @@ def _prescribe_lift(program: ProgramConfig, lift: str, tm: float, position: Prog
     if lift in position.calibration_lifts:
         last = max(i for i, s in enumerate(sets) if s.main)
         sets[last] = replace(sets[last], calibration=True)
+    sets = [_labelled(s, program.calibration.rir) for s in sets]
     return LiftPrescription(lift=lift, name=cfg.name, tm=tm, step=step, sets=tuple(sets))
+
+
+def _labelled(s: PrescribedSet, rir: int) -> PrescribedSet:
+    """Attach the compact label: AMRAP on "+" sets and the calibration rep-out, a range on ranged main sets."""
+    if s.amrap or s.calibration:
+        return replace(s, label=amrap_label(rir))
+    if s.main and s.reps_max is not None:
+        return replace(s, label=range_label(s.reps, s.reps_max))
+    return s
 
 
 def _accessory(program: ProgramConfig, a: AccessoryConfig) -> AccessoryPrescription:

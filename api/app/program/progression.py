@@ -6,14 +6,14 @@ Units are pounds. Every proposed TM is rounded half up to the lift's step. Propo
 the user accepts or holds each one, so nothing here changes a TM.
 """
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Literal, Mapping
 
 from .config_types import ProgramConfig
 from .position import ProgramPosition
 from .prescription import SessionPrescription, top_slot
-from .rounding import Number, ceil_to_step, floor_to_step, pct_of, round_to_step, to_fraction
+from .rounding import Number, floor_to_step, pct_of, round_to_step, to_fraction
 
 ProposalReason = Literal["calibration", "cycle_end", "tm_test_fail"]
 
@@ -30,6 +30,9 @@ class TopSetResult:
     weight: float
     reps: int
     slot: str = ""
+    # The weight the set was prescribed at (loaded); None = not checked. Not part of equality: it is context
+    # for the TM-test "lighter than prescribed" rule, not a property of what was lifted.
+    prescribed_weight: float | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -46,9 +49,10 @@ def _e1rm(weight: Number, reps: int) -> Fraction:
     return to_fraction(weight) * (1 + Fraction(reps, 30))
 
 
-def epley_e1rm(weight: float, reps: int) -> float:
-    """Epley estimated 1RM in lb: `weight * (1 + reps / 30)`, unrounded."""
-    return float(_e1rm(weight, reps))
+def epley_e1rm(weight: float, reps: int, rir: int = 0) -> float:
+    """Epley estimated 1RM in lb: `weight * (1 + (reps + rir) / 30)`, unrounded. `rir` is the reps in reserve
+    the set was stopped with (0 = taken to failure; calibration uses the program's `calibration.rir`)."""
+    return float(_e1rm(weight, reps + rir))
 
 
 def adjust_tm(program: ProgramConfig, lift: str, tm: float, pct: int) -> float:
@@ -63,6 +67,9 @@ def _check_top(top: TopSetResult) -> None:
         raise ValueError(f"top set weight must be a finite positive number, got {w!r}")
     if isinstance(r, bool) or not isinstance(r, int) or r < 0:
         raise ValueError(f"top set reps must be a non-negative integer, got {r!r}")
+    pw = top.prescribed_weight
+    if pw is not None and (isinstance(pw, bool) or not isinstance(pw, (int, float)) or not math.isfinite(pw) or pw <= 0):
+        raise ValueError(f"top set prescribed_weight must be a finite positive number or None, got {pw!r}")
 
 
 def _is_top(program: ProgramConfig, position: ProgramPosition, top: TopSetResult) -> bool:
@@ -79,9 +86,11 @@ def propose_calibration(program: ProgramConfig, position: ProgramPosition, lift:
                         top: TopSetResult) -> TmProposal | None:
     """Calibration proposal (sessions 1 and 2 only) from the lift's top set, or None.
 
-    Fewer than `min_reps` reps: TM -10% (rounded). Otherwise 85% of the Epley e1RM, rounded to the lift's
-    step and clamped to +/-`clamp_pct`% of the current TM: strictly, so the window is the lift-step grid
-    points inside [0.9 TM, 1.1 TM] (squat 240 -> 220..260) and a proposal never moves more than 10%. None
+    Fewer than `min_reps` ACTUAL reps: TM -10% (rounded). Otherwise 85% of the RIR-adjusted Epley e1RM
+    (`weight * (1 + (reps + rir) / 30)`, rir = `calibration.rir` = 2: the user stops with 2 reps in reserve),
+    rounded to the lift's step and clamped to +/-`clamp_pct`% of the current TM. The window is [-10% rounded to
+    nearest, +10% rounded DOWN]: the low end is the same value the fail rule proposes (squat 240 -> 215), the high
+    end never exceeds the cap (squat 240 -> 260; 14 reps at 205 would give 267 and is capped there). None
     when `lift` is not a calibration lift at this position, `top.slot` is set but is not the lift's top slot
     (a calibration from an earlier set would be bogus), or the proposal equals the current TM. A garbage
     top set (weight not positive and finite, reps not a non-negative int) raises ValueError.
@@ -100,15 +109,15 @@ def propose_calibration(program: ProgramConfig, position: ProgramPosition, lift:
         proposed = adjust_tm(program, lift, tm, cal.fail_adjust_pct)
         detail.update(min_reps=cal.min_reps, clamped=False)
     else:
-        e1rm = _e1rm(top.weight, top.reps)
+        e1rm = _e1rm(top.weight, top.reps + cal.rir)
         raw = e1rm * cal.tm_pct_of_e1rm / 100
-        lo = ceil_to_step(pct_of(tm, 100 - cal.clamp_pct), step)
-        hi = floor_to_step(pct_of(tm, 100 + cal.clamp_pct), step)
+        lo = round_to_step(pct_of(tm, 100 - cal.clamp_pct), step)   # = the fail rule's -10% value (squat 240 -> 215)
+        hi = floor_to_step(pct_of(tm, 100 + cal.clamp_pct), step)   # never above +10% (squat 240 -> 260)
         if lo > hi:                      # window too narrow to contain a grid point: stay at the nearest one
             lo = hi = round_to_step(tm, step)
         rounded = round_to_step(raw, step)
         proposed = min(max(rounded, lo), hi)
-        detail.update(e1rm=round(float(e1rm), 2), raw_tm=round(float(raw), 2), lo=lo, hi=hi, clamped=proposed != rounded)
+        detail.update(rir=cal.rir, e1rm=round(float(e1rm), 2), raw_tm=round(float(raw), 2), lo=lo, hi=hi, clamped=proposed != rounded)
     if proposed == tm:
         return None
     return TmProposal(lift=lift, current_tm=tm, proposed_tm=proposed, reason="calibration",
@@ -140,7 +149,9 @@ def propose_cycle_end(program: ProgramConfig, position: ProgramPosition,
 
 def propose_tm_test(program: ProgramConfig, position: ProgramPosition, tms: Mapping[str, float],
                     results: Mapping[str, TopSetResult]) -> list[TmProposal]:
-    """In a TM-test block: -10% (rounded) for each lift whose top set got fewer than `top_min_reps` reps.
+    """In a TM-test block: -10% (rounded) for each lift whose top set failed: fewer than `top_min_reps` reps, or
+    a logged weight lighter than the prescribed 100% weight (when the result carries `prescribed_weight`; a
+    lighter set never passes, whatever the reps).
 
     Only the lifts of the session at `position` are considered (a result for another session's lift is
     ignored). A lift without a result, with enough reps, or whose result names a slot other than the 100%
@@ -156,13 +167,18 @@ def propose_tm_test(program: ProgramConfig, position: ProgramPosition, tms: Mapp
         if lift not in in_session or top is None:
             continue
         _check_top(top)
-        if top.reps >= scheme.test.top_min_reps or not _is_top(program, position, top):
+        if not _is_top(program, position, top):
+            continue
+        lighter = top.prescribed_weight is not None and to_fraction(top.weight) < to_fraction(top.prescribed_weight)
+        if top.reps >= scheme.test.top_min_reps and not lighter:
             continue
         tm = _need_tm(tms, lift)
         out.append(TmProposal(
             lift=lift, current_tm=tm, proposed_tm=adjust_tm(program, lift, tm, scheme.test.fail_adjust_pct),
             reason="tm_test_fail", trigger_seq=position.seq,
-            detail={"weight": float(top.weight), "reps": top.reps, "min_reps": scheme.test.top_min_reps}))
+            detail={"weight": float(top.weight), "reps": top.reps, "min_reps": scheme.test.top_min_reps,
+                    "prescribed_weight": float(top.prescribed_weight) if top.prescribed_weight is not None else None,
+                    "lighter_than_prescribed": lighter}))
     return out
 
 
@@ -188,18 +204,25 @@ def derive_proposals(program: ProgramConfig, position: ProgramPosition, tms: Map
 
 
 def top_set_results(prescription: SessionPrescription,
-                    logged: Mapping[str, tuple[float, int]]) -> dict[str, TopSetResult]:
+                    logged: Mapping[str, tuple[float | None, int]],
+                    loaded: Mapping[str, float] | None = None) -> dict[str, TopSetResult]:
     """Per lift, the top set: the LAST main (work/amrap) set of the prescription, if it is in `logged`
     ({slot: (weight, reps)}).
 
     That slot is the flagged calibration set and the 100% TM-test set. If it was not logged (stopped
     early, partial minimum session) the lift is omitted and so produces no proposal: an earlier set is
-    never substituted. The logged weight is used, not the prescribed one.
+    never substituted. The logged weight is used, except that a null or 0 weight falls back to the prescribed
+    weight (the top set was done as shown, the weight just wasn't typed). The prescribed weight is the
+    loaded weight from `loaded` ({slot: lb}, the plate plan's weight) when given, else the program's rounded
+    weight; it is carried on the result so a TM test can fail a set that was lighter than prescribed.
     """
     out: dict[str, TopSetResult] = {}
     for lp in prescription.lifts:
         main = [s for s in lp.sets if s.main]
         if main and main[-1].slot in logged:
-            weight, reps = logged[main[-1].slot]
-            out[lp.lift] = TopSetResult(lift=lp.lift, weight=float(weight), reps=int(reps), slot=main[-1].slot)
+            top = main[-1]
+            weight, reps = logged[top.slot]
+            prescribed = float((loaded or {}).get(top.slot, top.weight))
+            out[lp.lift] = TopSetResult(lift=lp.lift, weight=float(weight) if weight else prescribed, reps=int(reps),
+                                        slot=top.slot, prescribed_weight=prescribed)
     return out

@@ -44,6 +44,7 @@ def _lift_json(program: ProgramConfig, lp: LiftPrescription, inventory: PlateInv
             "slot": s.slot, "kind": s.kind, "n": s.n, "pct": s.pct, "reps": s.reps, "reps_max": s.reps_max,
             "weight": load.weight, "nominal_weight": s.weight, "exact_weight": s.exact,
             "amrap": s.amrap, "calibration": s.calibration, "main": s.main,
+            "label": {"kind": s.label.kind, "text": s.label.text, "long_text": s.label.long_text} if s.label else None,
             "plates": {"per_side": _stack_json(load.per_side), "delta": _stack_json(load.delta),
                        "removed": _stack_json(load.removed), "added": _stack_json(load.added),
                        "changes": load.changes, "flags": list(load.flags), "text": format_stack(load.per_side)}})
