@@ -85,6 +85,7 @@ Cover screen, installed PWA in fullscreen display mode:
 - **Wake lock:** acquired and held.
 - **Fold/unfold does not reload the page** (state survives). Each fold or unfold briefly hides the page, and the browser **releases the wake lock**. The app must re-request it on every `visibilitychange` to visible (the probe does, and it re-acquired every time).
 - **Cameras:** two separate hole-punch cutouts in the bottom-right of the 156 px band (Edward, 2026-11-25), not a full bar. Treat the bottom-right of the band as no-go. The bottom-left of the band (about x < 250, y 409-565) is usable for secondary items. Prototypes draw a camera overlay so Edward can check the geometry.
+- **Cover layout rule (Edward, 2026-11-25):** the bottom-left of the camera band holds 1-2 primary action buttons (e.g. Done / log set). The whole 480 x 409 area above stays for denser information and secondary actions.
 Main screen, installed PWA, fullscreen:
 - 411 x 964 CSS px at DPR 2.625, dropping to 940 while the nav bar shows. No safe-area insets. Posture "continuous" (briefly "folded" during a fold).
 - In a Chrome tab it is 411 x 884-908.

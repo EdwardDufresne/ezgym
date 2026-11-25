@@ -1,4 +1,160 @@
 """TM progression (chunk 1): Epley e1RM, calibration, cycle-end and TM-test proposals.
 
 derive_proposals() is the single entry point used by the session-logging service. See docs/plan-sprint1.md section 4.5.
+
+Units are pounds. Every proposed TM is rounded half up to the lift's step. Proposals are only proposals:
+the user accepts or holds each one, so nothing here changes a TM.
 """
+from dataclasses import dataclass
+from fractions import Fraction
+from typing import Literal, Mapping
+
+from .config_types import ProgramConfig
+from .position import ProgramPosition
+from .prescription import SessionPrescription
+from .rounding import Number, pct_of, round_to_step, to_fraction
+
+ProposalReason = Literal["calibration", "cycle_end", "tm_test_fail"]
+
+
+@dataclass(frozen=True)
+class TopSetResult:
+    """The LAST main (work/amrap) set logged for a lift in the session."""
+    lift: str
+    weight: float
+    reps: int
+
+
+@dataclass(frozen=True)
+class TmProposal:
+    lift: str
+    current_tm: float
+    proposed_tm: float
+    reason: ProposalReason
+    trigger_seq: int                 # seq of the session whose logging produced it
+    detail: Mapping[str, float | int | str | bool]
+
+
+def _e1rm(weight: Number, reps: int) -> Fraction:
+    return to_fraction(weight) * (1 + Fraction(reps, 30))
+
+
+def epley_e1rm(weight: float, reps: int) -> float:
+    """Epley estimated 1RM in lb: `weight * (1 + reps / 30)`, unrounded."""
+    return float(_e1rm(weight, reps))
+
+
+def adjust_tm(program: ProgramConfig, lift: str, tm: float, pct: int) -> float:
+    """`tm * (100 + pct) / 100` rounded half up to the lift's step (lb); pct=-10 is the "-10%" rule."""
+    return round_to_step(pct_of(tm, 100 + pct), program.lifts[lift].step)
+
+
+def _need_tm(tms: Mapping[str, float], lift: str) -> float:
+    if lift not in tms:
+        raise ValueError(f"no training max for {lift!r}")
+    return float(tms[lift])
+
+
+def propose_calibration(program: ProgramConfig, position: ProgramPosition, lift: str, tm: float,
+                        top: TopSetResult) -> TmProposal | None:
+    """Calibration proposal (sessions 1 and 2 only) from the lift's top set, or None.
+
+    Fewer than `min_reps` reps: TM -10% (rounded). Otherwise 85% of the Epley e1RM, rounded to the lift's
+    step and clamped to the rounded +/-10% window around the current TM. None when `lift` is not a
+    calibration lift at this position or the proposal equals the current TM.
+    """
+    if lift not in position.calibration_lifts:
+        return None
+    tm = float(tm)
+    if top.lift != lift:
+        raise ValueError(f"top set is for {top.lift!r}, not {lift!r}")
+    cal, step = program.calibration, program.lifts[lift].step
+    detail: dict[str, float | int | str | bool] = {"weight": float(top.weight), "reps": top.reps}
+    if top.reps < cal.min_reps:
+        proposed = adjust_tm(program, lift, tm, cal.fail_adjust_pct)
+        detail.update(min_reps=cal.min_reps, clamped=False)
+    else:
+        e1rm = _e1rm(top.weight, top.reps)
+        raw = e1rm * cal.tm_pct_of_e1rm / 100
+        lo = round_to_step(pct_of(tm, 100 - cal.clamp_pct), step)
+        hi = round_to_step(pct_of(tm, 100 + cal.clamp_pct), step)
+        rounded = round_to_step(raw, step)
+        proposed = min(max(rounded, lo), hi)
+        detail.update(e1rm=round(float(e1rm), 2), raw_tm=round(float(raw), 2), lo=lo, hi=hi, clamped=proposed != rounded)
+    if proposed == tm:
+        return None
+    return TmProposal(lift=lift, current_tm=tm, proposed_tm=proposed, reason="calibration",
+                      trigger_seq=position.seq, detail=detail)
+
+
+def propose_cycle_end(program: ProgramConfig, position: ProgramPosition,
+                      tms: Mapping[str, float]) -> list[TmProposal]:
+    """After the last session of a block whose scheme bumps TMs: every lift's TM plus its increment (lb).
+
+    +5 bench/press and +10 squat/deadlift in the shipped program. Empty elsewhere (including deload).
+    """
+    if not (position.is_block_end and program.schemes[position.scheme_key].tm_bump):
+        return []
+    out = []
+    for lift, cfg in program.lifts.items():
+        tm = _need_tm(tms, lift)
+        out.append(TmProposal(lift=lift, current_tm=tm, proposed_tm=tm + cfg.tm_increment, reason="cycle_end",
+                              trigger_seq=position.seq,
+                              detail={"block_key": position.block_key, "increment": cfg.tm_increment}))
+    return out
+
+
+def propose_tm_test(program: ProgramConfig, position: ProgramPosition, tms: Mapping[str, float],
+                    results: Mapping[str, TopSetResult]) -> list[TmProposal]:
+    """In a TM-test block: -10% (rounded) for each lift whose top set got fewer than `top_min_reps` reps.
+
+    A lift without a result, or with enough reps, produces nothing. Lifts are visited in program order.
+    """
+    scheme = program.schemes[position.scheme_key]
+    if position.scheme_kind != "tm_test" or scheme.test is None:
+        return []
+    out = []
+    for lift in program.lifts:
+        top = results.get(lift)
+        if top is None or top.reps >= scheme.test.top_min_reps:
+            continue
+        tm = _need_tm(tms, lift)
+        out.append(TmProposal(
+            lift=lift, current_tm=tm, proposed_tm=adjust_tm(program, lift, tm, scheme.test.fail_adjust_pct),
+            reason="tm_test_fail", trigger_seq=position.seq,
+            detail={"weight": float(top.weight), "reps": top.reps, "min_reps": scheme.test.top_min_reps}))
+    return out
+
+
+def derive_proposals(program: ProgramConfig, position: ProgramPosition, tms: Mapping[str, float],
+                     results: Mapping[str, TopSetResult]) -> list[TmProposal]:
+    """All proposals produced by completing the session at `position`.
+
+    `tms` are the TMs in force for that session; `results` the top set per lift logged in it (a minimum
+    session logs the same main sets, so it is handled identically). Order: calibration, cycle_end,
+    tm_test_fail, lifts in program order within each.
+    """
+    out: list[TmProposal] = []
+    for lift in program.lifts:
+        if lift in position.calibration_lifts and lift in results:
+            p = propose_calibration(program, position, lift, _need_tm(tms, lift), results[lift])
+            if p is not None:
+                out.append(p)
+    out += propose_cycle_end(program, position, tms)
+    out += propose_tm_test(program, position, tms, results)
+    return out
+
+
+def top_set_results(prescription: SessionPrescription,
+                    logged: Mapping[str, tuple[float, int]]) -> dict[str, TopSetResult]:
+    """Per lift, the last main (work/amrap) set that appears in `logged` ({slot: (weight, reps)}).
+
+    Lifts with no logged main set are omitted. The logged weight is used, not the prescribed one.
+    """
+    out: dict[str, TopSetResult] = {}
+    for lp in prescription.lifts:
+        for s in lp.sets:
+            if s.main and s.slot in logged:
+                weight, reps = logged[s.slot]
+                out[lp.lift] = TopSetResult(lift=lp.lift, weight=float(weight), reps=int(reps))
+    return out
