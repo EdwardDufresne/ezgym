@@ -74,8 +74,9 @@ def log_session(conn: sqlite3.Connection, program: ProgramConfig, data: SessionL
     A repeated uuid returns the stored response with `duplicate` true and status 200, whatever the new
     body says. Otherwise `seq` (default: the next position) must be exactly the completed count:
     409 seq_conflict if already logged, 409 seq_gap (with expected_seq) if it skips ahead, so an
-    out-of-order replay is refused and can be retried once its predecessors land. With `seq` omitted, a
-    `session_key` that is not the one due is a retryable 409 `session_not_due` (with expected_seq and
+    out-of-order replay is refused and can be retried once its predecessors land. A `session_key` that is not in
+    `program.session_order` is a permanent 422 `unknown_session_key` (it can never become due). With `seq` omitted,
+    a real `session_key` that is not the one due is a retryable 409 `session_not_due` (with expected_seq and
     expected_session_key): the session may simply be early. With `seq` given, a wrong key is a permanent 422
     session_mismatch. Further errors: 422 unknown_slot, duplicate_slot. Unlogged slots are fine; weights are lb.
     Proposals are derived from the logs, never sent by the client. Every logged set is stored; on a `minimum`
@@ -88,6 +89,11 @@ def log_session(conn: sqlite3.Connection, program: ProgramConfig, data: SessionL
     with transaction(conn):
         if (replay := _replay(conn, uuid)) is not None:
             return replay
+        if data.session_key not in program.session_order:
+            # a key that is not in the program can never become due, so it is permanent whether or not seq was sent
+            raise ApiError(422, "unknown_session_key",
+                           f"session_key {data.session_key!r} is not a session of this program "
+                           f"({', '.join(program.session_order)})", session_keys=list(program.session_order))
         expected = completed_count(conn)
         seq = expected if data.seq is None else data.seq
         if seq < expected:

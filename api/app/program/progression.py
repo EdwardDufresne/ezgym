@@ -13,7 +13,7 @@ from typing import Literal, Mapping
 from .config_types import ProgramConfig
 from .position import ProgramPosition
 from .prescription import SessionPrescription, top_slot
-from .rounding import Number, floor_to_step, pct_of, round_to_step, to_fraction
+from .rounding import Number, ceil_to_step, floor_to_step, pct_of, round_to_step, to_fraction
 
 ProposalReason = Literal["calibration", "cycle_end", "tm_test_fail"]
 
@@ -58,6 +58,13 @@ def epley_e1rm(weight: float, reps: int, rir: int = 0) -> float:
 def adjust_tm(program: ProgramConfig, lift: str, tm: float, pct: int) -> float:
     """`tm * (100 + pct) / 100` rounded half up to the lift's step (lb); pct=-10 is the "-10%" rule."""
     return round_to_step(pct_of(tm, 100 + pct), program.lifts[lift].step)
+
+
+def _at_least_bar(program: ProgramConfig, lift: str, tm: float) -> float:
+    """Raise a derived TM to the bar (45 lb), on the lift's step grid, so no proposal is one Accept would refuse."""
+    step = to_fraction(program.lifts[lift].step)
+    floor = to_fraction(ceil_to_step(program.plates.bar, step))
+    return float(max(to_fraction(tm), floor))
 
 
 def _check_top(top: TopSetResult) -> None:
@@ -118,6 +125,7 @@ def propose_calibration(program: ProgramConfig, position: ProgramPosition, lift:
         rounded = round_to_step(raw, step)
         proposed = min(max(rounded, lo), hi)
         detail.update(rir=cal.rir, e1rm=round(float(e1rm), 2), raw_tm=round(float(raw), 2), lo=lo, hi=hi, clamped=proposed != rounded)
+    proposed = _at_least_bar(program, lift, proposed)
     if proposed == tm:
         return None
     return TmProposal(lift=lift, current_tm=tm, proposed_tm=proposed, reason="calibration",
@@ -141,7 +149,8 @@ def propose_cycle_end(program: ProgramConfig, position: ProgramPosition,
     out = []
     for lift, cfg in program.lifts.items():
         tm = _need_tm(tms, lift)
-        out.append(TmProposal(lift=lift, current_tm=tm, proposed_tm=tm + cfg.tm_increment, reason="cycle_end",
+        out.append(TmProposal(lift=lift, current_tm=tm, proposed_tm=_at_least_bar(program, lift, tm + cfg.tm_increment),
+                              reason="cycle_end",
                               trigger_seq=position.seq,
                               detail={"block_key": position.block_key, "increment": cfg.tm_increment}))
     return out
@@ -173,8 +182,11 @@ def propose_tm_test(program: ProgramConfig, position: ProgramPosition, tms: Mapp
         if top.reps >= scheme.test.top_min_reps and not lighter:
             continue
         tm = _need_tm(tms, lift)
+        proposed = _at_least_bar(program, lift, adjust_tm(program, lift, tm, scheme.test.fail_adjust_pct))
+        if proposed == tm:               # already at the bar: a fail cannot lower it, so there is nothing to propose
+            continue
         out.append(TmProposal(
-            lift=lift, current_tm=tm, proposed_tm=adjust_tm(program, lift, tm, scheme.test.fail_adjust_pct),
+            lift=lift, current_tm=tm, proposed_tm=proposed,
             reason="tm_test_fail", trigger_seq=position.seq,
             detail={"weight": float(top.weight), "reps": top.reps, "min_reps": scheme.test.top_min_reps,
                     "prescribed_weight": float(top.prescribed_weight) if top.prescribed_weight is not None else None,

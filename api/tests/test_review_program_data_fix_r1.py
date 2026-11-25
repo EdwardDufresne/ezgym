@@ -27,7 +27,7 @@ from app.plates import PlateInventory, PlateSet, plan_plates
 from app.program.config import default_program_path, load_program
 from app.program.position import position_for
 from app.program.prescription import prescribe_session
-from app.program.progression import TopSetResult, propose_calibration
+from app.program.progression import TopSetResult, propose_calibration, propose_tm_test
 from tests.api_helpers import (
     accept_all_pending, assert_payload_invariants, build_body, decide, get, lift_sets, log_next, new_uuid,
     next_payload, post, top_slot,
@@ -496,13 +496,20 @@ def test_seq_omitted_with_a_wrong_key_for_a_new_uuid_is_retryable_not_logged_lat
     assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 1
 
 
-@pytest.mark.xfail(strict=True, reason="a session_key that is not in the program ('Z') can never become due, but a "
-                   "seq-less POST gets the retryable 409 session_not_due: an offline queue would retry it forever")
 @pytest.mark.parametrize("key", ["Z", "C", "a", "AB"])
 def test_unknown_session_key_without_seq_is_a_permanent_422(client, key):
     r = post(client, "/sessions", {"client_uuid": new_uuid(), "session_key": key,
                                    "performed_at": "2026-11-26T18:00:00Z", "sets": []})
-    assert r.status_code == 422
+    assert r.status_code == 422 and err(r)["code"] == "unknown_session_key"
+    assert err(r)["session_keys"] == ["A", "B"]
+
+
+@pytest.mark.parametrize("key", ["Z", "a"])
+def test_unknown_session_key_with_seq_is_the_same_permanent_422(client, db, key):
+    r = post(client, "/sessions", {"client_uuid": new_uuid(), "seq": 0, "session_key": key,
+                                   "performed_at": "2026-11-26T18:00:00Z", "sets": []})
+    assert r.status_code == 422 and err(r)["code"] == "unknown_session_key"
+    assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 0
 
 
 # ===================================================================================== (6) minimum sessions
@@ -900,8 +907,6 @@ def test_no_set_is_ever_planned_below_the_bar_or_over_the_inventory():
 
 # ------------------------------------------------------------------------------ defects found in review
 
-@pytest.mark.xfail(strict=True, reason="a Press TM near the bar yields a proposal (-10%, rounded) below the 45 lb bar "
-                   "that Accept then refuses with 422 bad_tm: a pending proposal that can only be held")
 def test_a_proposal_below_the_bar_must_not_be_created():
     import tempfile
     from pathlib import Path
@@ -915,3 +920,39 @@ def test_a_proposal_below_the_bar_must_not_be_created():
             out = post(c, "/sessions", build_body(p, only={slot}, overrides={slot: (40.0, 2)})).json()
             for prop in out["new_proposals"]:
                 assert prop["proposed_tm"] >= 45.0, prop
+
+
+def test_a_below_bar_calibration_proposal_is_raised_to_the_bar_and_accepts(tmp_path):
+    path = tmp_path / "low.toml"
+    path.write_text(default_program_path().read_text().replace("press = 105.0", "press = 47.5"))
+    with TestClient(create_app(program_path=path, db_path=tmp_path / "low.db", clock=lambda: FIXED_NOW)) as c:
+        log_next(c)
+        p = next_payload(c)
+        slot = top_slot(p, "press")
+        out = post(c, "/sessions", build_body(p, only={slot}, overrides={slot: (40.0, 2)})).json()
+        press = [x for x in out["new_proposals"] if x["lift"] == "press"]
+        assert press and press[0]["proposed_tm"] == 45.0       # -10% would be 42.5: clamped to the bar
+        r = post(c, f"/tm-proposals/{press[0]['id']}/decision", {"client_uuid": new_uuid(), "decision": "accept"})
+        assert r.status_code == 200 and r.json()["tm_applied"] == 45.0
+
+
+def test_a_tm_at_the_bar_gets_no_calibration_fail_proposal(tmp_path):
+    path = tmp_path / "bar.toml"
+    path.write_text(default_program_path().read_text().replace("press = 105.0", "press = 45.0"))
+    with TestClient(create_app(program_path=path, db_path=tmp_path / "bar.db", clock=lambda: FIXED_NOW)) as c:
+        log_next(c)
+        p = next_payload(c)
+        slot = top_slot(p, "press")
+        out = post(c, "/sessions", build_body(p, only={slot}, overrides={slot: (40.0, 1)})).json()
+        assert [x for x in out["new_proposals"] if x["lift"] == "press"] == []
+
+
+def test_derived_tm_proposals_never_go_below_the_bar_for_any_reason():
+    from app.program.progression import adjust_tm
+    prog = load_program(default_program_path())
+    pos = position_for(prog, 20)                  # a TM-test session A: squat and bench
+    tms = {"squat": 45.0, "bench": 47.5, "deadlift": 50.0, "press": 47.5}
+    out = propose_tm_test(prog, pos, tms, {l: TopSetResult(l, 45.0, 0) for l in ("squat", "bench")})
+    assert [p.lift for p in out] == ["bench"]     # squat is already at the bar: nothing lower to propose
+    assert out[0].proposed_tm == 45.0
+    assert adjust_tm(prog, "bench", 47.5, -10) == 42.5      # adjust_tm itself stays unclamped

@@ -248,13 +248,13 @@ def test_calibration_matches_independent_oracle_over_a_grid(lift, seq):
             for pw in (w(tm, 85, lift), w(tm, 85, lift) + 10):
                 got = propose_calibration(P, pos, lift, tm, TopSetResult(lift, pw, reps))
                 if reps < 5:
-                    exp = float(rhu(F(str(tm)) * F(90, 100), step))
+                    exp = float(max(rhu(F(str(tm)) * F(90, 100), step), 45))    # never proposes below the bar
                 else:
                     raw = e1(pw, reps + RIR) * F(85, 100)
                     # window: -10% rounded to nearest (= the fail rule's value), +10% rounded DOWN (never above the cap)
                     lo = rhu(F(str(tm)) * F(90, 100), step)
                     hi = (F(str(tm)) * F(110, 100) / F(str(step)) // 1) * F(str(step))
-                    exp = float(min(max(rhu(raw, step), lo), hi))
+                    exp = float(max(min(max(rhu(raw, step), lo), hi), 45))
                 assert (got.proposed_tm if got else tm) == exp, (lift, tm, pw, reps)
 
 
@@ -280,7 +280,11 @@ def test_tm_test_boundaries_for_every_lift_and_tm():
                 if reps >= 3:
                     assert out == []
                 else:
-                    assert len(out) == 1 and out[0].proposed_tm == float(rhu(F(str(tm)) * F(9, 10), STEP[lift]))
+                    exp = float(max(rhu(F(str(tm)) * F(9, 10), STEP[lift]), 45))     # never below the bar
+                    if exp == tm:                    # already at the bar: nothing lower to propose
+                        assert out == []
+                        continue
+                    assert len(out) == 1 and out[0].proposed_tm == exp
                     assert out[0].reason == "tm_test_fail"
 
 
