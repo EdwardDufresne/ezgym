@@ -76,3 +76,14 @@ Squat 240, Bench 180, Deadlift 315, Press 105.
 
 ## Out of scope for chunks 1-3
 UI, service worker, deploy, Home Assistant hooks, charts and PRs.
+
+## Device facts: Moto Razr+ 2024 (measured with probe.html, 2026-11-25)
+Cover screen, installed PWA in fullscreen display mode:
+- **Size:** viewport 480 x 565 CSS px at DPR 2.25 (1080 x 1271 device px).
+- **Safe area:** `safe-area-inset-bottom: 156px` (the camera band), so the safe area is 480 x 409. It is briefly 480 x 410 at launch before going fullscreen.
+- **Touch:** registers across the whole screen, including the camera band (touches logged at y up to 558).
+- **Wake lock:** acquired and held.
+- **Fold/unfold:** page load count reached 2, so check whether a fold/unfold reloads the page.
+
+Main screen, in the Chrome tab (not installed):
+- 411 x 884-908 CSS px at DPR 2.625. No safe-area insets. Posture "continuous".
