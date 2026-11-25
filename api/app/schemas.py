@@ -18,8 +18,8 @@ MIN_YEAR, MAX_YEAR = 1970, 2999
 class SetLogIn(BaseModel):
     """One logged set. `weight` is lb (null for accessories without a load and bodyweight work)."""
     slot: str = Field(min_length=1, max_length=64)
-    prescribed_weight: float | None = Field(default=None, ge=0, le=MAX_WEIGHT)
-    weight: float | None = Field(default=None, ge=0, le=MAX_WEIGHT)
+    prescribed_weight: float | None = Field(default=None, ge=0, le=MAX_WEIGHT, allow_inf_nan=False)
+    weight: float | None = Field(default=None, ge=0, le=MAX_WEIGHT, allow_inf_nan=False)
     reps: int = Field(ge=0, le=MAX_REPS)
 
 
@@ -53,7 +53,7 @@ class DecisionIn(BaseModel):
     `confirm` must be true for an override more than 25% away from the TM in force (typo guard)."""
     client_uuid: UUID
     decision: Literal["accept", "hold"]
-    tm: float | None = Field(default=None, gt=0, le=MAX_WEIGHT)
+    tm: float | None = Field(default=None, le=MAX_WEIGHT, allow_inf_nan=False)   # <= 0 is a bad_tm 422 from the service
     confirm: bool = False
 
     @model_validator(mode="after")

@@ -28,11 +28,13 @@ def pending(client) -> dict[str, dict]:
     return {p["lift"]: p for p in get(client, "/tm-proposals").json()["proposals"]}
 
 
-def log(client, tms, *, seq, overrides=None, only=None, minimum=False, performed_at=None, expect=201):
+def log(client, tms, *, seq, overrides=None, only=None, minimum=False, performed_at=None, expect=201, edit=None):
     """Check the next payload against the oracle, then log it (as prescribed unless overridden)."""
     payload = next_payload(client)
     check_payload(payload, seq, tms)
     body = build_body(payload, overrides=overrides, only=only, minimum=minimum, performed_at=performed_at or o.day(seq))
+    if edit:
+        edit(body)
     r = post(client, "/sessions", body)
     assert r.status_code == expect, r.text
     out = r.json()
@@ -76,6 +78,23 @@ def test_full_program_cycle(client, clock_box, db):
     bn = {s["slot"]: s for s in lift_sets(p0, "bench")}
     assert [bn[f"bench:work:{i}"]["weight"] for i in (1, 2, 3)] == [117.5, 135.0, 152.5]   # 117, 135, 153 -> 2.5 grid
     assert "bench:bar:1" not in bn
+    # plate moves, computed by hand (heaviest innermost, last-in-first-out; the first set builds on the empty bar):
+    # squat 45 | 25 | 25+10 | 45+5 | 45+10 | 45+10+10+2.5 | 45+35 | 45+10 x5 costs 0+1+1+4+2+2+4+2+0+0+0+0 = 16.
+    # 35s appear only where they save moves (here the 205 top set), and every adjusted warm-up is within 5 lb of exact.
+    sq_list = lift_sets(p0, "squat")
+    assert [s["plates"]["text"] for s in sq_list][:7] == ["bar", "25", "25 + 10", "45 + 5", "45 + 10", "45 + 10 + 10 + 2.5", "45 + 35"]
+    assert [s["plates"]["changes"] for s in sq_list] == [0, 1, 1, 4, 2, 2, 4, 2, 0, 0, 0, 0]
+    assert [s["weight"] for s in sq_list][:4] == [45.0, 95.0, 115.0, 145.0] and sq_list[2]["nominal_weight"] == 120.0   # exact 120, adjusted down 5
+    last = sq_list[6]["plates"]                       # 45+10+10+2.5 -> 45+35: three plates off the outside, the 35 on
+    assert ([(d["plate"], d["count"]) for d in last["removed"]], [(d["plate"], d["count"]) for d in last["added"]]) == (
+        [(10.0, 2), (2.5, 1)], [(35.0, 1)])
+    assert last["flags"] == ["avoided_plate"] and last["changes"] == 4
+    assert next(l for l in p0["lifts"] if l["lift"] == "squat")["plate_changes"] == 16
+    assert next(l for l in p0["lifts"] if l["lift"] == "bench")["plate_changes"] == 19
+    # AMRAP / range labels are on the payload: the calibration rep-outs only, nothing else
+    amrap_label = {"kind": "amrap", "text": "AMRAP @ 2 RIR", "long_text": "As many reps as possible, stop with 2 reps in reserve"}
+    assert [s["slot"] for l in p0["lifts"] for s in l["sets"] if s["label"]] == ["squat:work:3", "bench:work:3"]
+    assert sq["squat:work:3"]["label"] == bn["bench:work:3"]["label"] == amrap_label
 
     # ------------------------------------------------------------------ session 0: calibration rep-outs (A)
     # squat 205 x 10: the e1RM counts reps + 2 (RIR): 287, 85% = 243.95 -> 245 (raise, inside +/-10%).
@@ -197,6 +216,12 @@ def test_full_program_cycle(client, clock_box, db):
         (65, 5, False), (75, 5, False), (85, 5, True)]
     assert [s["weight"] for s in lift_sets(p14, "squat") if s["main"]] == [170.0, 200.0, 225.0]            # 265: 172.25, 198.75, 225.25
     assert [s["weight"] for s in lift_sets(p14, "squat") if s["kind"] == "supplemental"] == [170.0] * 3
+    anchor_label = {"kind": "amrap", "text": "AMRAP @ 2 RIR", "long_text": "As many reps as possible, stop with 2 reps in reserve"}
+    assert {s["slot"]: s["label"] for l in p14["lifts"] for s in l["sets"] if s["label"]} == {
+        "squat:amrap:1": anchor_label, "bench:amrap:1": anchor_label}        # Anchor "+" sets; calibration is over
+    # 265 / 190 plate moves for this session, from the independent optimum (and checked set by set in check_payload)
+    assert [l["plate_changes"] for l in p14["lifts"]] == [o.min_plate_moves(o.expected_sets("squat", 265.0, o.position(14)), "squat"),
+                                                          o.min_plate_moves(o.expected_sets("bench", 190.0, o.position(14)), "bench")] == [22, 25]
     for seq in range(14, 20):
         out, _ = log(client, tms, seq=seq, overrides=amrap_reps[seq])
         assert (out["new_proposals"] == []) == (seq != 19), seq        # AMRAP reps never move a TM
@@ -222,20 +247,31 @@ def test_full_program_cycle(client, clock_box, db):
     assert [s["weight"] for s in lift_sets(p20, "bench") if s["main"]] == [132.5, 152.5, 170.0, 190.0]
     top = lift_sets(p20, "squat")[-1]
     assert (top["slot"], top["pct"], top["reps"], top["reps_max"]) == ("squat:work:4", 100, 3, 5)
-    # squat 2 reps at 100% (as a minimum session: the top set is a main set) -> -10%; bench exactly 3 is enough
+    assert top["label"] == {"kind": "range", "text": "3-5 reps", "long_text": "Aim for 3 to 5 reps"}
+    # TM-test weight rule: the 100% top set must be done AT the prescribed weight (or heavier) for 3+ reps.
+    # squat: 275 x 2 -> fails on reps (as a minimum session: the top set is a main set) -> -10%;
+    # bench: 195 x 3 (heavier than the prescribed 190, exactly 3 reps) -> passes.
     out, _ = log(client, tms, seq=20, only=main_only(20, ("squat", "bench")), minimum=True,
-                 overrides={"squat:work:4": 2, "bench:work:4": 3})
+                 overrides={"squat:work:4": 2, "bench:work:4": (195.0, 3)})
     assert summary(out["new_proposals"]) == [("squat", 275.0, 250.0, "tm_test_fail", 20, "pending")]
     assert o.minus_ten("squat", 275) == 250.0                         # 247.5 rounds half up on the 5 lb grid
     assert out["new_proposals"][0]["detail"] == {"weight": 275.0, "reps": 2, "min_reps": 3, "prescribed_weight": 275.0,
                                                        "lighter_than_prescribed": False}
     p21 = next_payload(client)
     assert [s["weight"] for s in lift_sets(p21, "press") if s["main"]] == [85.0, 95.0, 107.5, 120.0]
-    out, _ = log(client, tms, seq=21, overrides={"deadlift:work:4": 5, "press:work:4": 4})
-    assert out["new_proposals"] == [] and out["next"] == {"seq": 22, "session_key": "A"}
+    # deadlift: top set logged with no weight -> counts as the prescribed 365 (5 reps, passes);
+    # press: 115 x 5 is LIGHTER than the prescribed 120, so it fails whatever the reps -> -10% = 108 -> 107.5
+    out, _ = log(client, tms, seq=21, overrides={"deadlift:work:4": 5, "press:work:4": (115.0, 5)},
+                 edit=lambda b: next(x for x in b["sets"] if x["slot"] == "deadlift:work:4").update(weight=None))
+    assert o.minus_ten("press", 120) == 107.5
+    assert summary(out["new_proposals"]) == [("press", 120.0, 107.5, "tm_test_fail", 21, "pending")]
+    assert out["new_proposals"][0]["detail"] == {"weight": 115.0, "reps": 5, "min_reps": 3, "prescribed_weight": 120.0,
+                                                       "lighter_than_prescribed": True}
+    assert out["next"] == {"seq": 22, "session_key": "A"}
     fail = pending(client)
-    assert list(fail) == ["squat"]
+    assert list(fail) == ["squat", "press"]
     decide(client, fail["squat"]["id"])
+    decide(client, fail["press"]["id"], "hold")                     # held: press stays 120
     tms["squat"] = 250.0
 
     # ------------------------------------------------------------------ wrap back to Leader with the updated TMs
@@ -271,7 +307,8 @@ def test_full_program_cycle(client, clock_box, db):
     assert all(h["set_at"].endswith("Z") for h in hist)
     held = get(client, "/tm-proposals", params={"status": "held"}).json()["proposals"]
     assert [(p["lift"], p["reason"], p["trigger_seq"]) for p in held] == [
-        ("bench", "calibration", 0), ("press", "calibration", 1), ("deadlift", "cycle_end", 5), ("bench", "cycle_end", 19)]
+        ("bench", "calibration", 0), ("press", "calibration", 1), ("deadlift", "cycle_end", 5), ("bench", "cycle_end", 19),
+        ("press", "tm_test_fail", 21)]
     assert get(client, "/program").json()["completed_sessions"] == 28
     assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 28
 
@@ -426,3 +463,61 @@ def test_calibration_applies_only_to_the_first_two_sessions(client):
         decide(client, p["id"], "hold")
     out, _ = log(client, tms, seq=2, overrides={"squat:work:3": (220.0, 15)})
     assert out["new_proposals"] == []
+
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("reps, proposed", [(4, 215.0), (5, 215.0), (8, 230.0), (9, None), (10, 245.0), (15, 260.0)])
+def test_calibration_reps_plus_two_numbers(client, reps, proposed):
+    """Squat TM 240: the 85% set is 205. e1RM = 205 x (1 + (reps + 2)/30), TM = 85% of it on the 5 lb grid, clamped to
+    215..260 (-10% rounded, +10% rounded down). Hand arithmetic: 5 reps -> 252.8 -> 214.9 -> 215; 8 -> 273.3 -> 232.3 -> 230;
+    9 -> 280.2 -> 238.1 -> 240 (no change, no proposal); 10 -> 287.0 -> 243.9 -> 245; 15 -> 321.2 -> 273.0 -> clamped to 260.
+    Under 5 reps is the flat -10% (216 -> 215), not the estimate."""
+    out, _ = log(client, dict(TMS), seq=0, overrides={"squat:work:3": (205.0, reps)})
+    got = [(p["current_tm"], p["proposed_tm"]) for p in out["new_proposals"] if p["lift"] == "squat"]
+    assert got == ([] if proposed is None else [(240.0, proposed)])
+    assert o.calibration_tm("squat", 240, 205, reps) == (240.0 if proposed is None else proposed)
+
+
+def test_input_guards_through_the_api(client, db):
+    tms = dict(TMS)
+    # an unknown session key can never become due: permanent 422. A real key that is not due yet is a retryable 409.
+    body = build_body(next_payload(client), seq=None)
+    r = post(client, "/sessions", dict(body, session_key="C"))
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "unknown_session_key"
+    r = post(client, "/sessions", dict(body, session_key="B"))
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "session_not_due" and r.json()["detail"]["expected_seq"] == 0
+    assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 0
+    # ... and once the due session lands, the same replay of key "A" with seq omitted is simply the next one
+    r = post(client, "/sessions", body)
+    assert r.status_code == 201 and r.json()["session"]["seq"] == 0
+    # a minimum session stores its extra sets, but only the main sets count (6 of the B session's 24 deadlift/press sets)
+    p1 = next_payload(client)
+    out, body1 = log(client, tms, seq=1, minimum=True, overrides={"deadlift:work:3": (270.0, 6)})
+    n_main = len(main_only(1, ("deadlift", "press")))
+    assert (out["session"]["sets_counted"], out["session"]["sets_logged"]) == (n_main, len(body1["sets"]))
+    assert n_main == 6 and out["session"]["sets_logged"] > 6
+    assert [(p["lift"], p["proposed_tm"]) for p in out["new_proposals"]] == [("deadlift", 290.0), ("press", 95.0)]   # 270x6: e1RM 342, 85% = 290.7; derived from main sets only
+    assert db.execute("SELECT COUNT(*) FROM set_logs l JOIN sessions s ON s.id = l.session_id WHERE s.seq = 1").fetchone()[0] == len(body1["sets"])
+    assert get(client, "/program").json()["completed_sessions"] == 2
+    # manual TM guards. Squat proposal (TM 240): 40 is below the 45 lb bar, 0 and -5 are not positive, 247 is off the
+    # 5 lb grid -> 422 bad_tm each; more than 25% off (240 -> 305) needs confirm=true. Exactly 25% needs none (bench 180 -> 225).
+    sq = next(p for p in pending(client).values() if p["lift"] == "squat")
+    for bad in (40.0, 0, -5, 247.0):
+        r = decide(client, sq["id"], tm=bad)
+        assert r.status_code == 422 and r.json()["detail"]["code"] == "bad_tm", bad
+    r = decide(client, sq["id"], tm=305.0)
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "tm_needs_confirm"
+    assert (r.json()["detail"]["current_tm"], r.json()["detail"]["requested_tm"], r.json()["detail"]["max_deviation_pct"]) == (240.0, 305.0, 25)
+    assert tms_in_force(client)["squat"] == 240.0 and len(get(client, "/tm-history", params={"lift": "squat"}).json()["history"]) == 1
+    r = decide(client, sq["id"], tm=305.0, confirm=True)
+    assert r.status_code == 200 and r.json()["tm_applied"] == 305.0
+    assert tms_in_force(client)["squat"] == 305.0
+    bench = pending(client)["bench"]
+    r = decide(client, bench["id"], tm=225.0)
+    assert r.status_code == 200 and r.json()["tm_applied"] == 225.0
+    # NaN / Infinity literals are a plain 422, never a 500
+    raw = '{"client_uuid": "%s", "decision": "accept", "tm": NaN}' % new_uuid()
+    r = client.post(f"/api/v2/tm-proposals/{pending(client)['deadlift']['id']}/decision", content=raw, headers={"content-type": "application/json"})
+    assert r.status_code == 422

@@ -15,7 +15,7 @@ program tables. Nothing is read from the TOML or computed by the engine under te
   * a brute-force LIFO plate oracle (own enumeration, own physical-simulation move count, FULL cost vector and the
     biggest-first tie-break) against the planner: every shipped session of the walk, plus random inventories.
 
-Tests marked xfail(strict) document defects found in review; they flip to failures when the defect is fixed, so
+Tests marked xfail(strict) document defects found in review (none left); they flip to failures when the defect is fixed, so
 remove the marker then.
 """
 import itertools
@@ -1055,8 +1055,6 @@ def test_the_planner_never_costs_more_than_loading_every_set_from_scratch_or_big
 
 # ======================================================================================== defects found in review
 
-@pytest.mark.xfail(strict=True, reason="tm 0 or negative is rejected by the request model (a pydantic error list, no `code`), "
-                   "not as 422 bad_tm like every other TM below the 45 lb bar (spec-v2 Logging, plan 6.4)")
 @pytest.mark.parametrize("tm", [0, 0.0, -5, -240.0])
 def test_zero_and_negative_manual_tms_are_bad_tm_too(unaccepted, copies, tm):
     c = copies(unaccepted)
@@ -1065,8 +1063,6 @@ def test_zero_and_negative_manual_tms_are_bad_tm_too(unaccepted, copies, tm):
     assert r.status_code == 422 and isinstance(r.json()["detail"], dict) and r.json()["detail"]["code"] == "bad_tm"
 
 
-@pytest.mark.xfail(strict=True, reason="a non-standard JSON NaN/Infinity literal in a body makes FastAPI's 422 renderer raise "
-                   "(Out of range float values are not JSON compliant): the client gets a 500, not a 422")
 @pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity"])
 def test_non_finite_json_numbers_are_a_422_not_a_500(tmp_path, literal):
     with TestClient(create_app(db_path=tmp_path / "n.db", clock=lambda: FIXED_NOW), raise_server_exceptions=False) as c:

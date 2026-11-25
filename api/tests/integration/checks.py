@@ -68,7 +68,9 @@ def check_payload(p: dict, seq: int, tms: dict[str, float]) -> None:
                 assert g["weight"] == w["weight"] or abs(g["weight"] - w["exact"]) <= o.MAX_ADJUST, g["slot"]
             else:
                 assert g["weight"] == w["weight"], g["slot"]
+            assert g["label"] == o.label_for(w), (g["slot"], "label")
         check_loading(got)
+        assert lift["plate_changes"] == o.min_plate_moves(want, name), (name, seq)      # the independent optimum
         assert lift["plate_changes"] == sum(s["plates"]["changes"] for s in got)
         assert lift["tm"] == tms[name]
         # supplemental sets sit at the first work-set weight

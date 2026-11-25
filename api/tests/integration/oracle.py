@@ -142,3 +142,61 @@ def minus_ten(lift: str, tm: float) -> float:
 def day(n: int) -> str:
     """performed_at for day offset n from 2026-11-26 (UTC, 18:00)."""
     return f"{date(2026, 11, 26) + timedelta(days=n)}T18:00:00Z"
+
+
+# ---- plate moves: the independent optimum (spec-v2 "Plates": fewest LIFO moves over every loadable multiset)
+def side_stacks(weight: float) -> list[tuple]:
+    """Every per-side stack (heaviest plate first, one entry per plate) that builds `weight` from the inventory's pairs."""
+    target = (dec(weight) - BAR) / 2
+    plates = sorted(PAIRS, reverse=True)
+    out: list[tuple] = []
+
+    def rec(i: int, rem: Decimal, acc: tuple) -> None:
+        if rem == 0:
+            out.append(acc)
+            return
+        if i == len(plates) or rem < 0:
+            return
+        for k in range(min(PAIRS[plates[i]], int(rem // plates[i])), -1, -1):
+            rec(i + 1, rem - k * plates[i], acc + (plates[i],) * k)
+
+    rec(0, target, ())
+    return out
+
+
+def min_plate_moves(sets: list[dict], lift: str) -> int:
+    """Fewest total plate moves for one lift's ordered sets. Fixed sets keep their weight; a warm-up may move to any
+    step-multiple within MAX_ADJUST lb of its exact value (never below the bar, only if loadable), and then it must
+    sit strictly above the previous set. The first set is built on the empty bar; the final strip is free."""
+    layers = []
+    for s in sets:
+        weights = [s["weight"]]
+        if s["kind"] == "warmup":
+            step, ex = STEP[lift], dec(s["exact"])
+            k = ((ex - MAX_ADJUST) / step).to_integral_value(ROUND_CEILING)
+            while k * step <= ex + MAX_ADJUST:
+                w = float(k * step)
+                if w >= BAR and w != s["weight"] and w in LOADABLE:
+                    weights.append(w)
+                k += 1
+        layers.append([(w, st) for w in weights for st in side_stacks(w)])
+    best = {(w, st): len(st) for w, st in layers[0]}
+    for i in range(1, len(layers)):
+        nxt = {}
+        for w, st in layers[i]:
+            costs = [c + lifo_moves(list(pst), list(st)) for (pw, pst), c in best.items()
+                     if w > pw or (w == sets[i]["weight"] and pw == sets[i - 1]["weight"])]
+            if costs:
+                nxt[(w, st)] = min(costs)
+        best = nxt
+    return min(best.values())
+
+
+def label_for(s: dict) -> dict | None:
+    """The compact on-screen label (spec-v2 "Calibration"): AMRAP @ 2 RIR on "+" sets and the calibration rep-out,
+    a rep range on other ranged main sets."""
+    if s["amrap"] or s["calibration"]:
+        return {"kind": "amrap", "text": "AMRAP @ 2 RIR", "long_text": "As many reps as possible, stop with 2 reps in reserve"}
+    if s["main"] and s["reps_max"] is not None:
+        return {"kind": "range", "text": f"{s['reps']}-{s['reps_max']} reps", "long_text": f"Aim for {s['reps']} to {s['reps_max']} reps"}
+    return None
