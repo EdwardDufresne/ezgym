@@ -2,6 +2,7 @@
 
 Every problem raises ConfigError naming the offending key path. See docs/plan-sprint1.md section 3.
 """
+import math
 from fractions import Fraction
 from types import MappingProxyType
 from typing import Any, Mapping
@@ -17,6 +18,7 @@ SCHEMA_VERSION = 1
 SCHEME_KINDS = ("leader", "anchor", "deload", "tm_test")
 SET_KINDS = ("bar", "warmup", "work", "amrap", "supplemental")
 STEP_UNIT = Fraction(5, 4)          # every step must be a positive multiple of 1.25 lb
+MAX_PCT = 120                       # sanity bound for any percentage of a TM (work sets, warm-ups)
 
 
 def _err(path: str, msg: str) -> ConfigError:
@@ -36,17 +38,21 @@ def _table(d: Mapping[str, Any], key: str, path: str) -> Mapping[str, Any]:
     return v
 
 
-def _int(v: Any, path: str, *, minimum: int | None = None) -> int:
+def _int(v: Any, path: str, *, minimum: int | None = None, maximum: int | None = None) -> int:
     if isinstance(v, bool) or not isinstance(v, int):
         raise _err(path, f"must be an integer, got {v!r}")
     if minimum is not None and v < minimum:
         raise _err(path, f"must be >= {minimum}, got {v}")
+    if maximum is not None and v > maximum:
+        raise _err(path, f"must be <= {maximum}, got {v}")
     return v
 
 
 def _num(v: Any, path: str, *, positive: bool = False, minimum: float | None = None) -> float:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         raise _err(path, f"must be a number, got {v!r}")
+    if not math.isfinite(v):
+        raise _err(path, f"must be finite, got {v}")
     if positive and v <= 0:
         raise _err(path, f"must be positive, got {v}")
     if minimum is not None and v < minimum:
@@ -90,7 +96,7 @@ def _lift(key: str, t: Mapping[str, Any]) -> LiftConfig:
 
 
 def _warmups(t: Mapping[str, Any]) -> WarmupConfig:
-    pcts = [_int(x, f"warmups.pcts[{i}]", minimum=1) for i, x in enumerate(_list(_get(t, "pcts", "warmups"), "warmups.pcts"))]
+    pcts = [_int(x, f"warmups.pcts[{i}]", minimum=1, maximum=MAX_PCT) for i, x in enumerate(_list(_get(t, "pcts", "warmups"), "warmups.pcts"))]
     reps = [_int(x, f"warmups.reps[{i}]", minimum=1) for i, x in enumerate(_list(_get(t, "reps", "warmups"), "warmups.reps"))]
     if len(pcts) != len(reps):
         raise _err("warmups", f"pcts has {len(pcts)} entries but reps has {len(reps)}")
@@ -106,6 +112,8 @@ def _plates(t: Mapping[str, Any]) -> PlatesConfig:
         p = f"plates.inventory[{i}]"
         entries.append(PlateEntry(plate=_num(_get(e, "plate", p), f"{p}.plate", positive=True),
                                   count=_int(_get(e, "count", p), f"{p}.count", minimum=0)))
+    if len({e.plate for e in entries}) != len(entries):
+        raise _err("plates.inventory", "duplicate plate weight")
     avoid = tuple(_num(x, f"plates.avoid_by_default[{i}]", positive=True)
                   for i, x in enumerate(_list(t.get("avoid_by_default", []), "plates.avoid_by_default")))
     return PlatesConfig(bar=_num(_get(t, "bar", "plates"), "plates.bar", positive=True), inventory=tuple(entries),
@@ -113,16 +121,16 @@ def _plates(t: Mapping[str, Any]) -> PlatesConfig:
 
 
 def _calibration(t: Mapping[str, Any]) -> CalibrationConfig:
-    def f(key: str, minimum: int | None = None) -> int:
-        return _int(_get(t, key, "calibration"), f"calibration.{key}", minimum=minimum)
-    return CalibrationConfig(sessions=f("sessions", 0), tm_pct_of_e1rm=f("tm_pct_of_e1rm", 1), clamp_pct=f("clamp_pct", 0),
+    def f(key: str, minimum: int | None = None, maximum: int | None = None) -> int:
+        return _int(_get(t, key, "calibration"), f"calibration.{key}", minimum=minimum, maximum=maximum)
+    return CalibrationConfig(sessions=f("sessions", 0), tm_pct_of_e1rm=f("tm_pct_of_e1rm", 1, MAX_PCT), clamp_pct=f("clamp_pct", 0, 100),
                              min_reps=f("min_reps", 0), fail_adjust_pct=f("fail_adjust_pct"))
 
 
 def _work_set(s: Mapping[str, Any], path: str) -> WorkSetSpec:
     reps = _int(_get(s, "reps", path), f"{path}.reps", minimum=1)
     reps_max = _int(s["reps_max"], f"{path}.reps_max", minimum=reps) if "reps_max" in s else None
-    return WorkSetSpec(pct=_int(_get(s, "pct", path), f"{path}.pct", minimum=1), reps=reps, reps_max=reps_max,
+    return WorkSetSpec(pct=_int(_get(s, "pct", path), f"{path}.pct", minimum=1, maximum=MAX_PCT), reps=reps, reps_max=reps_max,
                        amrap=_bool(s, "amrap", path))
 
 
@@ -155,6 +163,8 @@ def _scheme(key: str, t: Mapping[str, Any]) -> SchemeConfig:
 
 def _equipment(key: str, t: Mapping[str, Any]) -> EquipmentConfig:
     p = f"equipment.{key}"
+    if not isinstance(t, Mapping):
+        raise _err(p, "must be a table")
     lo, hi = t.get("min_lb"), t.get("max_lb")
     return EquipmentConfig(
         key=key, name=_str(_get(t, "name", p), f"{p}.name"), note=str(t.get("note", "")),
@@ -192,6 +202,8 @@ def _session(key: str, t: Mapping[str, Any], lifts: Mapping[str, Any], equipment
     for lk in lift_keys:
         if lk not in lifts:
             raise _err(f"{p}.lifts", f"unknown lift {lk!r}")
+    if len(set(lift_keys)) != len(lift_keys):
+        raise _err(f"{p}.lifts", "duplicate lift")
     accs = tuple(_accessory(a, f"{p}.accessories[{i}]", lifts, equipment)
                  for i, a in enumerate(_list(t.get("accessories", []), f"{p}.accessories")))
     keys = [a.key for a in accs]
@@ -215,12 +227,14 @@ def parse_program(raw: Mapping[str, Any]) -> ProgramConfig:
     for k in lifts:
         if k not in tms:
             raise _err(f"starting_tms.{k}", "missing starting TM")
-    equipment = {k: _equipment(k, t) for k, t in raw.get("equipment", {}).items()}
+    equipment = {k: _equipment(k, t) for k, t in (_table(raw, "equipment", "") if "equipment" in raw else {}).items()}
     sessions = {k: _session(k, t, lifts, equipment) for k, t in _table(raw, "sessions", "").items()}
     order = tuple(_str(x, "program.session_order") for x in _list(_get(prog, "session_order", "program"), "program.session_order", non_empty=True))
     for k in order:
         if k not in sessions:
             raise _err("program.session_order", f"unknown session {k!r}")
+    if len(set(order)) != len(order):
+        raise _err("program.session_order", "duplicate session (a wave is one pass through distinct sessions)")
     schemes = {k: _scheme(k, t) for k, t in _table(raw, "schemes", "").items()}
     blocks = tuple(BlockConfig(key=_str(_get(b, "key", f"blocks[{i}]"), f"blocks[{i}].key"),
                                name=_str(_get(b, "name", f"blocks[{i}]"), f"blocks[{i}].name"),

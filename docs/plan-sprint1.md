@@ -325,7 +325,7 @@ def derive_proposals(program, position, tms: Mapping[str, float],
 ```
 
 Rules:
-- **Calibration** (`reason="calibration"`): only if `lift in position.calibration_lifts`. If `top.reps < min_reps` the proposal is `adjust_tm(..., fail_adjust_pct)`. Otherwise `raw = e1rm * tm_pct_of_e1rm / 100`, `proposed = round_to_step(raw, step)`, then clamp to `[round_to_step(tm * (100 - clamp_pct)/100, step), round_to_step(tm * (100 + clamp_pct)/100, step)]`. Return `None` if `proposed == tm`. `detail = {weight, reps, e1rm (2 dp), raw_tm (2 dp), lo, hi, clamped}`.
+- **Calibration** (`reason="calibration"`): only if `lift in position.calibration_lifts`. If `top.reps < min_reps` the proposal is `adjust_tm(..., fail_adjust_pct)`. Otherwise `raw = e1rm * tm_pct_of_e1rm / 100`, `proposed = round_to_step(raw, step)`, then clamp to `[ceil_to_step(tm * (100 - clamp_pct)/100, step), floor_to_step(tm * (100 + clamp_pct)/100, step)]` (the step-grid points inside the strict window). Return `None` if `proposed == tm`. `detail = {weight, reps, e1rm (2 dp), raw_tm (2 dp), lo, hi, clamped}`.
 - **Cycle end** (`reason="cycle_end"`): if `position.is_block_end` and the scheme has `tm_bump`: one proposal per lift in `program.lifts` with `proposed = tms[lift] + lift.tm_increment`. `detail = {block_key, increment}`.
 - **TM test** (`reason="tm_test_fail"`): if `position.scheme_kind == "tm_test"`: for each lift in the session with a result and `reps < scheme.test.top_min_reps`: `adjust_tm(..., fail_adjust_pct)`. Lifts with enough reps produce nothing. `detail = {weight, reps, min_reps}`.
 - Deload block end, and any non-final session, produce nothing.
@@ -652,15 +652,15 @@ Warm-ups, identical in every block (`reps` 5, 5, 3):
 
 Structure assertions: Squat leader wave 1 yields slots in this order: `squat:bar:1`, `squat:warmup:1..3`, `squat:work:1..3`, `squat:supplemental:1..5` (12 sets); anchor wave 1 slots end `squat:work:1`, `squat:work:2`, `squat:amrap:1`, then 3 supplemental; `squat:amrap:1.amrap` is true; with `position_for(0)` `squat:work:3.calibration` and `bench:work:3.calibration` are true and nothing else is; at `position_for(2)` none are. Session A lifts are `[squat, bench]`, session B `[deadlift, press]`; accessories: A = face_pull 5x12-15, one_arm_row 5x10-12 per_side, lateral_raise 3x15-20; B = curl 5x10-12, chin_up 5x5-10 with alternative "One-arm pulley pulldown", triceps_pushdown 3x15-20; accessory prescriptions carry no weight field. After TM bumps (squat 250): wave 1 is 165 / 190 / 215, warm-ups 100 / 125 / 150. Later in the macro (squat 270, bench 200, deadlift 355, press 125) the TM-test sets are squat 190/215/245/270, bench 140/160/180/200, deadlift 250/285/320/355, press 87.5/100/112.5/125.
 
-**Calibration (`test_progression.py`)**. Clamp window = `[round(0.9 TM), round(1.1 TM)]` per lift step.
+**Calibration (`test_progression.py`)**. Clamp window = grid points inside `[0.9 TM, 1.1 TM]` per lift step (strict).
 
 | Lift (TM) | 85% set weight x reps | e1RM | raw TM (85%) | rounded | window | proposed |
 |---|---|---|---|---|---|---|
-| Squat (240) | 205 x 8 | 259.67 | 220.72 | 220 | 215-265 | 220 |
-| Squat (240) | 205 x 10 | 273.33 | 232.33 | 230 | 215-265 | 230 |
-| Squat (240) | 205 x 12 | 287.00 | 243.95 | 245 | 215-265 | 245 |
-| Squat (240) | 205 x 5 | 239.17 | 203.29 | 205 | 215-265 | 215 (clamped up) |
-| Squat (240) | 205 x 20 | 341.67 | 290.42 | 290 | 215-265 | 265 (clamped down) |
+| Squat (240) | 205 x 8 | 259.67 | 220.72 | 220 | 220-260 | 220 |
+| Squat (240) | 205 x 10 | 273.33 | 232.33 | 230 | 220-260 | 230 |
+| Squat (240) | 205 x 12 | 287.00 | 243.95 | 245 | 220-260 | 245 |
+| Squat (240) | 205 x 5 | 239.17 | 203.29 | 205 | 220-260 | 220 (clamped up) |
+| Squat (240) | 205 x 20 | 341.67 | 290.42 | 290 | 220-260 | 260 (clamped down) |
 | Squat (240) | 205 x 4 | n/a | n/a | n/a | n/a | 215 (fewer than 5 reps: -10% of 240 = 216, rounded) |
 | Bench (180) | 152.5 x 8 | 193.17 | 164.19 | 165 | 162.5-197.5 | 165 |
 | Bench (180) | 152.5 x 5 | 177.92 | 151.23 | 150 | 162.5-197.5 | 162.5 (clamped) |
@@ -761,7 +761,7 @@ End-of-cycle flow (`test_flow_macro.py`): log sessions 0-5 (calibration proposal
 Each is implemented as stated and is a config or small code change to reverse.
 
 1. **Calibration drops TMs for ordinary results.** With Epley and 85% of the estimate, 5 reps at the 85% set gives `0.85 x 0.85 x (1 + 5/30) = 0.84 TM`, so the proposal lands at the -10% clamp. A hold-or-raise needs roughly 12 or more reps at that set. This follows the spec literally; if the 85% was meant to mean "TM = 85% of the e1RM *at the prescribed 5 reps*", `tm_pct_of_e1rm` needs revisiting. Because the user confirms or holds, nothing is applied silently.
-2. **Clamp window is rounded per lift step** (squat 215-265, bench 162.5-197.5) so it matches the -10% rule's rounding rather than a strict 90.0%/110.0% bound.
+2. **Clamp window is strict** (review r1): the step-grid points inside 90%..110% of the TM (squat 220-260, bench 162.5-197.5), so a calibration proposal never moves more than 10%. The separate fewer-than-5-reps rule is still "-10% rounded" (squat 240 -> 215).
 3. **"Rounded up to 5 lb off the exact value"** is read as: a warm-up may be loaded anywhere within 5 lb of its exact percentage (either direction, on the lift's step grid) if that lowers total plate changes for the lift's session, never creating ties or reversals with neighbouring sets. This can move 90 to 95 on bench or 120 to 115 on squat.
 4. **35s are an avoid-by-default plate** (`avoid_by_default` in config), used only where they strictly reduce changes. A 35s stack may therefore appear for one block of sets and not another at the same weight (bench leader wave 1 shows 117.5 as 25+10+1.25 for the work set and 35+1.25 for the five FSL sets).
 5. **Position is the count of completed sessions**, strictly A, B, A, B. Doing B first or skipping a session is not modelled; a missed day simply shifts everything.

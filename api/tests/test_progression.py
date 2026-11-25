@@ -24,8 +24,8 @@ CAL_TABLE = [
     ("squat", 205, 8, 259.67, 220.72, 220),
     ("squat", 205, 10, 273.33, 232.33, 230),
     ("squat", 205, 12, 287.00, 243.95, 245),
-    ("squat", 205, 5, 239.17, 203.29, 215),       # clamped up
-    ("squat", 205, 20, 341.67, 290.42, 265),      # clamped down
+    ("squat", 205, 5, 239.17, 203.29, 220),       # clamped up (strict -10% = 216, grid 220)
+    ("squat", 205, 20, 341.67, 290.42, 260),      # clamped down (strict +10% = 264, grid 260)
     ("bench", 152.5, 8, 193.17, 164.19, 165),
     ("bench", 152.5, 5, 177.92, 151.23, 162.5),   # clamped
     ("deadlift", 270, 6, 324.00, 275.40, 285),    # clamped
@@ -47,9 +47,9 @@ def test_calibration_table(lift, weight, reps, e1rm, raw, proposed):
 
 
 @pytest.mark.parametrize("lift, weight, expected_window", [
-    ("squat", 205, (215, 265)), ("bench", 152.5, (162.5, 197.5)), ("deadlift", 270, (285, 345)), ("press", 90, (95, 115)),
+    ("squat", 205, (220, 260)), ("bench", 152.5, (162.5, 197.5)), ("deadlift", 270, (285, 345)), ("press", 90, (95, 115)),
 ])
-def test_clamp_window_is_rounded_per_lift_step(lift, weight, expected_window):
+def test_clamp_window_is_the_grid_inside_strict_ten_percent(lift, weight, expected_window):
     d = calibrate(lift, weight, 8).detail
     assert (d["lo"], d["hi"]) == expected_window
 
@@ -159,11 +159,14 @@ TMS_AT_TEST = {"squat": 250.0, "bench": 185.0, "deadlift": 325.0, "press": 110.0
 
 
 def test_tm_test_fails_at_two_reps():
-    out = propose_tm_test(P, position_for(P, 21), TMS_AT_TEST, tm_results(dict.fromkeys(TMS_AT_TEST, 2)))
-    assert [(p.lift, p.current_tm, p.proposed_tm) for p in out] == [
-        ("squat", 250.0, 225.0), ("bench", 185.0, 167.5), ("deadlift", 325.0, 295.0), ("press", 110.0, 100.0)]
-    assert all(p.reason == "tm_test_fail" and p.trigger_seq == 21 for p in out)
+    all_fail = tm_results(dict.fromkeys(TMS_AT_TEST, 2))
+    out = propose_tm_test(P, position_for(P, 20), TMS_AT_TEST, all_fail)      # session A: squat, bench
+    assert [(p.lift, p.current_tm, p.proposed_tm) for p in out] == [("squat", 250.0, 225.0), ("bench", 185.0, 167.5)]
+    assert all(p.reason == "tm_test_fail" and p.trigger_seq == 20 for p in out)
     assert out[0].detail == {"weight": 250.0, "reps": 2, "min_reps": 3}
+    out = propose_tm_test(P, position_for(P, 21), TMS_AT_TEST, all_fail)      # session B: deadlift, press
+    assert [(p.lift, p.current_tm, p.proposed_tm) for p in out] == [("deadlift", 325.0, 295.0), ("press", 110.0, 100.0)]
+    assert all(p.trigger_seq == 21 for p in out)
 
 
 @pytest.mark.parametrize("reps", [3, 4, 5, 8])
@@ -172,8 +175,8 @@ def test_tm_test_enough_reps_gives_nothing(reps):
 
 
 def test_tm_test_is_per_lift_and_ignores_missing_results():
-    out = propose_tm_test(P, position_for(P, 21), TMS_AT_TEST, tm_results({"squat": 2, "bench": 3, "press": 0}))
-    assert [(p.lift, p.proposed_tm) for p in out] == [("squat", 225.0), ("press", 100.0)]
+    out = propose_tm_test(P, position_for(P, 21), TMS_AT_TEST, tm_results({"squat": 2, "deadlift": 3, "press": 0}))
+    assert [(p.lift, p.proposed_tm) for p in out] == [("press", 100.0)]
     assert propose_tm_test(P, position_for(P, 21), TMS_AT_TEST, {}) == []
 
 
@@ -280,13 +283,14 @@ def test_proposed_tms_always_on_the_lift_grid():
 
 # ---- top_set_results (minimum sessions) ---------------------------------------------------------------
 
-def test_top_set_results_picks_the_last_logged_main_set():
+def test_top_set_results_picks_the_last_main_set():
     rx = prescribe_session(P, TMS, position_for(P, 0))
     logged = {"squat:work:1": (155, 5), "squat:work:2": (180, 5), "squat:work:3": (205, 8),
               "bench:work:1": (117.5, 5), "bench:work:2": (135, 5), "bench:work:3": (152.5, 9),
               "squat:supplemental:1": (155, 5)}
     res = top_set_results(rx, logged)
-    assert res == {"squat": TopSetResult("squat", 205.0, 8), "bench": TopSetResult("bench", 152.5, 9)}
+    assert res == {"squat": TopSetResult("squat", 205.0, 8, "squat:work:3"),
+                   "bench": TopSetResult("bench", 152.5, 9, "bench:work:3")}
 
 
 def test_minimum_session_logging_only_main_sets_gives_the_same_proposals():
@@ -298,15 +302,27 @@ def test_minimum_session_logging_only_main_sets_gives_the_same_proposals():
     assert a == b and len(a) == 2
 
 
-def test_top_set_results_falls_back_to_earlier_set_and_omits_unlogged_lifts():
+def test_top_set_results_requires_the_last_main_set_and_never_falls_back():
     rx = prescribe_session(P, TMS, position_for(P, 0))
-    res = top_set_results(rx, {"squat:work:2": (180, 5), "squat:warmup:1": (95, 5)})
-    assert res == {"squat": TopSetResult("squat", 180.0, 5)}
+    # stopped early: only the 65% and 75% sets logged -> no top set, so no calibration proposal
+    partial = {"squat:work:1": (155, 5), "squat:work:2": (180, 5), "squat:warmup:1": (95, 5)}
+    assert top_set_results(rx, partial) == {}
+    assert derive_proposals(P, rx.position, TMS, top_set_results(rx, partial)) == []
     assert top_set_results(rx, {}) == {}
     assert top_set_results(rx, {"face_pull:1": (50, 12)}) == {}
+    # one lift complete, the other partial: only the complete one is reported
+    res = top_set_results(rx, {**partial, "bench:work:3": (152.5, 8)})
+    assert list(res) == ["bench"]
+
+
+def test_tm_test_top_set_is_the_100_percent_slot():
+    rx = prescribe_session(P, TMS_AT_TEST, position_for(P, 20))
+    res = top_set_results(rx, {"squat:work:3": (225, 5), "squat:work:4": (250, 2)})
+    assert res["squat"] == TopSetResult("squat", 250.0, 2, "squat:work:4")
+    assert top_set_results(rx, {"squat:work:3": (225, 5)}) == {}      # the 100% set was not done
 
 
 def test_top_set_results_uses_the_logged_weight_and_the_amrap_set():
     rx = prescribe_session(P, TMS, position_for(P, 14))
     res = top_set_results(rx, {"squat:amrap:1": (200, 7), "squat:work:2": (180, 5)})
-    assert res["squat"] == TopSetResult("squat", 200.0, 7)
+    assert res["squat"] == TopSetResult("squat", 200.0, 7, "squat:amrap:1")

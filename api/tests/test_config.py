@@ -176,3 +176,20 @@ def test_valid_variants_are_accepted():
     r = _mutate(lambda r: [a.pop("equipment") for s in r["sessions"].values() for a in s["accessories"]])
     r.pop("equipment")
     assert parse_program(r).equipment == {}
+
+
+def _bad(mod, match):
+    r = copy.deepcopy(raw())
+    mod(r)
+    with pytest.raises(ConfigError, match=match):
+        parse_program(r)
+
+
+def test_percentages_have_a_sane_upper_bound():
+    _bad(lambda r: r["schemes"]["leader"]["waves"][0]["sets"][0].__setitem__("pct", 500), r"pct")
+    _bad(lambda r: r["warmups"].__setitem__("pcts", [40, 50, 500]), r"warmups\.pcts")
+    _bad(lambda r: r["calibration"].__setitem__("clamp_pct", 500), r"clamp_pct")
+
+
+def test_non_table_equipment_entry_is_a_config_error():
+    _bad(lambda r: r["equipment"].__setitem__("junk", 5), r"equipment\.junk")

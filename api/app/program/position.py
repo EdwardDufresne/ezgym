@@ -68,7 +68,8 @@ def position_after(program: ProgramConfig, completed_seqs: Iterable[int]) -> Pro
     """Position of the NEXT session given the seqs of all completed sessions.
 
     `completed_seqs` must be exactly {0..n-1} in any order, each once (so a gap or a duplicate is a
-    ValueError); the result is position_for(n). Strict alternation: a missed day just shifts everything.
+    ValueError); the result is position_for(n). The caller (session logging) owns idempotency: it must dedupe replayed
+    sessions by client UUID/seq before calling; a duplicate here means corrupt input and is deliberately loud. Strict alternation: a missed day just shifts everything.
     """
     seqs = sorted(completed_seqs)
     if seqs != list(range(len(seqs))):

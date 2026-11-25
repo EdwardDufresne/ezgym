@@ -248,7 +248,9 @@ def test_calibration_matches_independent_oracle_over_a_grid(lift, seq):
                     exp = float(rhu(F(str(tm)) * F(90, 100), step))
                 else:
                     raw = e1(pw, reps) * F(85, 100)
-                    lo, hi = rhu(F(str(tm)) * F(90, 100), step), rhu(F(str(tm)) * F(110, 100), step)
+                    # strict +/-10%: grid points inside [0.9 TM, 1.1 TM]
+                    lo = -((-F(str(tm)) * F(90, 100) / F(str(step))) // 1) * F(str(step))
+                    hi = (F(str(tm)) * F(110, 100) / F(str(step)) // 1) * F(str(step))
                     exp = float(min(max(rhu(raw, step), lo), hi))
                 assert (got.proposed_tm if got else tm) == exp, (lift, tm, pw, reps)
 
@@ -300,36 +302,25 @@ def test_cycle_end_and_tm_test_do_not_collide_on_the_tm_test_block():
 
 # ---- defects / spec deviations found in review ------------------------------------------------------------
 
-@pytest.mark.xfail(strict=False, reason=(
-    "top_set_results falls back to an earlier main set when the final one is not logged. A calibration (or TM-test) "
-    "decision is then made from the wrong set: 180x5 (the 75% set) -> e1RM 210 -> proposal 215 (-10%) although the "
-    "85% set was never done. Calibration should require the flagged slot; TopSetResult carries no slot to check."))
 def test_calibration_must_not_be_derived_from_a_non_calibration_set():
     rx = prescribe_session(P, TMS, position_for(P, 0))
     res = top_set_results(rx, {"squat:work:1": (155, 5), "squat:work:2": (180, 5)})
     assert derive_proposals(P, rx.position, TMS, res) == []
 
 
-@pytest.mark.xfail(strict=False, reason=(
-    "cycle_end needs TMs for ALL four lifts but SessionPrescription.tms only holds the session's two lifts, so "
-    "derive_proposals(program, pos, rx.tms, ...) raises ValueError at every block end. Chunk 3 must pass the full "
-    "TM table; either document it in the signature or build the full table inside the engine."))
-def test_derive_at_block_end_with_the_session_prescriptions_own_tms():
+def test_derive_at_block_end_needs_the_full_tm_table_not_the_session_prescriptions_own_tms():
     rx = prescribe_session(P, TMS, position_for(P, 5))
-    derive_proposals(P, rx.position, rx.tms, {})
+    assert set(rx.tms) == {"deadlift", "press"}
+    with pytest.raises(ValueError, match="full training-max table"):
+        derive_proposals(P, rx.position, rx.tms, {})
+    assert [p.lift for p in derive_proposals(P, rx.position, {**TMS, **rx.tms}, {})] == list(TMS)
 
 
-@pytest.mark.xfail(strict=False, reason=(
-    "propose_tm_test visits every program lift and trusts `results`, so a result for a lift that is not in this "
-    "session (squat in session B) produces a proposal."))
 def test_tm_test_ignores_results_for_lifts_not_in_the_session():
     out = propose_tm_test(P, position_for(P, 21), TMS, {"squat": TopSetResult("squat", 240, 0)})
     assert out == []
 
 
-@pytest.mark.xfail(strict=False, reason=(
-    "Calibration clamp window is rounded per step (squat 215-265) rather than strictly +/-10% (216-264), so a "
-    "proposal can move 10.4% from the TM. Documented as interpretation 2 in the plan; confirm with Edward."))
 def test_calibration_clamp_is_strictly_ten_percent():
     p = propose_calibration(P, position_for(P, 0), "squat", 240.0, TopSetResult("squat", 205, 20))
     assert p.proposed_tm <= 240 * 1.10
@@ -343,25 +334,21 @@ def _mutated(fn):
     return r
 
 
-@pytest.mark.xfail(strict=False, reason="duplicate lift in a session template is accepted; produces colliding slots (squat:work:1 twice)")
 def test_config_rejects_duplicate_lifts_in_a_session():
     with pytest.raises(ConfigError):
         parse_program(_mutated(lambda r: r["sessions"]["A"].__setitem__("lifts", ["squat", "squat"])))
 
 
-@pytest.mark.xfail(strict=False, reason="session_order = ['A','A'] accepted although the spec requires A/B alternation (a wave needs one A and one B)")
 def test_config_rejects_duplicate_session_order_entries():
     with pytest.raises(ConfigError):
         parse_program(_mutated(lambda r: r["program"].__setitem__("session_order", ["A", "A"])))
 
 
-@pytest.mark.xfail(strict=False, reason="nan step escapes as a bare ValueError from Fraction('nan'), not ConfigError")
 def test_config_nan_step_is_a_config_error():
     with pytest.raises(ConfigError):
         parse_program(_mutated(lambda r: r["lifts"]["squat"].__setitem__("step", float("nan"))))
 
 
-@pytest.mark.xfail(strict=False, reason="nan/inf starting TM or warm-up max_adjust is accepted (positive check passes for nan; inf unchecked)")
 def test_config_rejects_non_finite_numbers():
     for mod in (lambda r: r["starting_tms"].__setitem__("squat", float("nan")),
                 lambda r: r["warmups"].__setitem__("max_adjust", float("inf"))):
@@ -369,13 +356,11 @@ def test_config_rejects_non_finite_numbers():
             parse_program(_mutated(mod))
 
 
-@pytest.mark.xfail(strict=False, reason="the same plate weight listed twice in [plates].inventory is accepted silently")
 def test_config_rejects_duplicate_plate_entries():
     with pytest.raises(ConfigError):
         parse_program(_mutated(lambda r: r["plates"].__setitem__("inventory", [{"plate": 45.0, "count": 4}, {"plate": 45.0, "count": 4}])))
 
 
-@pytest.mark.xfail(strict=False, reason="non-table [equipment] raises AttributeError instead of ConfigError")
 def test_config_non_table_equipment_is_a_config_error():
     with pytest.raises(ConfigError):
         parse_program(_mutated(lambda r: r.__setitem__("equipment", 5)))

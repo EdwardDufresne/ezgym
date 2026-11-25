@@ -1,6 +1,6 @@
 """Exact rounding helpers (chunk 1): Fraction arithmetic, round-half-up to a step, never below a floor.
 
-round_to_step(), pct_of(). See docs/plan-sprint1.md section 4.2.
+round_to_step(), ceil_to_step(), floor_to_step(), pct_of(). See docs/plan-sprint1.md section 4.2.
 
 Units are pounds. Floats are converted through their shortest decimal repr (Fraction(str(x))), so
 2.5 is exactly 5/2 and 0.1 is exactly 1/10. Rounding is always half up: ties go to the larger weight.
@@ -36,3 +36,22 @@ def round_to_step(value: Number, step: Number, *, floor: Number = 0) -> float:  
     rounded = ((to_fraction(value) / s + Fraction(1, 2)) // 1) * s
     return float(max(to_fraction(floor), rounded))
 
+
+
+def ceil_to_step(value: Number, step: Number) -> float:
+    """Smallest multiple of `step` (lb) that is >= `value`. `step` must be positive."""
+    s = _positive_step(step)
+    return float(-((-to_fraction(value) / s) // 1) * s)
+
+
+def floor_to_step(value: Number, step: Number) -> float:
+    """Largest multiple of `step` (lb) that is <= `value`. `step` must be positive."""
+    s = _positive_step(step)
+    return float((to_fraction(value) / s // 1) * s)
+
+
+def _positive_step(step: Number) -> Fraction:
+    s = to_fraction(step)
+    if s <= 0:
+        raise ValueError(f"step must be positive, got {step!r}")
+    return s
