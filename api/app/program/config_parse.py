@@ -86,11 +86,20 @@ def _step(v: Any, path: str) -> float:
     return s
 
 
+def _on_grid(v: Any, step: float, path: str) -> float:
+    """A positive number that is a multiple of the lift's step (so a TM built from it can be loaded and accepted)."""
+    x = _num(v, path, positive=True)
+    if to_fraction(x) % to_fraction(step) != 0:
+        raise _err(path, f"must be a multiple of the lift step {step}, got {v}")
+    return x
+
+
 def _lift(key: str, t: Mapping[str, Any]) -> LiftConfig:
     p = f"lifts.{key}"
+    step = _step(_get(t, "step", p), f"{p}.step")
     return LiftConfig(
-        key=key, name=_str(_get(t, "name", p), f"{p}.name"), step=_step(_get(t, "step", p), f"{p}.step"),
-        tm_increment=_num(_get(t, "tm_increment", p), f"{p}.tm_increment", positive=True),
+        key=key, name=_str(_get(t, "name", p), f"{p}.name"), step=step,
+        tm_increment=_on_grid(_get(t, "tm_increment", p), step, f"{p}.tm_increment"),
         empty_bar_warmup=_bool(t, "empty_bar_warmup", p),
     )
 
@@ -173,21 +182,31 @@ def _equipment(key: str, t: Mapping[str, Any]) -> EquipmentConfig:
     )
 
 
-def _accessory(t: Mapping[str, Any], path: str, lifts: Mapping[str, Any], equipment: Mapping[str, Any]) -> AccessoryConfig:
+def _accessory(t: Mapping[str, Any], path: str, session_lifts: tuple[str, ...], lifts: Mapping[str, Any],
+               equipment: Mapping[str, Any]) -> AccessoryConfig:
     reps = _int(_get(t, "reps", path), f"{path}.reps", minimum=1)
+    key = _str(_get(t, "key", path), f"{path}.key")
+    if ":" in key:
+        raise _err(f"{path}.key", f"must not contain ':' (it would collide with lift slots), got {key!r}")
     equip = t.get("equipment")
-    if equip is not None and equip not in equipment:
-        raise _err(f"{path}.equipment", f"unknown equipment {equip!r}")
+    if equip is not None:
+        equip = _str(equip, f"{path}.equipment")
+        if equip not in equipment:
+            raise _err(f"{path}.equipment", f"unknown equipment {equip!r}")
     pw = None
     if "pairs_with" in t:
-        lift, kind = _get(t["pairs_with"], "lift", f"{path}.pairs_with"), _get(t["pairs_with"], "kind", f"{path}.pairs_with")
+        pwt = t["pairs_with"]
+        lift = _str(_get(pwt, "lift", f"{path}.pairs_with"), f"{path}.pairs_with.lift")
+        kind = _str(_get(pwt, "kind", f"{path}.pairs_with"), f"{path}.pairs_with.kind")
         if lift not in lifts:
             raise _err(f"{path}.pairs_with.lift", f"unknown lift {lift!r}")
+        if lift not in session_lifts:
+            raise _err(f"{path}.pairs_with.lift", f"{lift!r} is not one of this session's lifts {session_lifts}")
         if kind not in SET_KINDS:
             raise _err(f"{path}.pairs_with.kind", f"must be one of {SET_KINDS}, got {kind!r}")
         pw = PairsWith(lift=lift, kind=kind)
     return AccessoryConfig(
-        key=_str(_get(t, "key", path), f"{path}.key"), name=_str(_get(t, "name", path), f"{path}.name"),
+        key=key, name=_str(_get(t, "name", path), f"{path}.name"),
         sets=_int(_get(t, "sets", path), f"{path}.sets", minimum=1), reps=reps,
         reps_max=_int(t["reps_max"], f"{path}.reps_max", minimum=reps) if "reps_max" in t else None,
         per_side=_bool(t, "per_side", path), equipment=equip,
@@ -204,7 +223,7 @@ def _session(key: str, t: Mapping[str, Any], lifts: Mapping[str, Any], equipment
             raise _err(f"{p}.lifts", f"unknown lift {lk!r}")
     if len(set(lift_keys)) != len(lift_keys):
         raise _err(f"{p}.lifts", "duplicate lift")
-    accs = tuple(_accessory(a, f"{p}.accessories[{i}]", lifts, equipment)
+    accs = tuple(_accessory(a, f"{p}.accessories[{i}]", lift_keys, lifts, equipment)
                  for i, a in enumerate(_list(t.get("accessories", []), f"{p}.accessories")))
     keys = [a.key for a in accs]
     if len(set(keys)) != len(keys):
@@ -214,16 +233,18 @@ def _session(key: str, t: Mapping[str, Any], lifts: Mapping[str, Any], equipment
 
 def parse_program(raw: Mapping[str, Any]) -> ProgramConfig:
     """Validate a parsed TOML dict and build the frozen ProgramConfig. Raises ConfigError."""
-    if _get(raw, "schema", "") != SCHEMA_VERSION:
-        raise _err("schema", f"unsupported version {raw['schema']!r}, expected {SCHEMA_VERSION}")
+    schema = _get(raw, "schema", "")
+    if _int(schema, "schema") != SCHEMA_VERSION:
+        raise _err("schema", f"unsupported version {schema!r}, expected {SCHEMA_VERSION}")
     prog = _table(raw, "program", "")
     lifts = {k: _lift(k, t) for k, t in _table(raw, "lifts", "").items()}
     if not lifts:
         raise _err("lifts", "at least one lift is required")
     tms = {k: _num(v, f"starting_tms.{k}", positive=True) for k, v in _table(raw, "starting_tms", "").items()}
-    for k in tms:
+    for k, tm in tms.items():
         if k not in lifts:
             raise _err(f"starting_tms.{k}", "unknown lift")
+        _on_grid(tm, lifts[k].step, f"starting_tms.{k}")
     for k in lifts:
         if k not in tms:
             raise _err(f"starting_tms.{k}", "missing starting TM")

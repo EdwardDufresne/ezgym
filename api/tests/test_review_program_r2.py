@@ -2,8 +2,7 @@
 
 Oracles here are deliberately different from r1: Decimal ROUND_HALF_UP and integer arithmetic instead of
 Fractions, hand-typed copies of the spec tables, a plan-section-7.1 literal check, sweeps over many TMs, and
-a brute-force plate-loadability check. Tests marked xfail (strict=False) are defects or spec/plan gaps found
-in review; if one is fixed it shows up as XPASS.
+a brute-force plate-loadability check. The defect and gap tests found in review (formerly xfail) now pass and are kept as regression tests.
 """
 import copy
 import itertools
@@ -500,7 +499,6 @@ def test_config_error_paths_for_common_mistakes():
 
 # ================================================================================ defects / gaps found in r2
 
-DEFECT = dict(strict=False)
 
 
 def _mut(fn):
@@ -509,20 +507,17 @@ def _mut(fn):
     return r
 
 
-@pytest.mark.xfail(reason="DEFECT: unhashable equipment value raises TypeError, not ConfigError", **DEFECT)
 def test_unhashable_accessory_equipment_is_config_error():
     with pytest.raises(ConfigError):
         parse_program(_mut(lambda r: r["sessions"]["A"]["accessories"][0].__setitem__("equipment", ["pulley"])))
 
 
-@pytest.mark.xfail(reason="DEFECT: unhashable pairs_with.lift raises TypeError, not ConfigError", **DEFECT)
 def test_unhashable_pairs_with_lift_is_config_error():
     with pytest.raises(ConfigError):
         parse_program(_mut(lambda r: r["sessions"]["A"]["accessories"][0].__setitem__(
             "pairs_with", {"lift": ["x"], "kind": "supplemental"})))
 
 
-@pytest.mark.xfail(reason="DEFECT: non-UTF-8 program file raises UnicodeDecodeError, not ConfigError", **DEFECT)
 def test_invalid_utf8_file_is_config_error(tmp_path):
     f = tmp_path / "bad.toml"
     f.write_bytes(b'schema = "\xff\xfe"\n')
@@ -530,61 +525,50 @@ def test_invalid_utf8_file_is_config_error(tmp_path):
         load_program(f)
 
 
-@pytest.mark.xfail(reason="DEFECT: tm_increment off the lift's step grid is accepted; the proposal "
-                          "(e.g. bench 183) can then never be accepted (chunk 3 requires a multiple of step)", **DEFECT)
 def test_tm_increment_must_be_a_multiple_of_the_lift_step():
     with pytest.raises(ConfigError):
         parse_program(_mut(lambda r: r["lifts"]["bench"].__setitem__("tm_increment", 3.0)))
 
 
-@pytest.mark.xfail(reason="DEFECT: starting TM off the step grid is accepted (181 bench is not a multiple of 2.5)", **DEFECT)
 def test_starting_tm_must_be_on_the_step_grid():
     with pytest.raises(ConfigError):
         parse_program(_mut(lambda r: r["starting_tms"].__setitem__("bench", 181.0)))
 
 
-@pytest.mark.xfail(reason="GAP: accessory key containing ':' can collide with a lift slot (squat:work -> squat:work:1)", **DEFECT)
 def test_accessory_key_cannot_collide_with_lift_slots():
     with pytest.raises(ConfigError):
         parse_program(_mut(lambda r: r["sessions"]["A"]["accessories"][0].__setitem__("key", "squat:work")))
 
 
-@pytest.mark.xfail(reason="GAP: pairs_with may name a lift that is not in the session (A: pairs with deadlift)", **DEFECT)
 def test_accessory_pairs_with_must_name_a_lift_of_the_same_session():
     with pytest.raises(ConfigError):
         parse_program(_mut(lambda r: r["sessions"]["A"]["accessories"][0].__setitem__(
             "pairs_with", {"lift": "deadlift", "kind": "supplemental"})))
 
 
-@pytest.mark.xfail(reason="GAP: schema = true passes the version check (True == 1)", **DEFECT)
 def test_schema_true_rejected():
     with pytest.raises(ConfigError):
         parse_program(_mut(lambda r: r.__setitem__("schema", True)))
 
 
-@pytest.mark.xfail(reason="DEFECT: propose_calibration trusts any TopSetResult; a non-calibration slot (or the default "
-                          "empty slot) from plan 6.3 step 7's 'highest-ord logged main set' yields a bogus TM drop", **DEFECT)
 def test_propose_calibration_rejects_top_result_from_a_non_calibration_slot():
     pos = position_for(P, 0)
     early = TopSetResult("squat", 155.0, 5, slot="squat:work:1")      # 65% set, user stopped early
     assert propose_calibration(P, pos, "squat", 240.0, early) is None
 
 
-@pytest.mark.xfail(reason="DEFECT: derive_proposals(tm_test) fires on a result whose slot is not the 100% set", **DEFECT)
 def test_tm_test_rejects_top_result_from_a_non_top_slot():
     pos = position_for(P, 20)
     early = TopSetResult("squat", 170.0, 1, slot="squat:work:1")
     assert propose_tm_test(P, pos, TMS, {"squat": early}) == []
 
 
-@pytest.mark.xfail(reason="GAP: prescribe_session accepts TM <= 0 (every weight silently becomes the bar)", **DEFECT)
 def test_prescribe_rejects_non_positive_tm():
     for bad in (0.0, -240.0):
         with pytest.raises(ValueError):
             prescribe_session(P, {**TMS, "squat": bad}, position_for(P, 0))
 
 
-@pytest.mark.xfail(reason="GAP: calibration accepts weight 0 / negative reps / non-int reps without ValueError", **DEFECT)
 def test_calibration_rejects_garbage_top_sets():
     pos = position_for(P, 0)
     for top in (TopSetResult("squat", 0.0, 8), TopSetResult("squat", 205.0, 8.5), TopSetResult("squat", -205.0, 8)):
@@ -592,14 +576,12 @@ def test_calibration_rejects_garbage_top_sets():
             propose_calibration(P, pos, "squat", 240.0, top)
 
 
-@pytest.mark.xfail(reason="GAP: position_after accepts bools/floats and raises TypeError (not ValueError) on mixed types", **DEFECT)
 def test_position_after_type_hygiene():
     for bad in ([True, False], [0.0, 1.0], ["a", 1]):
         with pytest.raises(ValueError):
             position_after(P, bad)
 
 
-@pytest.mark.xfail(reason="GAP: a position that does not belong to the program raises IndexError, not ValueError", **DEFECT)
 def test_prescribe_with_foreign_position_is_value_error():
     import dataclasses
     with pytest.raises(ValueError):

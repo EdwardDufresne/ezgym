@@ -37,4 +37,6 @@ def load_program(path: str | os.PathLike | None = None) -> ProgramConfig:
             raw = tomllib.load(fh)
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"{p}: invalid TOML: {exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"{p}: not valid UTF-8: {exc}") from exc
     return parse_program(raw)

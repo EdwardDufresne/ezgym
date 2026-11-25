@@ -276,7 +276,9 @@ class SessionPrescription:
     tms: Mapping[str, float]                       # TM used per lift in this session
     lifts: tuple[LiftPrescription, ...]            # in session-template order (A: squat, bench; B: deadlift, press)
     accessories: tuple[AccessoryPrescription, ...]
-    def all_slots(self) -> list[str]: ...          # main-set slots in order, then accessory slots
+    def all_slots(self) -> list[str]: ...          # every lift set slot (bar, warm-up, work, supplemental per lift), then accessory slots
+    def main_slots(self) -> list[str]: ...         # work and "+" set slots only
+    def expected_slots(self, minimum: bool = False) -> list[str]: ...   # main_slots() if minimum else all_slots()
 
 def prescribe_session(program: ProgramConfig, tms: Mapping[str, float],
                       position: ProgramPosition) -> SessionPrescription:
@@ -298,8 +300,11 @@ The warm-up sets are the same for every scheme (including deload and TM test). A
 ProposalReason = Literal["calibration", "cycle_end", "tm_test_fail"]
 
 @dataclass(frozen=True)
-class TopSetResult:                  # the LAST main (work/amrap) set logged for a lift in the session
-    lift: str; weight: float; reps: int
+class TopSetResult:                  # the LAST main (work/amrap) set of the prescription, if it was logged
+    lift: str; weight: float; reps: int; slot: str = ""
+    # Build with top_set_results(prescription, logged). propose_calibration / propose_tm_test return no proposal
+    # when a non-empty slot differs from top_slot(program, position, lift), and raise ValueError for weight <= 0
+    # or non-finite, or reps that are not a non-negative int. An empty slot means "caller vouches" (tests only).
 
 @dataclass(frozen=True)
 class TmProposal:
@@ -477,7 +482,7 @@ def decide_proposal(conn, program, proposal_id: int, data: "DecisionIn", *, now:
 4. `tms = current_tms(conn, program, as_of_seq=seq)`; `prescription = prescribe_session(...)`.
 5. Every `data.sets[].slot` must be in `prescription.all_slots()` (accessory slot index in `1..sets`) else 422 `unknown_slot`; duplicate slots in one request -> 422 `duplicate_slot`. Missing slots are fine (unlogged sets); skipped sets are simply absent.
 6. Insert `sessions`, then `set_logs` (derive `exercise`, `kind`, `n`, `ord`, `pct`, `tm`, `amrap`, `calibration` from the prescription; `weight`, `reps`, `prescribed_weight` from the client).
-7. `results[lift] = TopSetResult(lift, weight, reps)` for the highest-`ord` logged main set per lift that has a non-null weight. `new = derive_proposals(program, position, tms, results)`; for each: supersede that lift's pending proposals, then `INSERT OR IGNORE` the proposal.
+7. `results = top_set_results(prescription, logged)` where `logged` maps each logged slot with a non-null weight to `(weight, reps)`. A lift whose last main set (the flagged calibration set, the 100% TM-test set) was not logged is omitted and gets no proposal: never substitute an earlier set. `new = derive_proposals(program, position, tms, results)`; for each: supersede that lift's pending proposals, then `INSERT OR IGNORE` the proposal.
 8. Build the response body, insert `client_writes` with status 201, `COMMIT`. Return 201.
 
 `decide_proposal` (one `BEGIN IMMEDIATE`): replay check on `client_uuid` (kind `tm_decision`); 404 `proposal_not_found`; if the proposal is not `pending`: same decision already recorded -> 200 with `duplicate: true` and no change, otherwise 409 `already_decided` (including `superseded`). `accept`: `tm = data.tm if given else proposed_tm`, validate it is positive and a multiple of the lift's step (422 `bad_tm`), insert `tm_history(source='accepted'` or `'manual'` when overridden`)`, set status `accepted`. `hold`: status `held`, `tm_history` untouched. Record `client_writes`, commit, 200.

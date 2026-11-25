@@ -5,13 +5,14 @@ derive_proposals() is the single entry point used by the session-logging service
 Units are pounds. Every proposed TM is rounded half up to the lift's step. Proposals are only proposals:
 the user accepts or holds each one, so nothing here changes a TM.
 """
+import math
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Literal, Mapping
 
 from .config_types import ProgramConfig
 from .position import ProgramPosition
-from .prescription import SessionPrescription
+from .prescription import SessionPrescription, top_slot
 from .rounding import Number, ceil_to_step, floor_to_step, pct_of, round_to_step, to_fraction
 
 ProposalReason = Literal["calibration", "cycle_end", "tm_test_fail"]
@@ -20,7 +21,11 @@ ProposalReason = Literal["calibration", "cycle_end", "tm_test_fail"]
 @dataclass(frozen=True)
 class TopSetResult:
     """The top set of a lift in a session: its LAST main (work/amrap) set, which is the flagged calibration
-    set in a calibration session and the 100% set in a TM test. `slot` names it (e.g. "squat:work:3")."""
+    set in a calibration session and the 100% set in a TM test. `slot` names it (e.g. "squat:work:3").
+
+    Build these with top_set_results(), never from "the highest logged set". The proposal functions reject a
+    result whose non-empty `slot` is not the lift's top slot at the position (no proposal). An empty `slot`
+    (the default) means the caller vouches for it, and is meant for tests and hand-built results only."""
     lift: str
     weight: float
     reps: int
@@ -51,6 +56,19 @@ def adjust_tm(program: ProgramConfig, lift: str, tm: float, pct: int) -> float:
     return round_to_step(pct_of(tm, 100 + pct), program.lifts[lift].step)
 
 
+def _check_top(top: TopSetResult) -> None:
+    """ValueError unless the weight is a finite positive number and reps a non-negative int."""
+    w, r = top.weight, top.reps
+    if isinstance(w, bool) or not isinstance(w, (int, float)) or not math.isfinite(w) or w <= 0:
+        raise ValueError(f"top set weight must be a finite positive number, got {w!r}")
+    if isinstance(r, bool) or not isinstance(r, int) or r < 0:
+        raise ValueError(f"top set reps must be a non-negative integer, got {r!r}")
+
+
+def _is_top(program: ProgramConfig, position: ProgramPosition, top: TopSetResult) -> bool:
+    return not top.slot or top.slot == top_slot(program, position, top.lift)
+
+
 def _need_tm(tms: Mapping[str, float], lift: str) -> float:
     if lift not in tms:
         raise ValueError(f"no training max for {lift!r}")
@@ -64,13 +82,18 @@ def propose_calibration(program: ProgramConfig, position: ProgramPosition, lift:
     Fewer than `min_reps` reps: TM -10% (rounded). Otherwise 85% of the Epley e1RM, rounded to the lift's
     step and clamped to +/-`clamp_pct`% of the current TM: strictly, so the window is the lift-step grid
     points inside [0.9 TM, 1.1 TM] (squat 240 -> 220..260) and a proposal never moves more than 10%. None
-    when `lift` is not a calibration lift at this position or the proposal equals the current TM.
+    when `lift` is not a calibration lift at this position, `top.slot` is set but is not the lift's top slot
+    (a calibration from an earlier set would be bogus), or the proposal equals the current TM. A garbage
+    top set (weight not positive and finite, reps not a non-negative int) raises ValueError.
     """
     if lift not in position.calibration_lifts:
         return None
     tm = float(tm)
     if top.lift != lift:
         raise ValueError(f"top set is for {top.lift!r}, not {lift!r}")
+    _check_top(top)
+    if not _is_top(program, position, top):
+        return None
     cal, step = program.calibration, program.lifts[lift].step
     detail: dict[str, float | int | str | bool] = {"weight": float(top.weight), "reps": top.reps}
     if top.reps < cal.min_reps:
@@ -120,8 +143,8 @@ def propose_tm_test(program: ProgramConfig, position: ProgramPosition, tms: Mapp
     """In a TM-test block: -10% (rounded) for each lift whose top set got fewer than `top_min_reps` reps.
 
     Only the lifts of the session at `position` are considered (a result for another session's lift is
-    ignored). A lift without a result, or with enough reps, produces nothing. Lifts are visited in program
-    order.
+    ignored). A lift without a result, with enough reps, or whose result names a slot other than the 100%
+    set produces nothing. A garbage top set raises ValueError. Lifts are visited in program order.
     """
     scheme = program.schemes[position.scheme_key]
     if position.scheme_kind != "tm_test" or scheme.test is None:
@@ -130,7 +153,10 @@ def propose_tm_test(program: ProgramConfig, position: ProgramPosition, tms: Mapp
     out = []
     for lift in program.lifts:
         top = results.get(lift)
-        if lift not in in_session or top is None or top.reps >= scheme.test.top_min_reps:
+        if lift not in in_session or top is None:
+            continue
+        _check_top(top)
+        if top.reps >= scheme.test.top_min_reps or not _is_top(program, position, top):
             continue
         tm = _need_tm(tms, lift)
         out.append(TmProposal(

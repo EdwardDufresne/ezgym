@@ -326,3 +326,35 @@ def test_top_set_results_uses_the_logged_weight_and_the_amrap_set():
     rx = prescribe_session(P, TMS, position_for(P, 14))
     res = top_set_results(rx, {"squat:amrap:1": (200, 7), "squat:work:2": (180, 5)})
     assert res["squat"] == TopSetResult("squat", 200.0, 7, "squat:amrap:1")
+
+
+# --- review r2 fixes: slot guard, input validation -------------------------------------------------
+
+def test_top_slot_matches_the_last_main_set_of_every_position():
+    from app.program.prescription import top_slot
+    for seq in range(P.sessions_per_macro * 2):
+        pos = position_for(P, seq)
+        rx = prescribe_session(P, TMS, pos)
+        for lp in rx.lifts:
+            assert top_slot(P, pos, lp.lift) == [s for s in lp.sets if s.main][-1].slot
+
+
+def test_proposals_ignore_a_result_whose_slot_is_not_the_top_slot():
+    pos = position_for(P, 0)
+    early = TopSetResult("squat", 155, 5, "squat:work:1")
+    assert propose_calibration(P, pos, "squat", 240, early) is None
+    assert propose_calibration(P, pos, "squat", 240, TopSetResult("squat", 205, 8, "squat:work:3")).proposed_tm == 220.0
+    assert derive_proposals(P, pos, TMS, {"squat": early}) == []
+    test_pos = position_for(P, 20)
+    assert propose_tm_test(P, test_pos, TMS_AT_TEST, {"squat": TopSetResult("squat", 170, 0, "squat:work:3")}) == []
+    assert len(propose_tm_test(P, test_pos, TMS_AT_TEST, {"squat": TopSetResult("squat", 250, 0, "squat:work:4")})) == 1
+
+
+def test_garbage_top_sets_raise_value_error():
+    for bad in (TopSetResult("squat", 0, 8), TopSetResult("squat", -5, 8), TopSetResult("squat", float("nan"), 8),
+                TopSetResult("squat", 205, -1), TopSetResult("squat", 205, 8.5), TopSetResult("squat", True, 8),
+                TopSetResult("squat", 205, True)):
+        with pytest.raises(ValueError):
+            propose_calibration(P, position_for(P, 0), "squat", 240, bad)
+        with pytest.raises(ValueError):
+            propose_tm_test(P, position_for(P, 20), TMS_AT_TEST, {"squat": bad})

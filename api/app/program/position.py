@@ -71,7 +71,11 @@ def position_after(program: ProgramConfig, completed_seqs: Iterable[int]) -> Pro
     ValueError); the result is position_for(n). The caller (session logging) owns idempotency: it must dedupe replayed
     sessions by client UUID/seq before calling; a duplicate here means corrupt input and is deliberately loud. Strict alternation: a missed day just shifts everything.
     """
-    seqs = sorted(completed_seqs)
+    seqs = list(completed_seqs)
+    bad = [x for x in seqs if isinstance(x, bool) or not isinstance(x, int)]
+    if bad:
+        raise ValueError(f"completed seqs must be integers, got {bad[0]!r}")
+    seqs.sort()
     if seqs != list(range(len(seqs))):
         raise ValueError(f"completed sessions must be exactly 0..n-1, got {seqs[:10]}{'...' if len(seqs) > 10 else ''}")
     return position_for(program, len(seqs))

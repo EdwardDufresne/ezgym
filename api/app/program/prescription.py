@@ -6,6 +6,7 @@ Units are pounds. Work, supplemental and warm-up weights are `round_to_step(tm *
 (round half up, never below the empty bar). Warm-up weights here are the nominal ones; the plate engine may
 shift them by up to `warmups.max_adjust` to save plate changes.
 """
+import math
 from dataclasses import dataclass, replace
 from typing import Literal, Mapping
 
@@ -91,17 +92,44 @@ def prescribe_session(program: ProgramConfig, tms: Mapping[str, float],
                       position: ProgramPosition) -> SessionPrescription:
     """Prescribe every set of the session at `position` from the training maxes `tms` (lb).
 
-    `tms` must contain every lift of the session (else ValueError). Pure: nothing is read or stored.
+    `tms` must contain every lift of the session, each a finite positive number (else ValueError), and
+    `position` must belong to `program` (else ValueError). Pure: nothing is read or stored.
     """
+    _check_position(program, position)
     template = program.sessions[position.session_key]
     missing = [lift for lift in template.lifts if lift not in tms]
     if missing:
         raise ValueError(f"tms is missing {missing} needed for session {position.session_key}")
+    for lift in template.lifts:
+        tm = tms[lift]
+        if isinstance(tm, bool) or not isinstance(tm, (int, float)) or not math.isfinite(tm) or tm <= 0:
+            raise ValueError(f"training max for {lift!r} must be a finite positive number, got {tm!r}")
     lifts = tuple(_prescribe_lift(program, lift, float(tms[lift]), position) for lift in template.lifts)
     accessories = tuple(_accessory(program, a) for a in template.accessories)
     return SessionPrescription(seq=position.seq, session_key=position.session_key, position=position,
                                tms={lift: float(tms[lift]) for lift in template.lifts}, lifts=lifts,
                                accessories=accessories)
+
+
+def _check_position(program: ProgramConfig, position: ProgramPosition) -> None:
+    if position.session_key not in program.sessions:
+        raise ValueError(f"position names unknown session {position.session_key!r}")
+    if not 0 <= position.block_index < len(program.blocks):
+        raise ValueError(f"position block_index {position.block_index} is not in this program")
+    if not 0 <= position.wave < program.waves_in_block(position.block_index):
+        raise ValueError(f"position wave {position.wave} is outside block {position.block_index}'s scheme")
+
+
+def top_slot(program: ProgramConfig, position: ProgramPosition, lift: str) -> str:
+    """Slot of the lift's top set at `position`: its LAST main (work/amrap) set, e.g. "squat:work:3".
+
+    This is the flagged calibration set and the 100% set of a TM test, and always equals the slot of the
+    last main set in `prescribe_session(...)`. Raises ValueError for a foreign position.
+    """
+    _check_position(program, position)
+    specs = program.scheme_of(position.block_index).waves[position.wave]
+    kind = "amrap" if specs[-1].amrap else "work"
+    return f"{lift}:{kind}:{sum(1 for s in specs if s.amrap == specs[-1].amrap)}"
 
 
 def _make(lift: str, kind: SetKind, n: int, pct: int | None, reps: int, reps_max: int | None, tm: float,
