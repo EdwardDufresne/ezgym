@@ -72,7 +72,7 @@ const { chromium } = require('playwright');
 
     /* ---- PR on a second session, then red + skipped ---- */
     await walk('PR on a second session', 4); await say('07-pr');
-    const sq2 = await txt('.cp-res[data-lift="squat"]'); ok(/PR/.test(sq2), 'PR badge on 2nd session: ' + sq2); ok(/Beat 8 · \+3/.test(sq2), 'beat by 3: ' + sq2);
+    const sq2 = await txt('.cp-res[data-lift="squat"]'); ok(/PR/.test(sq2), 'PR badge on 2nd session: ' + sq2); ok(/Beat 8 · \+7/.test(sq2), 'beat by 7: ' + sq2);
     await load();
     await tap('[data-a="open"]'); for (let i = 0; i < 6; i++) await tap('[data-a="complete"]');
     await p.click('[data-a="reps"] .ez-step__btn'); await p.waitForTimeout(200); await tap('[data-a="complete"]');

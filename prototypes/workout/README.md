@@ -13,3 +13,26 @@ are the parts worth lifting into real code later; the page around them is dispos
 
 The design system it renders with is `docs/design/design-system/` (components in `components/bundle.js`, a plain-JS
 `window.EZ` that returns HTML strings). Design-system tools are in `docs/design/tools/`.
+
+## Screens (all wired into one app)
+
+Boots on **Today**. Tabs (Today / History / Program) show only on tab roots, never during a workout (cards, ring, complete).
+
+| Screen | File | Notes |
+|---|---|---|
+| Today | `src/screens/today.js` | Start / Resume / Done-for-today card, proposals (Accept / Keep; cover reviews one at a time), gear to Settings |
+| History | `src/screens/history.js` | list, session detail, correct a set, delete a session |
+| Program | `src/screens/program.js` | block timeline, block detail (past sessions show results), per-lift TM history |
+| Settings | `src/screens/settings.js` | plates, rest targets, weight increments, default accessory per slot |
+| Workout complete + pickers | `src/screens/complete.js` | results vs beat N, PR, proposals (accessory double progression; TM bump when an AMRAP beats the target by 3+ reps), swap/add sheets, Done |
+| Registry | `src/screens/_core.js` | `Screens` contract, shared seed data (`app`) |
+
+Loop: Today > Start > cards > ring > End > Complete > Done > Today (done + next + new proposals), History (new session on top),
+Program (past session with results; accepted TM proposal in TM history). Android back: sheets/edits close first, sub-screens pop,
+History/Program roots go to Today, Today asks "Close ezgym?", cards ask "Leave the workout?" (Today then shows Resume).
+
+## Run
+
+`python3 build.py`, open `dist/workout-session.html`. `?at=<screen>` boots straight into a screen: `today`, `history`, `program`,
+`settings`, `cards`. The PROTOTYPE tab (top centre) opens the demo drawer with walkthroughs (e.g. "Big day (TM proposal)").
+Tests: `for t in test/*.test.js; do node $t "$PWD"; done`. `test/app-flow.test.js` covers the whole loop and writes `shots/app-*.png`.

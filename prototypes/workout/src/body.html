@@ -52,8 +52,9 @@ var SessionLogic = (function () {
       case 'pickTab': if (s.pick) s.pick.tab = a.slot; return s;
       case 'pickBack': if (s.pick) s.pick.more = false; return s;
       case 'finishDone': {
+        var smd = summary(s, now), doneT = s.app.today.title + ' · ' + s.app.today.lifts;
         Complete.commit(s, now);
-        var r1 = initial(a.lifts, now); r1.app = s.app; r1.started = false; r1.finished = false;
+        var r1 = initial(a.lifts, now); r1.app = s.app; r1.started = false; r1.finished = false; r1.doneToday = { title: doneT, sets: smd.sets, done: smd.done, skipped: smd.skipped, minutes: smd.minutes };
         r1.view = Screens.get('today') ? 'today' : 'home'; if (Screens.get(r1.view)) r1.scr[r1.view] = Screens.get(r1.view).init(r1.app);
         r1.last = 'Workout saved to History. Today moves on to ' + r1.app.today.title + '.'; return r1;
       }
@@ -76,7 +77,7 @@ var SessionLogic = (function () {
       case 'scr': { var nm = a.screen || s.view, def = Screens.get(nm); if (!def) return s; if (!s.scr[nm]) s.scr[nm] = def.init(s.app); s.dialog = null;
         def.reduce(s.scr[nm], s.app, a.a, { now: now, ses: s }); return s; }
       case 'askS': s.dialog = 'S:' + a.dialog; s.dialogArg = a.arg; return s;
-      case 'startWorkout': R.setRest(s.app.settings.rest); s.started = true; s.startedAt = now; s.nav = []; s.view = 'cards'; s.last = 'Workout started.'; return s;
+      case 'startWorkout': R.setRest(s.app.settings.rest); s.doneToday = null; s.started = true; s.startedAt = now; s.nav = []; s.view = 'cards'; s.last = 'Workout started.'; return s;
       default: return s;
     }
   }
@@ -324,7 +325,7 @@ var SessionLogic = (function () {
     end: function (sm) { return ['End workout?', (sm.sets - sm.done - sm.skipped) + ' sets not done yet are marked skipped. The summary comes next.', 'endConfirm', 'End workout', 'Keep going']; },
     leaveRing: function () { var F = ses.lifts[ses.focus], n = Object.keys(F.ring.log).length; return ['Back to the cards?', F.name + ' is saved where you left it (' + n + ' of ' + F.ring.sets.length + ' sets) and the rest timer keeps running.', 'leaveRing', 'Back to cards', 'Stay on ' + F.name]; },
     leaveWorkout: function (sm) { return ['Leave the workout?', 'It stays in progress (' + (sm.done + sm.skipped) + ' of ' + sm.sets + ' sets). Today shows Resume.', 'goHome', 'Go to Today', 'Keep going']; },
-    exitApp: function () { return ['Close ezgym?', ses.finished ? 'Nothing is in progress.' : 'Your workout stays in progress and resumes next time.', 'exitApp', 'Close', 'Stay']; }
+    exitApp: function () { return ['Close ezgym?', (ses.finished || !ses.started) ? 'Nothing is in progress.' : 'Your workout stays in progress and resumes next time.', 'exitApp', 'Close', 'Stay']; }
   };
   function renderDialog(cover) {
     if (ses.dialog && ses.dialog.indexOf('S:') === 0) {

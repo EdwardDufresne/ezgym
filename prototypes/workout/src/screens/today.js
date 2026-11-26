@@ -24,19 +24,23 @@
 
   function startCard(c, cover) {
     var EZ = c.EZ, t = c.app.today, ses = c.ctx.ses, sm = c.ctx.summary;
-    var finished = !!ses.finished, live = !!ses.started && !finished, doneN = sm.done + sm.skipped;
+    var dt = ses.doneToday, finished = !!ses.finished || !!dt, live = !!ses.started && !finished, doneN = sm.done + sm.skipped;
     var capText = finished ? 'Done for today' : live ? 'In progress' : 'Next workout';
+    var S0 = dt || sm, tl = dt ? dt.title.split(' · ')[0] : t.title, lf = dt ? dt.title.split(' · ')[1] : t.lifts, sub = dt ? 'Saved to History' : lf + ' · ' + t.block + ', week ' + t.week;
     var h = '<section style="display:flex;flex-direction:column;gap:' + (cover ? 10 : 16) + 'px;padding:' + (cover ? 12 : 16) + 'px;border-radius:var(--radius-l);background:var(--surface-1)">';
     if (cover) {
-      h += '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span class="heading">' + esc(t.title) + ' · ' + esc(t.lifts) + '</span>' +
-        '<span class="meta" style="color:' + (live ? 'var(--ink)' : 'var(--ink-3)') + ';white-space:nowrap">' + (finished ? 'Done' : live ? doneN + ' / ' + sm.sets : esc(t.block) + ' · wk ' + t.week) + '</span></div>';
+      h += '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span class="heading">' + esc(tl) + ' · ' + esc(lf) + '</span>' +
+        '<span class="meta" style="color:' + (live ? 'var(--ink)' : 'var(--ink-3)') + ';white-space:nowrap">' + (finished ? (dt ? 'Done · ' + S0.done + '/' + S0.sets : 'Done') : live ? doneN + ' / ' + sm.sets : esc(t.block) + ' · wk ' + t.week) + '</span></div>';
     } else {
       h += '<p class="caps" style="margin:0;color:' + (live ? 'var(--ink)' : 'var(--ink-3)') + '">' + capText + '</p>' +
-        '<div style="display:flex;flex-direction:column;gap:4px"><h2 class="title" style="margin:0">' + esc(t.title) + '</h2><p class="meta" style="margin:0;color:var(--ink-2)">' + esc(t.lifts) + ' · ' + esc(t.block) + ', week ' + t.week + '</p></div>';
+        '<div style="display:flex;flex-direction:column;gap:4px"><h2 class="title" style="margin:0">' + esc(tl) + '</h2><p class="meta" style="margin:0;color:var(--ink-2)">' + esc(sub) + '</p></div>';
     }
     if (finished) {
-      h += '<p class="body" style="margin:0;color:var(--ink-2)">' + sm.done + ' of ' + sm.sets + ' sets done' + (sm.skipped ? ', ' + sm.skipped + ' skipped' : '') + ' · ' + sm.minutes + ' min</p>' +
-        '<p class="meta" style="margin:0;color:var(--ink-3)">Next: ' + (NEXT[t.session] || 'next session') + '</p>';
+      var S = S0;
+      if (!(cover && dt)) h += '<p class="body" style="margin:0;color:var(--ink-2)">' + S.done + ' of ' + S.sets + ' sets done' + (S.skipped ? ', ' + S.skipped + ' skipped' : '') + ' · ' + S.minutes + ' min</p>';
+      h +=
+        '<p class="meta" style="margin:0;color:var(--ink-3)">Next: ' + (dt ? esc(t.title + ' · ' + t.lifts + ' · ' + t.date) : (NEXT[t.session] || 'next session')) + '</p>' +
+        (dt ? c.A('startWorkout', EZ.Button({ label: 'Start next workout', variant: 'secondary', size: cover ? 'cover' : null, block: true })) : '');
     } else if (live) {
       if (!cover) h += '<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between" class="meta"><span style="color:var(--ink-2)">Workout under way</span><span class="ez-num" style="color:var(--ink-2)">' + doneN + ' / ' + sm.sets + ' sets</span></div>' +
         '<div style="height:6px;border-radius:var(--radius-full);background:var(--surface-3);overflow:hidden"><div style="width:' + Math.round(100 * doneN / Math.max(1, sm.sets)) + '%;height:100%;background:var(--ink)"></div></div></div>';

@@ -174,6 +174,14 @@ var Complete = (function () {
       out.push({ id: 'acc-' + name.toLowerCase().replace(/\W+/g, '-'), kind: 'acc', title: name, was: fmt(w) + ' lb', now: fmt(nx) + ' lb',
         detail: 'Hit ' + top + ' reps on all ' + rows.length + ' sets. Next time ' + fmt(nx) + ' lb for ' + lo + '–' + top + '.', apply: { acc: [name, nx] } });
     });
+    // TM proposal (prototype rule, Edward to confirm): an AMRAP that beats the target by 3 or more reps proposes the next TM step
+    results(ses).forEach(function (r) {
+      if (r.state !== 'beat' || r.reps < r.beat + 3) return;
+      var low = r.key === 'squat' || r.key === 'deadlift', cur = app.tms[r.key], step = (app.settings.inc && app.settings.inc[low ? 'lower' : 'upper']) || (low ? 5 : 2.5);
+      if (!cur) return;
+      out.unshift({ id: 'tm-' + r.key, kind: 'tm', title: r.name + ' training max', was: fmt(cur) + ' lb', now: fmt(cur + step) + ' lb',
+        detail: r.name + ' AMRAP beat the target by ' + (r.reps - r.beat) + ' reps', apply: { tm: [r.key, cur + step] } });
+    });
     return out;
   }
   function skipped(ses) {
@@ -284,11 +292,17 @@ var Complete = (function () {
     ['Confirm', function (api) { api.act({ type: 'endConfirm' }); }],
     ['Done', function (api) { done(api); }]
   ]);
-  Screens.walk('PR on a second session', 'Two sessions back to back. The first sets the best e1RM; the second beats it by 3 reps, so the summary shows the PR badges. (Walks to the second summary and stops.)', [
+  Screens.walk('Big day (TM proposal)', 'Every AMRAP beaten by 4 reps: the summary proposes a training max bump, which lands on Today and, once accepted, in Program > TM history.', [
+    ['Log the whole workout', function (api) { logAll(api, 4); }],
+    ['End workout', function (api) { api.act({ type: 'endAsk' }); }],
+    ['Confirm', function (api) { api.act({ type: 'endConfirm' }); }],
+    ['Done', function (api) { done(api); }]
+  ]);
+  Screens.walk('PR on a second session', 'Two sessions back to back. The first sets the best e1RM; the second beats the sample history best by 7 reps, so the summary shows the PR badges. (Walks to the second summary and stops.)', [
     ['Session 1: log + end', function (api) { logAll(api, 1); endIt(api); }],
     ['Done', function (api) { done(api); }],
     ['Start the next workout', function (api) { api.act({ type: 'startWorkout' }); }],
-    ['Session 2: log + end', function (api) { logAll(api, 3); endIt(api); }]
+    ['Session 2: log + end', function (api) { logAll(api, 7); endIt(api); }]
   ]);
   return { results: results, proposals: proposals, skipped: skipped, record: record, commit: commit, e1rm: e1rm, nextDate: nextDate };
 })();
