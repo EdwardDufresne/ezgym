@@ -42,7 +42,7 @@ const { chromium } = require('playwright');
       ok(await p.evaluate(() => document.querySelector('.band').classList.contains('dis')), 'band is inert under the dialog');
       await p.evaluate(() => history.back()); await p.waitForTimeout(250);
       // swipe between lifts on the ring
-      const cdp = await p.context().newCDPSession(p), sw = async (x0, x1) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: 150 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: (x0 + x1) / 2, y: 150 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(200); };
+      const cdp = await p.context().newCDPSession(p), sw = async (x0, x1) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: 150 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: (x0 + x1) / 2, y: 150 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(450); };
       await sw(300, 100);
       ok(/BENCH/i.test(await txt('#app')) , 'swipe left on the ring goes to the next lift');
     }

@@ -25,6 +25,7 @@ Boots on **Today**. Tabs (Today / History / Program) show only on tab roots, nev
 | Program | `src/screens/program.js` | block timeline, block detail (past sessions show results), per-lift TM history |
 | Settings | `src/screens/settings.js` | plates, rest targets, weight increments, default accessory per slot |
 | Workout complete + pickers | `src/screens/complete.js` | results vs beat N, PR, proposals (accessory double progression; TM proposals at cycle end (+10 lower, +5 upper) and in the week-1 calibration (AMRAP @ 2 RIR, reps + 2, capped ±10%), Accept / Hold), swap/add sheets, Done |
+| Swipe helper | `src/screens/_swipe.js` | `Swipe.attach(root, {name: {enabled, exclude, index, count, step, commit(dir)}})` + markup `data-swipe="name"` / `data-swipe-track data-x`; used by the card deck and the ring screen. Full API in the file's header comment (this is how Today's review cards plug in) |
 | Registry | `src/screens/_core.js` | `Screens` contract, shared seed data (`app`) |
 
 Loop: Today > Start > cards > ring > End > Complete > Done > Today (done + next + new proposals), History (new session on top),
