@@ -88,6 +88,34 @@ The planner searches all loadable plate multisets per weight to minimise total m
 - Completed logs are posted back and may arrive late or more than once.
 - The server derives program position, TM proposals and history from the logs and the TM history.
 
+## App decisions (grill, Edward, chat 2026-11-26)
+Prototype: `prototypes/workout` on branch `prototype/workout-session`. These apply to the app chunks that follow sprint 1.
+
+**Data and safety**
+- The phone is the working copy. Every set is saved locally the moment it is logged and synced when online, with a "N not synced" banner until it catches up.
+- The server keeps an append-only event log ([ADR 0002](decisions/0002-append-only-event-log.md)), so every edit and delete can be reversed.
+- The ezgym DB joins the nightly SQLite snapshots (`VACUUM INTO`) and restic B2, with a pre-update hook for rollback.
+- Export: a JSON/CSV button in Settings, plus a nightly export into the ESD vault (`03 - Areas/Health/Lifting/`). At the end of each cycle, a summary note: TM changes and why, AMRAP vs targets, skipped work, accessory bumps, the next block.
+- Only the server derives proposals (TM, accessory, rest). Offline, Workout complete shows "Proposals after sync".
+- Plate inventory or equipment changes re-plan future sessions only; history stays as lifted.
+
+**Access and updates**
+- LAN/WireGuard only, behind PocketID forward-auth. The installed app shell runs from the service worker cache, so login never blocks a workout. A login redirect during sync counts as "not synced": keep the queue and show "Sign in to sync". The manifest and icons stay outside SSO.
+- A new app version waits until no workout is in progress, then applies on the next launch.
+- End-to-end tests cover a new version arriving mid-workout, a whole session offline then sync, and an expired login then sync.
+- Kuma: an ezgym API health check and a backup-freshness push.
+
+**Program and progress**
+- The program stays a config file. The schema is generic (exercises with weight rules: % of TM, fixed, double progression; sets/reps/AMRAP, supersets, rest) so later programs are new configs. Only 5/3/1 features are built; a small non-5/3/1 program lives in the tests.
+- Settings > Program switches between program files, with a confirm. History keeps each session's program name; TMs and history carry over.
+- Ending a workout early still counts as a done session; skipped sets are recorded. There is no "short on time" mode.
+- Each lift's TM history gets an e1RM-per-session chart with the TM line. No streaks. No bodyweight logging yet.
+- The app is date-free: Today shows the next session, never missed or overdue warnings.
+
+**Settings and integrations**
+- Settings: plate inventory, rest targets, increments, default accessory per slot, rest buzz on/off, second-buzz offset (default +3:00), keep screen awake. Units are lb only, with a 45 lb bar.
+- Home Assistant hooks after Monday, each with its own toggle: on Start/End, gym-mode DND and "lifting" on the house dashboard; a rest-end notification with the next set and plates. An optional 4:55 pm reminder on lifting days may come later.
+
 ## Out of scope for chunks 1-3
 UI, service worker, deploy, Home Assistant hooks, charts and PRs.
 
