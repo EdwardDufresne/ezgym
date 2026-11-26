@@ -64,6 +64,7 @@ inventory = [
   { plate = 45.0, count = 6 },
   { plate = 35.0, count = 2 },
   { plate = 25.0, count = 4 },
+  { plate = 15.0, count = 2 },
   { plate = 10.0, count = 4 },
   { plate = 5.0, count = 4 },
   { plate = 2.5, count = 4 },

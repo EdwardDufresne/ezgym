@@ -7,7 +7,8 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from itertools import product
 
 BAR = Decimal(45)
-PLATE_COUNTS = {45: 6, 35: 2, 25: 4, 10: 4, 5: 4, 2.5: 4, 1.25: 2}      # plates TOTAL; loading uses pairs
+PLATE_COUNTS = {45: 6, 35: 2, 25: 4, 15: 2, 10: 4, 5: 4, 2.5: 4, 1.25: 2}  # Edward owns 2 x 15 lb (2026-11-26); plates TOTAL, loading uses pairs
+OLD_PLATE_COUNTS = {45: 6, 35: 2, 25: 4, 10: 4, 5: 4, 2.5: 4, 1.25: 2}  # pre-15s inventory, kept for planner-behaviour fixtures
 START_TMS = {"squat": 240.0, "bench": 180.0, "deadlift": 315.0, "press": 105.0}
 STEP = {"squat": Decimal(5), "bench": Decimal("2.5"), "deadlift": Decimal(5), "press": Decimal("2.5")}
 BUMP = {"squat": 10.0, "bench": 5.0, "deadlift": 10.0, "press": 5.0}

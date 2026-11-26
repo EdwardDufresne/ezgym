@@ -917,7 +917,7 @@ class Bruteforce:
         return cost, [(w, stack) for w, _, stack in path]
 
 
-REAL_TOTALS = {45: 6, 35: 2, 25: 4, 10: 4, 5: 4, 2.5: 4, 1.25: 2}
+REAL_TOTALS = {45: 6, 35: 2, 25: 4, 15: 2, 10: 4, 5: 4, 2.5: 4, 1.25: 2}   # Edward's inventory incl. 2 x 15 lb (2026-11-26)
 REAL = Bruteforce(45, REAL_TOTALS, avoid=[35])
 
 
@@ -964,7 +964,7 @@ def test_the_oracle_itself_on_the_spec_examples():
     assert transition_moves(((25.0, 1), (10.0, 1)), ((25.0, 2),)) == 2 and transition_moves(((25.0, 1), (10.0, 1)), ((45.0, 1), (5.0, 1))) == 4
     cost, path = REAL.solve([(95, None), (145, None)], 5)
     assert cost[0] == 4 and [s for _, s in path][0] == (F(25),)                    # 25, 25+25, strip 2; not 25 then 45+5
-    assert REAL.loadable[0] == 45 and REAL.loadable[-1] == 557.5 and all(w % F(5, 2) == 0 for w in REAL.loadable)
+    assert REAL.loadable[0] == 45 and REAL.loadable[-1] == 587.5 and all(w % F(5, 2) == 0 for w in REAL.loadable)
 
 
 def test_every_shipped_session_of_the_walk_is_optimal_and_the_payload_is_its_plan(walk):

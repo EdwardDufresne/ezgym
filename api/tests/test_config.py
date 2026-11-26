@@ -63,7 +63,7 @@ def test_warmups_plates_calibration(program):
     assert program.plates.bar == 45.0
     assert program.plates.avoid_by_default == (35.0,)
     assert [(e.plate, e.count) for e in program.plates.inventory] == [
-        (45.0, 6), (35.0, 2), (25.0, 4), (10.0, 4), (5.0, 4), (2.5, 4), (1.25, 2)]
+        (45.0, 6), (35.0, 2), (25.0, 4), (15.0, 2), (10.0, 4), (5.0, 4), (2.5, 4), (1.25, 2)]
     c = program.calibration
     assert (c.sessions, c.tm_pct_of_e1rm, c.clamp_pct, c.min_reps, c.fail_adjust_pct) == (2, 85, 10, 5, -10)
 

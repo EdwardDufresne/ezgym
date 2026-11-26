@@ -11,6 +11,8 @@ import pytest
 from app.plates import (PlateInventory, PlateSet, format_stack, is_loadable, nearest_loadable,
                         plan_plates, stack_for, transition_moves)
 
+# Planner-behaviour fixture on the PRE-15s inventory (Edward before 2026-11-26); the shipped inventory is covered in test_plates.py,
+# test_review_plates_fix_r1.py and the audit brute-force tests.
 COUNTS = {45: 6, 35: 2, 25: 4, 10: 4, 5: 4, 2.5: 4, 1.25: 2}
 INV = PlateInventory.from_pairs(45, COUNTS, avoid=[35])
 MAXW = 557.5

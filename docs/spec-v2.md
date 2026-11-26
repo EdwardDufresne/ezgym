@@ -77,7 +77,7 @@ Cost of a transition per side = (plates removed) + (plates added) under that las
 
 The planner searches all loadable plate multisets per weight to minimise total moves (as defined above) across the session's ordered sets for each lift. Ties break by: fewer sets using a 35, then smaller warm-up deviation, then fewer plates on the bar, then biggest-first. This replaces the old "biggest plates first" rule.
 
-- Bar 45 lb. Inventory: 45x6, 35x2, 25x4, 10x4, 5x4, 2.5x4, 1.25x2 (counts are plates total; loading uses pairs).
+- Bar 45 lb. Inventory: 45x6, 35x2, 25x4, 15x2, 10x4, 5x4, 2.5x4, 1.25x2 (counts are plates total; loading uses pairs; the 15s were added 2026-11-26; heaviest loadable weight 587.5 lb; 35s still avoided by default).
 - For each set the app shows the per-side stack and the delta from the previous set (add/remove per side).
 - If a weight can't be loaded exactly with the inventory, choose the nearest loadable weight and flag it.
 

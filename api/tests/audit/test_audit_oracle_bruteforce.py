@@ -233,7 +233,10 @@ def run_case(sets, inv, step, max_adjust):
 
 
 # ------------------------------------------------------------------ fixed regression-style cases
-EDWARD = PlateInventory.from_pairs(45, {45: 6, 35: 2, 25: 4, 10: 4, 5: 4, 2.5: 4, 1.25: 2}, avoid=[35])
+EDWARD_PRE15 = PlateInventory.from_pairs(45, {45: 6, 35: 2, 25: 4, 10: 4, 5: 4, 2.5: 4, 1.25: 2}, avoid=[35])      # before 2026-11-26
+EDWARD_SHIPPED = PlateInventory.from_pairs(45, {45: 6, 35: 2, 25: 4, 15: 2, 10: 4, 5: 4, 2.5: 4, 1.25: 2}, avoid=[35])
+EDWARD = EDWARD_SHIPPED
+EDWARD_INVENTORIES = [pytest.param(EDWARD_SHIPPED, id="shipped"), pytest.param(EDWARD_PRE15, id="pre-15s")]
 
 
 @pytest.mark.parametrize("weights", [
@@ -241,9 +244,10 @@ EDWARD = PlateInventory.from_pairs(45, {45: 6, 35: 2, 25: 4, 10: 4, 5: 4, 2.5: 4
     [225, 225, 225], [45], [135, 135, 225, 225, 185, 185], [275, 225, 275],
 ])
 @pytest.mark.parametrize("warm", [False, True])
-def test_edward_inventory(weights, warm):
+@pytest.mark.parametrize("inv", EDWARD_INVENTORIES)
+def test_edward_inventory(weights, warm, inv):
     sets = [PlateSet(w, exact=w - 1.3 if warm and i < len(weights) - 1 else None) for i, w in enumerate(weights)]
-    run_case(sets, EDWARD, 5.0, 5.0)
+    run_case(sets, inv, 5.0, 5.0)
 
 
 def test_empty_sequence():
@@ -312,20 +316,21 @@ def test_matches_bruteforce_short(case):
     run_case(sets, inv, step, max_adj)
 
 
-def test_seeded_edward_inventory_random():
+@pytest.mark.parametrize("inv", EDWARD_INVENTORIES)
+def test_seeded_edward_inventory_random(inv):
     rng = random.Random(20261125)
     for _ in range(150):
         n = rng.randint(1, 6)
         base = sorted(rng.randrange(45, 340, 5) for _ in range(n))
         sets = [PlateSet(float(w), exact=(w - rng.random() * 4 if i < n - 1 and rng.random() < .6 else None))
                 for i, w in enumerate(base)]
-        run_case(sets, EDWARD, 5.0, 5.0)
+        run_case(sets, inv, 5.0, 5.0)
 
 
 @st.composite
 def realistic_cases(draw):
     """Edward-like inventories with random counts (odd, zero), mostly loadable ascending warm-ups with exact targets."""
-    sizes = [45, 35, 25, 10, 5, 2.5, 1.25]
+    sizes = [45, 35, 25, 15, 10, 5, 2.5, 1.25]
     counts = {p: draw(st.integers(0, 8)) for p in sizes}
     avoid = [35] if draw(st.booleans()) else []
     inv = PlateInventory.from_pairs(45, counts, avoid=avoid)

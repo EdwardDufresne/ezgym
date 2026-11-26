@@ -258,8 +258,8 @@ def test_manual_tm_beyond_the_inventory_is_flagged_not_a_crash(client):
     p3 = next_payload(client)                                              # seq 3 (B), deadlift wave 2
     work = [s for s in lift_sets(p3, "deadlift") if s["kind"] == "work"]
     assert [s["nominal_weight"] for s in work] == [490.0, 560.0, 630.0]
-    assert [s["weight"] for s in work] == [490.0, 557.5, 557.5]            # max loadable is 557.5
-    assert [("unloadable" in s["plates"]["flags"]) for s in work] == [False, True, True]
+    assert [s["weight"] for s in work] == [490.0, 560.0, 587.5]            # max loadable is 587.5 (45 + 2 x 271.25); 560 now loads
+    assert [("unloadable" in s["plates"]["flags"]) for s in work] == [False, False, True]
     body = build_body(p3)
     assert post(client, "/sessions", body).status_code == 201
 

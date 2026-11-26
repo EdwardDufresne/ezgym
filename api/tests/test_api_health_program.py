@@ -111,7 +111,7 @@ def test_next_session_header(client):
     assert p["pending_proposal_count"] == 0
     assert p["plates"]["bar"] == 45.0
     assert p["plates"]["inventory"] == [{"plate": 45.0, "count": 6}, {"plate": 35.0, "count": 2}, {"plate": 25.0, "count": 4},
-                                        {"plate": 10.0, "count": 4}, {"plate": 5.0, "count": 4},
+                                        {"plate": 15.0, "count": 2}, {"plate": 10.0, "count": 4}, {"plate": 5.0, "count": 4},
                                         {"plate": 2.5, "count": 4}, {"plate": 1.25, "count": 2}]
     assert [l["lift"] for l in p["lifts"]] == ["squat", "bench"]
     assert [(l["name"], l["tm"], l["step"]) for l in p["lifts"]] == [("Squat", 240.0, 5.0), ("Bench press", 180.0, 2.5)]
@@ -129,18 +129,21 @@ def test_next_session_squat_matches_plan(client):
     assert warm["squat:warmup:2"]["weight"] == 115 and warm["squat:warmup:2"]["nominal_weight"] == 120
     assert warm["squat:warmup:2"]["plates"]["flags"] == ["adjusted"]
     assert warm["squat:warmup:1"]["exact_weight"] == 96 and warm["squat:warmup:1"]["weight"] == 95
-    assert sum(s["plates"]["changes"] for s in sets) == 16       # LIFO plate moves, plan 7.2
-    assert cost_vector(p, "squat") == (16, 1, 5, 23)
+    # LIFO plate moves, hand-counted (heaviest innermost): 0+1+1+2+1+3+3+4 = 15, plus 3 to strip 25+25+5 = 18 for the lift
+    assert sum(s["plates"]["changes"] for s in sets) == 15
+    assert cost_vector(p, "squat") == (15, 0, 5, 32)
     top = next(s for s in sets if s["slot"] == "squat:work:3")
     assert top["calibration"] is True and top["main"] is True and top["pct"] == 85 and top["reps"] == 5
     assert top["amrap"] is False and top["kind"] == "work" and top["n"] == 3 and top["reps_max"] is None
     assert top["exact_weight"] == 204.0 and top["nominal_weight"] == 205.0
-    assert top["plates"]["text"] == "45 + 35"                    # 4 moves; 45 + 25 + 10 would be 5
-    assert top["plates"]["changes"] == 4 and top["plates"]["flags"] == ["avoided_plate"]
-    assert top["plates"]["per_side"] == [{"plate": 45.0, "count": 1}, {"plate": 35.0, "count": 1}]
-    assert top["plates"]["delta"] == [{"plate": 35.0, "count": 1}, {"plate": 10.0, "count": -2}, {"plate": 2.5, "count": -1}]
-    assert top["plates"]["removed"] == [{"plate": 10.0, "count": 2}, {"plate": 2.5, "count": 1}]
-    assert top["plates"]["added"] == [{"plate": 35.0, "count": 1}]
+    # per side 80 = 25+25+15+10+5, built on the 25+25+15+2.5 of the 180 set: 2.5 off, 10 and 5 on = 3 moves; no 35 needed
+    assert top["plates"]["text"] == "25 + 25 + 15 + 10 + 5"
+    assert top["plates"]["changes"] == 3 and top["plates"]["flags"] == []
+    assert top["plates"]["per_side"] == [{"plate": 25.0, "count": 2}, {"plate": 15.0, "count": 1},
+                                         {"plate": 10.0, "count": 1}, {"plate": 5.0, "count": 1}]
+    assert top["plates"]["delta"] == [{"plate": 10.0, "count": 1}, {"plate": 5.0, "count": 1}, {"plate": 2.5, "count": -1}]
+    assert top["plates"]["removed"] == [{"plate": 2.5, "count": 1}]
+    assert top["plates"]["added"] == [{"plate": 10.0, "count": 1}, {"plate": 5.0, "count": 1}]
     bar = sets[0]
     assert bar["kind"] == "bar" and bar["pct"] is None and bar["reps"] == 5 and bar["plates"]["text"] == "bar"
     assert bar["calibration"] is False and bar["main"] is False
@@ -152,17 +155,18 @@ def test_next_session_squat_matches_plan(client):
 def test_next_session_squat_stacks_and_deltas(client):
     sets = lift_sets(next_payload(client), "squat")
     texts = [s["plates"]["text"] for s in sets]
-    # warm-up 3 (145) ties between 25 + 25 and 45 + 5 at the optimum; the biggest-first tie-break gives 45 + 5
-    assert texts == ["bar", "25", "25 + 10", "45 + 5", "45 + 10", "45 + 10 + 10 + 2.5", "45 + 35"] + ["45 + 10"] * 5
-    assert [s["plates"]["changes"] for s in sets] == [0, 1, 1, 4, 2, 2, 4, 2, 0, 0, 0, 0]
+    # with the 15s the whole lift stays on a 25 + 25 base from the 145 warm-up on (18 moves incl. the 3-plate strip)
+    assert texts == ["bar", "25", "25 + 10", "25 + 25", "25 + 25 + 5", "25 + 25 + 15 + 2.5", "25 + 25 + 15 + 10 + 5"] + ["25 + 25 + 5"] * 5
+    assert [s["plates"]["changes"] for s in sets] == [0, 1, 1, 2, 1, 3, 3, 4, 0, 0, 0, 0]
     d = {s["slot"]: s["plates"]["delta"] for s in sets}
-    assert d["squat:work:1"] == [{"plate": 10.0, "count": 1}, {"plate": 5.0, "count": -1}]
+    assert d["squat:work:1"] == [{"plate": 5.0, "count": 1}]
     assert d["squat:supplemental:2"] == []
-    assert d["squat:work:3"] == [{"plate": 35.0, "count": 1}, {"plate": 10.0, "count": -2}, {"plate": 2.5, "count": -1}]
+    assert d["squat:work:3"] == [{"plate": 10.0, "count": 1}, {"plate": 5.0, "count": 1}, {"plate": 2.5, "count": -1}]
     moves = {s["slot"]: (s["plates"]["removed"], s["plates"]["added"]) for s in sets}
-    assert moves["squat:warmup:3"] == ([{"plate": 25.0, "count": 1}, {"plate": 10.0, "count": 1}],
-                                       [{"plate": 45.0, "count": 1}, {"plate": 5.0, "count": 1}])
-    assert moves["squat:supplemental:1"] == ([{"plate": 35.0, "count": 1}], [{"plate": 10.0, "count": 1}])
+    assert moves["squat:warmup:3"] == ([{"plate": 10.0, "count": 1}], [{"plate": 25.0, "count": 1}])
+    # back from 25+25+15+10+5 to 25+25+5: 5, 10 and 15 come off (outside in), then the 5 goes back on = 4 moves
+    assert moves["squat:supplemental:1"] == ([{"plate": 15.0, "count": 1}, {"plate": 10.0, "count": 1}, {"plate": 5.0, "count": 1}],
+                                             [{"plate": 5.0, "count": 1}])
     assert moves["squat:supplemental:2"] == ([], [])
 
 
@@ -172,8 +176,10 @@ def test_next_session_bench(client, program):
     assert sets[0]["kind"] == "warmup"                      # no empty-bar set for bench
     assert [s["nominal_weight"] for s in sets] == [72.5, 90, 107.5, 117.5, 135, 152.5] + [117.5] * 5
     assert [s["exact_weight"] for s in sets[:3]] == [72, 90, 108]
-    assert sum(s["plates"]["changes"] for s in sets) == 19
-    assert cost_vector(p, "bench") == (19, 0, 10, 32)
+    # hand count (heaviest innermost): 15 | 25 | 25+5 | 25+10+1.25 | 25+10+10 | +5+2.5+1.25 | back to 25+10+1.25
+    # = 1+2+1+3+2+3+5 = 17, plus 3 to strip the last 25+10+1.25 = 20 for the lift
+    assert sum(s["plates"]["changes"] for s in sets) == 17
+    assert cost_vector(p, "bench") == (17, 0, 10, 31)
     assert work_weights(p, "bench") == [117.5, 135, 152.5]
     assert next(s for s in sets if s["slot"] == "bench:work:3")["calibration"] is True
     assert_payload_invariants(p, program)
@@ -212,8 +218,10 @@ def test_next_session_deadlift_and_press_costs(client, program):
     p = next_payload(client)
     assert weights(p, "deadlift") == [45, 125, 155, 185, 205, 235, 270] + [205] * 5
     assert [s["plates"]["text"] for s in lift_sets(p, "deadlift")][:7] == [
-        "bar", "35 + 5", "45 + 10", "45 + 25", "45 + 25 + 10", "45 + 25 + 25", "45 + 25 + 25 + 10 + 5 + 2.5"]
-    assert cost_vector(p, "deadlift") == (19, 1, 10, 33)
+        "bar", "25 + 15", "45 + 10", "45 + 25", "45 + 25 + 10", "45 + 25 + 25", "45 + 25 + 25 + 15 + 2.5"]
+    # hand count: 0+2+4+2+1+2+2 = 13, back to 45+25+10 for the 205 sets = +4 -> 17 (+3 strip = 20); the 125 no longer needs a 35
+    assert [s["plates"]["changes"] for s in lift_sets(p, "deadlift")] == [0, 2, 4, 2, 1, 2, 2, 4, 0, 0, 0, 0]
+    assert cost_vector(p, "deadlift") == (17, 0, 10, 32)
     assert work_weights(p, "press") == [67.5, 80, 90]
     assert cost_vector(p, "press") == (14, 0, 5, 20)
     assert_payload_invariants(p, program)

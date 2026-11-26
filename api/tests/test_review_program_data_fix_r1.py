@@ -708,7 +708,7 @@ def test_labels_and_payload_over_the_whole_macro_cycle():
 
 # ======================================================================================== plate oracle
 
-PAIRS = {F(45): 3, F(35): 1, F(25): 2, F(10): 2, F(5): 2, F(5, 2): 2, F(5, 4): 1}       # 45x6 35x2 25x4 10x4 5x4 2.5x4 1.25x2
+PAIRS = {F(45): 3, F(35): 1, F(25): 2, F(15): 1, F(10): 2, F(5): 2, F(5, 2): 2, F(5, 4): 1}       # 45x6 35x2 25x4 15x2 10x4 5x4 2.5x4 1.25x2
 PLATES = sorted(PAIRS, reverse=True)
 
 
@@ -804,7 +804,7 @@ def test_oracle_sanity_examples():
 
 
 def _planner_cost(sets, step):
-    inv = PlateInventory(45.0, ((45.0, 6), (35.0, 2), (25.0, 4), (10.0, 4), (5.0, 4), (2.5, 4), (1.25, 2)), frozenset({35.0}))
+    inv = PlateInventory(45.0, ((45.0, 6), (35.0, 2), (25.0, 4), (15.0, 2), (10.0, 4), (5.0, 4), (2.5, 4), (1.25, 2)), frozenset({35.0}))
     plan = plan_plates([PlateSet(float(w), None if e is None else float(e)) for w, e in sets], inv, step=float(step), max_adjust=5.0)
     return plan
 
@@ -888,7 +888,7 @@ def test_planner_matches_the_oracle_on_random_sequences():
 
 # ---------------------------------------------------------------------------------- plate edge cases
 
-@pytest.mark.parametrize("w, expect", [(44.0, 45.0), (10.0, 45.0), (557.5, 557.5), (560.0, 557.5), (900.0, 557.5)])
+@pytest.mark.parametrize("w, expect", [(44.0, 45.0), (10.0, 45.0), (557.5, 557.5), (560.0, 560.0), (587.5, 587.5), (590.0, 587.5), (900.0, 587.5)])
 def test_out_of_range_weights_are_clamped_to_loadable_and_flagged(w, expect):
     plan = _planner_cost([(F(str(w)), None)], 5)
     load = plan.loads[0]
@@ -905,7 +905,7 @@ def test_no_set_is_ever_planned_below_the_bar_or_over_the_inventory():
                 sets = spec_sets_for(seq, lift, tm)
                 plan = _planner_cost(sets, STEP[lift])
                 _check_plan_is_valid(plan, sets)
-                assert all(45.0 <= l.weight <= 557.5 for l in plan.loads)
+                assert all(45.0 <= l.weight <= 587.5 for l in plan.loads)
 
 
 # ------------------------------------------------------------------------------ defects found in review
