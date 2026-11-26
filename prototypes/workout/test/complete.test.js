@@ -62,7 +62,7 @@ const { chromium } = require('playwright');
     const sq = await txt('.cp-res[data-lift="squat"]'); ok(/205 × 9/.test(sq) && /Beat 8 · \+1/.test(sq), 'squat result vs beat: ' + sq);
     ok(/e1RM 267/.test(sq), 'e1RM 267: ' + sq);
     ok(!/PR/.test(sq), 'no PR badge against empty history');
-    const pr = await txt('[data-prop]'); ok(/Face pull/.test(pr) && /One-arm row/.test(pr), 'proposals listed: ' + pr);
+    const pr = await txt('[data-prop]'); ok(/Face pull/.test(pr) && !/One-arm row/.test(pr), 'proposals listed (no row bump past the 50 lb PowerBlock max): ' + pr);
     if (tag === 'o') ok(!!(await p.$('#note')), 'note field on open'); else ok(!(await p.$('#note')), 'no note field on cover');
     if (tag === 'c') { const bb = await bottom('[data-a="finishDone"]'); ok(bb <= 409.5, 'cover Done above band: ' + bb); }
     if (tag === 'o') await p.fill('#note', 'felt good');

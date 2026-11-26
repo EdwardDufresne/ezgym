@@ -171,7 +171,10 @@ var Complete = (function () {
       var rows = g[name], top = rows[0].x.repsMax;
       if (!top || rows[0].x.bodyweight) return;
       if (!rows.every(function (r) { return r.lg && r.lg.reps >= top; })) return;
-      var w = Math.max.apply(null, rows.map(function (r) { return r.lg.weight; })), nx = w + inc, lo = rows[0].x.reps;
+      var w = Math.max.apply(null, rows.map(function (r) { return r.lg.weight; })), nx = null, lo = rows[0].x.reps;
+      // next weight the equipment can actually load (PowerBlock tops out at 50 lb); none -> no proposal
+      for (var c = w + inc; c <= w + 20; c += 1.25) if (RingLogic.loadable(rows[0].x, c)) { nx = c; break; }
+      if (nx === null) return;
       out.push({ id: 'acc-' + name.toLowerCase().replace(/\W+/g, '-'), kind: 'acc', title: name, was: fmt(w) + ' lb', now: fmt(nx) + ' lb',
         detail: 'Hit ' + top + ' reps on all ' + rows.length + ' sets. Next time ' + fmt(nx) + ' lb for ' + lo + '–' + top + '.', apply: { acc: [name, nx] } });
     });
