@@ -152,6 +152,21 @@ def _slot_table(rx: SessionPrescription, added: dict[str, dict]) -> dict[str, di
 
 def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
     evs = sorted(events, key=lambda e: e.key)
+    # A session's own events cannot happen before it started, whatever the device clocks say (an NTP step, a time-zone
+    # fix, two devices with skew): they fold at-or-after their session_started (clamped to its time, original time and
+    # id kept as the tie-break), so a set stamped before its start is never dropped.
+    first_start: dict[str, Ev] = {}
+    for e in evs:
+        if e.type == "session_started" and e.session_id not in first_start:
+            first_start[e.session_id] = e
+
+    def fold_key(e: Ev) -> tuple:
+        st = first_start.get(e.session_id) if e.session_id and e.type != "session_started" else None
+        if st is not None and e.at <= st.at:
+            return (st.at, 1, e.at, e.id)
+        return (e.at, 0, e.at, e.id)
+
+    evs_fold = sorted(evs, key=fold_key)
     settings = default_settings(program)
     sessions: dict[str, _Session] = {}
     decisions: dict[str, Ev] = {}
@@ -159,7 +174,7 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
     ignored: dict[str, str] = {}
 
     # ---- level 1 -------------------------------------------------------------------------------------------
-    for e in evs:
+    for e in evs_fold:
         p, t = e.payload, e.type
         if t == "settings_changed":
             settings = apply_settings(settings, p["changes"])
@@ -174,7 +189,10 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
                                 "decided_at": e.at})
             continue
         if t == "tm_proposal_decided":
-            decisions.setdefault(p["proposal"], e)
+            if p["proposal"] in decisions:
+                ignored[e.id] = "proposal was already decided by an earlier decision"
+            else:
+                decisions[p["proposal"]] = e
             continue
         if t == "session_started":
             if e.session_id in sessions:

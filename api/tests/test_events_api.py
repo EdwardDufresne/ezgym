@@ -545,3 +545,24 @@ def test_export_csv(client):
     assert lines[0].startswith("session_id,seq,session_key") and any(",aux," in l for l in lines)
     assert any(",squat:work:3,work,3,85,205.0,205.0,10,0," in l for l in lines)
     assert len(lines) > 30
+
+
+def test_session_events_stamped_before_their_start_are_not_dropped(client, db):
+    sid = new_uuid()
+    early = event("set_logged", {"slot": "squat:work:1", "reps": 5, "weight": 155}, session_id=sid)      # earlier at
+    started = event("session_started", {"seq": 0, "session_key": "A"}, session_id=sid)
+    ended = event("session_ended", {}, session_id=sid, at=early["at"])                                    # also before start
+    assert [r["status"] for r in send(client, early, started, ended)] == ["accepted"] * 3
+    assert db.execute("SELECT COUNT(*) FROM set_logs WHERE session_id=? AND slot='squat:work:1'", (sid,)).fetchone()[0] == 1
+    assert db.execute("SELECT COUNT(*) FROM ignored_events").fetchone()[0] == 0
+    assert db.execute("SELECT ended FROM sessions WHERE id=?", (sid,)).fetchone()[0] == 1
+
+
+def test_second_accept_with_a_different_tm_is_rejected_not_silently_ignored(client):
+    do_session(client, calibration_extra=5)
+    squat = next(p for p in pending(client) if p["lift"] == "squat")
+    assert one(client, decide_event(squat))["status"] == "accepted"
+    r = one(client, decide_event(squat, tm=squat["proposed_tm"] + 5))
+    assert (r["status"], r["code"]) == ("rejected", "already_decided")
+    h = get(client, "/tm-history", params={"lift": "squat"}).json()["history"]
+    assert h[-1]["tm"] == squat["proposed_tm"]

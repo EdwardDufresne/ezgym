@@ -201,6 +201,10 @@ def _validate_global(proj: Projection, program: ProgramConfig, t: str, payload: 
     wanted = "accepted" if payload["decision"] == "accept" else "held"
     if prop["status"] in ("accepted", "held") and prop["status"] != wanted:
         raise _reject("already_decided", f"proposal {prop['id']} is already {prop['status']}", proposal_status=prop["status"])
+    if wanted == "accepted" and prop["status"] == "accepted" and prop.get("applied_tm") is not None \
+            and float(payload["tm"]) != float(prop["applied_tm"]):
+        raise _reject("already_decided", f"proposal {prop['id']} was already accepted at {prop['applied_tm']:g}: a second "
+                      f"accept with a different TM would be ignored", proposal_status="accepted", applied_tm=prop["applied_tm"])
     if prop["status"] == "superseded":
         # A decision made before the newer proposal existed is a late-arriving fact and is kept; one made after it is stale.
         newer = [p["created_at"] for p in proj.proposals.values()
