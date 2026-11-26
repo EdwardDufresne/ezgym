@@ -84,6 +84,7 @@ var RingLogic = (function () {
     if (set.kind === 'aux') return set.restKind || 'work';
     return 'accessory';
   }
+  function isPartner(x) { return x.kind === 'partner' || x.of === 'partner'; }
   function firstOpen(s) { for (var i = 0; i < s.sets.length; i++) if (!s.log[s.sets[i].id]) return i; return -1; }
   function draftFor(s, i) {
     var set = s.sets[i], lg = s.log[set.id];
@@ -139,13 +140,20 @@ var RingLogic = (function () {
         return goTo(s, firstOpen(s));
       }
       case 'addSet': {
-        var lastIdx = -1; s.sets.forEach(function (x, i) { if (s.log[x.id] && s.log[x.id].status !== 'skipped') lastIdx = i; });
-        var src = lastIdx >= 0 ? s.sets[lastIdx] : set, srcLog = lastIdx >= 0 ? s.log[src.id] : null;
+        // The section is the group of the set on screen; the new AUX set goes after its last set and copies its last real lift set
+        // (the superset partner only when the partner is what is on screen).
+        var grp = set.group, wantPartner = isPartner(set), endIdx = -1, srcIdx = -1;
+        s.sets.forEach(function (x, i) { if (x.group === grp) { endIdx = i; if (isPartner(x) === wantPartner) srcIdx = i; } });
+        if (srcIdx < 0) srcIdx = endIdx;
+        var src = s.sets[srcIdx], srcLog = s.log[src.id] && s.log[src.id].status !== 'skipped' ? s.log[src.id] : null;
         s.auxCount++;
-        var aux = { id: 'aux' + s.auxCount + '_' + now, kind: 'aux', label: 'AUX ' + s.auxCount, group: 'AUX', weight: srcLog ? srcLog.weight : src.weight,
-          reps: srcLog ? srcLog.reps : src.reps, repsMax: null, beat: null, plates: src.plates.slice(), pulley: src.pulley, name: src.name, restKind: restKind(src) };
-        var at = lastIdx + 1; s.sets.splice(at, 0, aux);
-        s.last = 'Added ' + aux.label + ', a copy of ' + src.label + ' (' + aux.weight + ' × ' + aux.reps + '). It does not count toward TM decisions.';
+        var auxN = 0; s.sets.forEach(function (x) { if (x.kind === 'aux') auxN = Math.max(auxN, +x.label.replace(/\D+/g, '') || 0); });
+        auxN++;
+        var aux = { id: 'aux' + s.auxCount + '_' + now, kind: 'aux', of: src.kind === 'aux' ? src.of : src.kind, label: 'AUX ' + auxN, group: grp,
+          weight: srcLog ? srcLog.weight : src.weight, reps: srcLog ? srcLog.reps : src.reps, repsMax: null, beat: null, plates: (src.plates || []).slice(),
+          pulley: src.pulley, dumbbell: src.dumbbell, bodyweight: src.bodyweight, accessory: src.accessory, swappable: src.swappable, name: src.name, restKind: restKind(src) };
+        var at = endIdx + 1; s.sets.splice(at, 0, aux);
+        s.last = 'Added ' + aux.label + ' at the end of ' + grp + ', a copy of ' + src.label + ' (' + aux.weight + ' × ' + aux.reps + '). It does not count toward TM decisions.';
         return goTo(s, at);
       }
       case 'deleteAux': {
