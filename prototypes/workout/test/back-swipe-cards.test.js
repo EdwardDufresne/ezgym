@@ -28,7 +28,7 @@ const ws=[await w()]; for(let i=0;i<4;i++){await p.click('[data-a="weight"] .ez-
 log.push('PowerBlock steps: '+ws.join(' → '));
 console.log(log.join('\n')+'\nerrors: '+(errs.join(' | ')||'none'));
 // screenshots of each card variant at mid-workout, open + cover
-for (const [vw,vh,tag] of [[411,964,'o'],[480,565,'c']]) for (const v of ['ring','rail','next','bars']) {
+for (const [vw,vh,tag] of [[411,964,'o'],[480,565,'c']]) for (const v of ['ring']) {
   const q=await b.newPage({viewport:{width:vw,height:vh}}); await q.goto('file://'+S+'/dist/workout-session.html?at=cards&card='+v); await q.waitForTimeout(250);
   await q.evaluate(()=>{document.getElementById('tab').click(); document.querySelector('#drawer button[data-w="1"]').click(); for(const i of [0,1,2]) document.querySelector('#drawer button[data-st="'+i+'"]').click(); document.getElementById('tab').click();});
   await q.waitForTimeout(400); await q.screenshot({path:`${S}/shots/${tag}-${v}.png`}); await q.close();
