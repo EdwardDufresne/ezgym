@@ -17,6 +17,7 @@
                                               .ez-step__btn inside it, the action also gets dir: -1 | 1
      data-ask="<dialog>"                   open a confirm dialog registered with Screens.dialog(name, fn)
    Screens.dialog(name, function (app, ses) -> {title, body, ok, okLabel, cancelLabel, danger})
+   Screens.walk(name, desc, [[label, function (api) {...}], ...]) adds a walkthrough to the PROTOTYPE drawer.
      ok is an action: {type:'scr', screen:'history', a:{type:'delete', id:..}} or any session action.
    ctx = { ses (read-only session), now, cover, EZ, A, esc, fmtW, mmss, summary }
    =================================================================================== */
@@ -27,6 +28,9 @@ var Screens = (function () {
   function dialog(name, fn) { dialogs[name] = fn; }
   function getDialog(name) { return dialogs[name] || null; }
   function names() { return Object.keys(reg); }
+  // demo-drawer walkthroughs: steps are [label, function (api) {...}], api = { act(action), ring(action), ses() }
+  var walks = [];
+  function walk(name, desc, steps) { walks.push({ name: name, desc: desc, steps: steps }); }
 
   /* ---------- shared app data (PROTOTYPE sample, in memory only) ---------- */
   function seed() {
@@ -80,5 +84,5 @@ var Screens = (function () {
       recents: ['Face pull', 'PowerBlock one-arm row', 'DB lateral raise']
     };
   }
-  return { register: register, get: get, dialog: dialog, getDialog: getDialog, names: names, seed: seed };
+  return { register: register, get: get, dialog: dialog, getDialog: getDialog, names: names, seed: seed, walk: walk, walks: walks };
 })();

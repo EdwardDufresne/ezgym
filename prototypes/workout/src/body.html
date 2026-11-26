@@ -467,6 +467,7 @@ var SessionLogic = (function () {
     { name: 'End early', desc: 'End workout asks first, marks what is left as skipped and shows the summary.',
       steps: [['End workout', function () { act({ type: 'endAsk' }); }], ['Keep going', function () { act({ type: 'closeDialog' }); }], ['End workout', function () { act({ type: 'endAsk' }); }], ['Confirm', function () { act({ type: 'endConfirm' }); }]] }
   ];
+  Screens.walks.forEach(function (w) { WALKS.push({ name: w.name, desc: w.desc, steps: w.steps.map(function (st) { return [st[0], function () { st[1]({ act: act, ring: ring, ses: function () { return ses; } }); }]; }) }); });
   var walk = null;
   function renderDrawer(force) {
     if (drawer.hidden && !force) return;
