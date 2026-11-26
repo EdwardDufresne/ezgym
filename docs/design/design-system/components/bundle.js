@@ -226,28 +226,82 @@
     return '<span class="' + cls('ez-plates', p.size && 'ez-plates--' + p.size) + '">' + html + (p.caption ? '<span class="ez-plates__cap meta">' + esc(p.caption) + '</span>' : '') + '</span>';
   }
 
-  /* HalfBar: one sleeve, heaviest innermost, laid out for the width it is given.
+  /* HalfBar: one sleeve, heaviest innermost, laid out for the box it is given.
      plates = the load (inner to outer); add = the new ones among them; remove = plates coming off (inner to outer as they sat),
-     drawn past the sleeve tip. width = the px width to fill (the SVG is drawn 1:1, so text stays at its real size).
-     fitTo = the heaviest load this lift will show, so plates keep one scale from set to set. Labels sit in a row under
-     the plates and step numbers in a row over them, each pushed sideways or onto a second line so nothing overlaps. */
+     drawn past the sleeve tip, spaced so each has room for its own step number and label.
+     width = the px width to fill (the SVG is drawn 1:1, so text stays at its real size).
+     height = optional px budget for the whole SVG (step row + plates + label rows). The plates take what the rows leave;
+     if that is too little the rows are cut back (fewer step and label lines, items nudged sideways) before the plates shrink further.
+     fitTo = the heaviest load this lift will show, so plates keep one scale from set to set.
+     Labels sit in a row under the plates and step numbers in a row over them, each pushed sideways or onto an extra line so nothing overlaps. */
   function HalfBar(p) {
     p = p || {};
     var plates = (p.plates || []).slice(), add = (p.add || []).slice(), remove = (p.remove || []).slice();
     var pulley = p.variant === 'pulley', W = Math.max(200, Math.round(p.width || 340)), pad = 8;
     var inches = function (list) { return list.reduce(function (a, w) { return a + (PLATES[w] || PLATES[5]).t; }, 0); };
     var base = pulley ? 28 : 34, x0 = pad + base;
-    var ghostW = remove.length ? Math.min(W * 0.34, 26 + remove.length * 26) : 0;
+    var GAP = 2, MIN_T = 7, BADGE = 24, LROW = 19, SROW = 24;
+    // ghost zone: every plate coming off gets its own slot, wide enough for a step number, so numbers and labels stay apart
+    var gslot = remove.length ? Math.max(22, Math.min(36, (W * 0.42 - 26) / remove.length)) : 0;
+    var ghostW = remove.length ? 26 + remove.length * gslot : 0;
     var sleeveEnd = W - pad - ghostW, avail = sleeveEnd - x0 - 8;
     var fitIn = Math.max(inches(p.fitTo || []), inches(plates), 5);
-    var GAP = 2, MIN_T = 7, K = Math.min(20, (avail - plates.length * GAP) / fitIn);
+    var K = Math.min(20, (avail - plates.length * GAP) / fitIn);
     var thick = function (w) { var d = PLATES[w] || PLATES[5]; return Math.max(MIN_T, d.t * K); };
     // the minimum thickness can push a long stack over: shrink K until it fits
-    for (var guard = 0; guard < 8 && plates.reduce(function (a, w) { return a + thick(w) + GAP; }, 0) > avail; guard++) K *= 0.9;
+    for (var guard = 0; guard < 12 && plates.reduce(function (a, w) { return a + thick(w) + GAP; }, 0) > avail; guard++) K *= 0.9;
     var steps = p.steps !== false && (remove.length || add.length);
-    var H = Math.round(Math.min(150, W * 0.36)), topPad = steps ? 46 : 10, cy = topPad + H / 2;
-    var out = '', labels = [], marks = [];
-    var shaftH = Math.max(10, H * 0.09), sleeveH = Math.max(14, H * 0.13);
+    // first pass: where every plate sits (x only, independent of height)
+    var items = [], labels = [], marks = [];
+    var addLeft = add.slice(), isNew = {};
+    for (var j = plates.length - 1; j >= 0 && addLeft.length; j--) { var k = addLeft.indexOf(plates[j]); if (k >= 0) { isNew[j] = true; addLeft.splice(k, 1); } }
+    var x = x0;
+    plates.forEach(function (w, i) {
+      var t = thick(w), mode = isNew[i] ? 'add' : '';
+      items.push({ w: w, x: x, t: t, mode: mode }); labels.push({ x: x + t / 2, text: fmtW(w), mode: mode });
+      if (mode) marks.push({ x: x + t / 2, w: w, kind: 'add' });
+      x += t + GAP;
+    });
+    if (remove.length) {
+      var gx = sleeveEnd + 22, gItems = [], gLabels = [], gMarks = [];
+      remove.forEach(function (w, i) {
+        var t = thick(w), slot = Math.max(gslot, t + 4), sx = gx + (slot - t) / 2;
+        var it = { w: w, x: sx, t: t, mode: 'remove' }; gItems.push(it);
+        gLabels.push({ x: sx + t / 2, text: fmtW(w), mode: 'remove' });
+        gMarks.push({ x: sx + t / 2, kind: 'remove', n: remove.length - i });
+        gx += slot;
+      });
+      // a wide plate can grow its slot past the edge: squeeze the spacing back so everything stays inside
+      var over = gx - (W - pad), sq = remove.length > 1 && over > 0 ? over / (remove.length - 1) : 0;
+      gItems.forEach(function (it, i) { it.x -= sq * i; gLabels[i].x -= sq * i; gMarks[i].x -= sq * i; });
+      items = items.concat(gItems); labels = labels.concat(gLabels); marks = marks.concat(gMarks);
+    }
+    marks.filter(function (m) { return m.kind === 'add'; }).sort(function (a, b) { return b.w - a.w; }).forEach(function (m, i) { m.n = remove.length + i + 1; });
+    // lay out a row of items centred on their x, pushing right and wrapping to extra lines when they would overlap
+    function rows(list, widthOf, maxRows) {
+      var ends = [];
+      list.slice().sort(function (a, b) { return a.x - b.x; }).forEach(function (it) {
+        var w = widthOf(it), placed = false;
+        for (var r = 0; r < maxRows && !placed; r++) {
+          var left = it.x - w / 2, minLeft = ends[r] == null ? -1e9 : ends[r] + 3;
+          if (left >= minLeft || r === maxRows - 1) { left = Math.max(left, minLeft); it.row = r; it.cx = Math.min(W - pad - w / 2, Math.max(pad + w / 2, left + w / 2)); ends[r] = it.cx + w / 2; placed = true; }
+        }
+      });
+      return Math.max(1, ends.length);
+    }
+    var lw = function (l) { return l.text.length * 8 + 1; };
+    var autoH = Math.round(Math.min(150, W * 0.36)), minH = 56, H, lrows, srows, topPad;
+    var tries = p.height ? [[2, 3], [2, 2], [1, 2], [1, 1]] : [[2, 3]];
+    for (var ti = 0; ti < tries.length; ti++) {
+      srows = steps ? rows(marks, function () { return BADGE; }, tries[ti][0]) : 0;
+      lrows = rows(labels, lw, tries[ti][1]);
+      topPad = steps ? srows * SROW + 4 : 8;
+      H = p.height ? Math.min(autoH, Math.round(p.height - topPad - 10 - lrows * LROW)) : autoH;
+      if (H >= minH) break;
+    }
+    H = Math.max(36, H);
+    var cy = topPad + H / 2, bottom = cy + H / 2, out = '';
+    var shaftH = Math.max(8, H * 0.09), sleeveH = Math.max(12, H * 0.13);
     if (pulley) {
       out += '<rect class="hb-steel-dark" x="' + pad + '" y="' + (cy - H * 0.34) + '" width="' + (base - 4) + '" height="' + (H * 0.68) + '" rx="5"/><circle class="hb-hole" cx="' + (pad + base / 2 - 2) + '" cy="' + (cy - H * 0.22) + '" r="4.5"/>';
       out += '<rect class="hb-sleeve" x="' + (pad + base - 4) + '" y="' + (cy - sleeveH / 2) + '" width="' + (sleeveEnd - pad - base + 4) + '" height="' + sleeveH + '" rx="3"/>';
@@ -256,53 +310,22 @@
       out += '<rect class="hb-steel-dark" x="' + (pad + base - 12) + '" y="' + (cy - H * 0.15) + '" width="10" height="' + (H * 0.3) + '" rx="2"/>';
       out += '<rect class="hb-sleeve" x="' + (x0 - 2) + '" y="' + (cy - sleeveH / 2) + '" width="' + (sleeveEnd - x0 + 2) + '" height="' + sleeveH + '" rx="3"/>';
     }
-    function draw(w, x, mode) {
-      var d = PLATES[w] || PLATES[5], t = thick(w), h = H * d.d, y = cy - h / 2;
-      out += '<rect class="' + cls('hb-fill hb-' + d.fill, mode && 'is-' + mode) + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + t.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + (d.d === 1 ? 3 : 2) + '"/>';
-      labels.push({ x: x + t / 2, text: fmtW(w), mode: mode || '' });
-      return { end: x + t, mid: x + t / 2 };
-    }
-    var addLeft = add.slice(), isNew = {};
-    for (var j = plates.length - 1; j >= 0 && addLeft.length; j--) { var k = addLeft.indexOf(plates[j]); if (k >= 0) { isNew[j] = true; addLeft.splice(k, 1); } }
-    var x = x0;
-    plates.forEach(function (w, i) { var r = draw(w, x, isNew[i] ? 'add' : ''); if (isNew[i]) marks.push({ x: r.mid, w: w, kind: 'add' }); x = r.end + GAP; });
-    if (remove.length) {
-      var gx = sleeveEnd + 22, offs = [];
-      out += '<path class="hb-off" d="M' + (sleeveEnd + 4) + ' ' + cy + ' h12 m-5 -5 l5 5 -5 5"/>';
-      remove.forEach(function (w) { var r = draw(w, gx, 'remove'); offs.push(r); gx = r.end + 4; });
-      offs.forEach(function (r, i) { marks.push({ x: r.mid, kind: 'remove', n: offs.length - i }); });
-    }
-    // lay out a row of items centred on their x, pushing right and wrapping to extra lines when they would overlap
-    function rows(items, widthOf, maxRows) {
-      var ends = [];
-      items.slice().sort(function (a, b) { return a.x - b.x; }).forEach(function (it) {
-        var w = widthOf(it), placed = false;
-        for (var r = 0; r < maxRows && !placed; r++) {
-          var left = it.x - w / 2, minLeft = ends[r] == null ? -1e9 : ends[r] + 3;
-          if (left >= minLeft || r === maxRows - 1) { left = Math.max(left, minLeft); it.row = r; it.cx = Math.min(W - pad - w / 2, left + w / 2); ends[r] = it.cx + w / 2; placed = true; }
-        }
-      });
-      return Math.max(1, ends.length);
-    }
-    var bottom = cy + H / 2;
-    var lw = function (l) { return l.text.length * 7.6 + 6; };
-    var lrows = rows(labels, lw, 3);
-    labels.forEach(function (l) {
-      var y = bottom + 18 + l.row * 19;
-      if (Math.abs(l.cx - l.x) > 2 || l.row) out += '<path class="hb-lead" d="M' + l.x.toFixed(1) + ' ' + (bottom + 2) + ' L' + l.cx.toFixed(1) + ' ' + (y - 13) + '"/>';
-      out += '<text class="' + cls('hb-lbl', l.mode && 'is-' + l.mode) + '" x="' + l.cx.toFixed(1) + '" y="' + y + '" text-anchor="middle">' + l.text + '</text>';
-      if (l.mode === 'remove') out += '<line class="hb-strike" x1="' + (l.cx - lw(l) / 2 + 2).toFixed(1) + '" y1="' + (y - 5) + '" x2="' + (l.cx + lw(l) / 2 - 2).toFixed(1) + '" y2="' + (y - 5) + '"/>';
+    if (remove.length) out += '<path class="hb-off" d="M' + (sleeveEnd + 4) + ' ' + cy + ' h12 m-5 -5 l5 5 -5 5"/>';
+    items.forEach(function (it) {
+      var d = PLATES[it.w] || PLATES[5], h = H * d.d, y = cy - h / 2;
+      out += '<rect class="' + cls('hb-fill hb-' + d.fill, it.mode && 'is-' + it.mode) + '" x="' + it.x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + it.t.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + (d.d === 1 ? 3 : 2) + '"/>';
     });
-    if (steps) {
-      var n = remove.length;
-      marks.filter(function (m) { return m.kind === 'add'; }).sort(function (a, b) { return b.w - a.w; }).forEach(function (m, i) { m.n = n + i + 1; });
-      rows(marks, function () { return 20; }, 2);
-      marks.forEach(function (m) {
-        var by = topPad - 12 - m.row * 22;
-        out += '<g class="hb-step hb-step--' + m.kind + '"><circle cx="' + m.cx.toFixed(1) + '" cy="' + by + '" r="9.5"/><text x="' + m.cx.toFixed(1) + '" y="' + by + '" text-anchor="middle" dominant-baseline="central">' + m.n + '</text></g>';
-      });
-    }
-    var Ht = Math.ceil(bottom + 10 + lrows * 19);
+    labels.forEach(function (l) {
+      var y = bottom + 18 + l.row * LROW;
+      if (Math.abs(l.cx - l.x) > 2 || l.row) out += '<path class="hb-lead" d="M' + l.x.toFixed(1) + ' ' + (bottom + 2) + ' L' + l.cx.toFixed(1) + ' ' + (y - 14) + '"/>';
+      out += '<text class="' + cls('hb-lbl', l.mode && 'is-' + l.mode) + '" x="' + l.cx.toFixed(1) + '" y="' + y + '" text-anchor="middle">' + l.text + '</text>';
+      if (l.mode === 'remove') out += '<line class="hb-strike" x1="' + (l.cx - lw(l) / 2 + 3).toFixed(1) + '" y1="' + (y - 5) + '" x2="' + (l.cx + lw(l) / 2 - 3).toFixed(1) + '" y2="' + (y - 5) + '"/>';
+    });
+    if (steps) marks.forEach(function (m) {
+      var by = 13 + m.row * SROW;
+      out += '<g class="hb-step hb-step--' + m.kind + '"><circle cx="' + m.cx.toFixed(1) + '" cy="' + by + '" r="11"/><text x="' + m.cx.toFixed(1) + '" y="' + by + '" text-anchor="middle" dominant-baseline="central">' + m.n + '</text></g>';
+    });
+    var Ht = Math.ceil(bottom + 10 + lrows * LROW);
     var total = (pulley ? 0 : (p.bar == null ? 45 : p.bar)) + 2 * plates.reduce(function (a, b) { return a + b; }, 0);
     return '<figure class="' + cls('ez-hb', pulley && 'ez-hb--pulley') + '"><svg viewBox="0 0 ' + W + ' ' + Ht + '" width="' + W + '" height="' + Ht + '" role="img" aria-label="' + esc((pulley ? 'Pulley' : 'Bar') + ' loaded to ' + fmtW(total) + ' lb, per side ' + (plates.join(', ') || 'empty')) + '">' + out + '</svg>' +
       (p.caption === false ? '' : '<figcaption class="meta">' + (pulley ? 'Pulley · no bar weight · ' : 'Per side · bar 45 · ') + '<b class="ez-num">' + fmtW(total) + ' lb</b></figcaption>') + '</figure>';
