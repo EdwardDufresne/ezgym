@@ -14,15 +14,17 @@ from ..program.config_types import ProgramConfig
 from ..program.position import position_for
 from ..program.prescription import AccessoryPrescription, LiftPrescription, prescribe_session
 from ..timeutil import iso_z
-from .state import completed_count, current_tms
+from .state import current_tms, in_progress_session, inventory_from_settings, next_seq, read_settings
 
 PAYLOAD_VERSION = 1
 
 
-def plate_inventory(program: ProgramConfig) -> PlateInventory:
-    """The plate engine's inventory for the program's `[plates]` table."""
+def plate_inventory(program: ProgramConfig, entries: list[dict] | None = None) -> PlateInventory:
+    """The plate engine's inventory: the program's `[plates]` table, or `entries` ([{plate, count}], the
+    plate_inventory setting) in place of its plate list."""
     p = program.plates
-    return PlateInventory(p.bar, tuple((e.plate, e.count) for e in p.inventory), frozenset(p.avoid_by_default))
+    counts = tuple((e.plate, e.count) for e in p.inventory) if entries is None else tuple((e["plate"], e["count"]) for e in entries)
+    return PlateInventory(p.bar, counts, frozenset(p.avoid_by_default))
 
 
 def _stack_json(stack: Stack) -> list[dict]:
@@ -68,33 +70,60 @@ def payload_hash(payload: dict) -> str:
     return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def build_next_session(conn: sqlite3.Connection, program: ProgramConfig, *, now: datetime) -> dict:
-    """Body of GET /sessions/next: the full prescription of the next session (weights in lb).
+def prescription_json(program: ProgramConfig, pos, tms: dict, inventory: PlateInventory) -> dict:
+    """Lifts (with plate plans) and accessories for the session at `pos` with these TMs and plates."""
+    rx = prescribe_session(program, tms, pos)
+    return {"tms": dict(rx.tms), "lifts": [_lift_json(program, lp, inventory) for lp in rx.lifts],
+            "accessories": [_accessory_json(a) for a in rx.accessories]}
 
-    Warm-up `weight` is the loaded weight (the plate engine may move it a few lb); `nominal_weight` is
-    the program's rounded value. Everything is read in one snapshot so the TMs, position and pending
-    count agree.
+
+def build_next_session(conn: sqlite3.Connection, program: ProgramConfig, *, now: datetime) -> dict:
+    """Body of GET /sessions/next: the full prescription of the session to do (weights in lb).
+
+    That is the in-progress session if there is one (rebuilt from the TMs and settings frozen when it started, so
+    a settings change mid-workout does not move it), else the next one with the TMs and settings in force now.
+    Warm-up `weight` is the loaded weight (the plate engine may move it a few lb); `nominal_weight` is the
+    program's rounded value. Everything is read in one snapshot.
     """
     with read_transaction(conn):
-        seq = completed_count(conn)
-        tms = current_tms(conn, program, as_of_seq=seq)
+        cur = in_progress_session(conn)
+        settings = read_settings(conn)
+        if cur is not None:
+            seq, tms, plan_settings = cur["seq"], json.loads(cur["tms_json"]), json.loads(cur["settings_json"])
+            accessory_rows = {a["key"]: a for a in conn.execute("SELECT * FROM session_accessories WHERE session_id = ?", (cur["id"],))}
+        else:
+            seq, tms, plan_settings, accessory_rows = next_seq(conn), current_tms(conn, program), settings, {}
         pending = conn.execute("SELECT COUNT(*) FROM tm_proposals WHERE status = 'pending'").fetchone()[0]
     pos = position_for(program, seq)
-    rx = prescribe_session(program, tms, pos)
-    inventory = plate_inventory(program)
+    inventory = inventory_from_settings(program, plan_settings)
+    body = prescription_json(program, pos, tms, inventory)
+    defaults = settings["default_accessories"]
+    for a in body["accessories"]:
+        a["configured_name"] = a["name"]
+        if a["key"] in accessory_rows:
+            a["name"] = accessory_rows[a["key"]]["name"]
+        elif a["key"] in defaults:
+            a["name"] = defaults[a["key"]]
+        a["added"] = False
+    for a in accessory_rows.values():
+        if a["added"]:
+            body["accessories"].append({"key": a["key"], "name": a["name"], "configured_name": a["name"], "sets": a["sets"],
+                                        "reps": a["reps"], "reps_max": a["reps_max"], "per_side": bool(a["per_side"]),
+                                        "equipment": None, "equipment_note": "", "alternatives": [], "pairs_with": None,
+                                        "slots": [f"added:{a['key']}:{i}" for i in range(1, a["sets"] + 1)], "added": True})
     scheme = program.schemes[pos.scheme_key]
     payload = {
         "payload_version": PAYLOAD_VERSION, "program_id": program.id, "units": program.units,
         "generated_at": iso_z(now), "seq": seq, "session_key": pos.session_key,
+        "session_id": cur["id"] if cur else None, "in_progress": cur is not None,
         "title": program.sessions[pos.session_key].name,
         "block": {"key": pos.block_key, "name": program.blocks[pos.block_index].name, "scheme": pos.scheme_key,
                   "label": scheme.label, "wave": pos.wave, "wave_number": pos.wave + 1,
                   "waves_in_block": pos.waves_in_block, "macro_cycle": pos.macro_cycle, "kind": pos.scheme_kind},
-        "tms": dict(rx.tms), "pending_proposal_count": pending,
-        "plates": {"bar": program.plates.bar,
-                   "inventory": [{"plate": e.plate, "count": e.count} for e in program.plates.inventory]},
-        "lifts": [_lift_json(program, lp, inventory) for lp in rx.lifts],
-        "accessories": [_accessory_json(a) for a in rx.accessories],
+        "tms": body["tms"], "pending_proposal_count": pending,
+        "plates": {"bar": program.plates.bar, "inventory": plan_settings["plate_inventory"]},
+        "settings": {k: v for k, v in settings.items() if k != "plate_inventory"},
+        "lifts": body["lifts"], "accessories": body["accessories"],
     }
     payload["payload_hash"] = payload_hash(payload)
     return payload

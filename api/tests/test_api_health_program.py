@@ -14,7 +14,7 @@ from tests.api_helpers import (
 def test_health(client):
     r = get(client, "/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "service": "ezgym", "api": 2, "schema": 1, "program": "newborn_531"}
+    assert r.json() == {"status": "ok", "service": "ezgym", "api": 2, "schema": 2, "program": "newborn_531"}
 
 
 def test_health_reports_database_failure(tmp_path, clock_box):
@@ -51,7 +51,7 @@ def test_program_fresh(client):
     assert pos["calibration_lifts"] == ["squat", "bench"]
     assert "block_index" not in pos
     assert {k: v["tm"] for k, v in body["tms"].items()} == {"squat": 240.0, "bench": 180.0, "deadlift": 315.0, "press": 105.0}
-    assert all(v["effective_from_seq"] == 0 and v["source"] == "initial" and v["set_at"] == "2026-11-26T18:00:00Z"
+    assert all(v["effective_from_seq"] == 0 and v["source"] == "initial" and v["set_at"] is None
                for v in body["tms"].values())
     assert body["pending_proposals"] == [] and body["recent_sessions"] == []
     assert [(b["key"], b["first_seq"], b["last_seq"]) for b in body["blocks"]] == [
@@ -75,8 +75,10 @@ def test_program_after_sessions(client):
     assert body["position"]["seq"] == 3 and body["position"]["session_key"] == "B"
     assert body["position"]["wave_number"] == 2 and body["position"]["calibration_lifts"] == []
     assert [s["seq"] for s in body["recent_sessions"]] == [2, 1, 0]
-    assert body["recent_sessions"][2] == {"seq": 0, "session_key": "A", "block_key": "leader_1", "wave": 0,
-                                         "performed_at": a["session"]["performed_at"], "minimum": False}
+    first = body["recent_sessions"][2]
+    assert {k: first[k] for k in ("seq", "session_key", "block_key", "wave", "minimum", "status", "id")} == {
+        "seq": 0, "session_key": "A", "block_key": "leader_1", "wave": 0, "minimum": False, "status": "done",
+        "id": a["session"]["client_uuid"]}
     assert len(body["pending_proposals"]) == 4          # calibration proposals still undecided
 
 
@@ -90,8 +92,8 @@ def test_recent_sessions_capped_at_ten(client):
 def test_tm_history_and_filter(client):
     h = get(client, "/tm-history").json()["history"]
     assert [(r["lift"], r["tm"]) for r in h] == [("squat", 240.0), ("bench", 180.0), ("deadlift", 315.0), ("press", 105.0)]
-    assert [r["id"] for r in h] == [1, 2, 3, 4]
-    assert h[0] == {"id": 1, "lift": "squat", "tm": 240.0, "effective_from_seq": 0, "set_at": "2026-11-26T18:00:00Z",
+    assert [r["id"] for r in h] == [1, 2, 3, 4]                     # numbered by the legacy view in tests/api_helpers
+    assert h[0] == {"id": 1, "lift": "squat", "tm": 240.0, "effective_from_seq": 0, "set_at": None,
                     "source": "initial", "proposal_id": None}
     only = get(client, "/tm-history", params={"lift": "bench"}).json()["history"]
     assert [r["lift"] for r in only] == ["bench"]
@@ -264,10 +266,12 @@ def test_payload_hash_changes_when_tm_changes(client):
 
 
 def test_next_session_does_not_write(client, db):
-    before = [db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("sessions", "set_logs", "tm_proposals", "tm_history", "client_writes")]
+    before = [db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("sessions", "set_logs", "tm_proposals", "tm_history", "events")]
     next_payload(client)
     get(client, "/program")
-    after = [db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("sessions", "set_logs", "tm_proposals", "tm_history", "client_writes")]
+    get(client, "/state")
+    get(client, "/history")
+    after = [db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("sessions", "set_logs", "tm_proposals", "tm_history", "events")]
     assert before == after
 
 

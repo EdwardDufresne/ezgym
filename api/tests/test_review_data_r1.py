@@ -318,9 +318,9 @@ def test_decision_uuid_replay_with_other_decision_returns_the_stored_one(client)
     ids = two_sessions(client)
     u = new_uuid()
     assert decide(client, ids["squat"], "accept", uuid=u).status_code == 200
-    r = decide(client, ids["squat"], "hold", uuid=u)         # same uuid, different payload: replay wins
-    assert r.status_code == 200 and r.json()["duplicate"] is True
-    assert r.json()["proposal"]["status"] == "accepted"
+    r = decide(client, ids["squat"], "hold", uuid=u)         # same id, different content: refused, the stored one stands
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "uuid_reuse"
+    assert get(client, "/tm-proposals", params={"status": "accepted"}).json()["proposals"][0]["id"] == ids["squat"]
     assert [h["tm"] for h in get(client, "/tm-history?lift=squat").json()["history"]] == [240.0, 215.0]
 
 
@@ -348,7 +348,7 @@ def test_each_replayed_session_leaves_exactly_one_row(client, db):
     assert codes == [201, 200, 200, 200]
     assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 1
     assert db.execute("SELECT COUNT(*) FROM set_logs").fetchone()[0] == len(body["sets"])
-    assert db.execute("SELECT COUNT(*) FROM client_writes").fetchone()[0] == 1
+    assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == len(body["sets"]) + 2     # started + sets + ended
     assert db.execute("SELECT COUNT(*) FROM tm_proposals").fetchone()[0] == 2     # squat + bench only
 
 

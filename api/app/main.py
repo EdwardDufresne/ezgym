@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 
 from .db import connect, get_db_path, init_db
 from .program.config import load_program
-from .routes import health, program, proposals, sessions
+from .routes import events, health, program, sessions
 from .services.errors import ApiError
 from .timeutil import utc_now
 
@@ -63,7 +63,7 @@ def create_app(*, program_path: str | os.PathLike | None = None, db_path: str | 
         # FastAPI's default 422 renderer raises (a 500) when the rejected input is a JSON NaN/Infinity literal.
         return JSONResponse({"detail": _finite(jsonable_encoder(exc.errors()))}, status_code=422)
 
-    for module in (health, program, sessions, proposals):
+    for module in (health, program, sessions, events):
         app.include_router(module.router, prefix=API_PREFIX)
     return app
 

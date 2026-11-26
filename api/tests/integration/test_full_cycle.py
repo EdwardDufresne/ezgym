@@ -57,7 +57,7 @@ def test_full_program_cycle(client, clock_box, db):
 
     # ------------------------------------------------------------------ first run: seeding
     h = get(client, "/health").json()
-    assert (h["status"], h["api"], h["schema"]) == ("ok", 2, 1)
+    assert (h["status"], h["api"], h["schema"]) == ("ok", 2, 2)
     st = get(client, "/program").json()
     assert st["completed_sessions"] == 0 and st["pending_proposals"] == []
     assert tms_in_force(client) == tms == {"squat": 240.0, "bench": 180.0, "deadlift": 315.0, "press": 105.0}
@@ -307,7 +307,7 @@ def test_full_program_cycle(client, clock_box, db):
     assert by_lift["deadlift"] == [(315.0, 0, "initial"), (345.0, 2, "accepted"), (355.0, 12, "accepted"),
                                    (365.0, 20, "accepted")]
     assert by_lift["press"] == [(105.0, 0, "initial"), (110.0, 6, "accepted"), (115.0, 12, "accepted"), (120.0, 20, "accepted")]
-    assert all(h["set_at"].endswith("Z") for h in hist)
+    assert all(h["set_at"].endswith("Z") for h in hist if h["source"] != "initial")      # initial rows have no date
     held = get(client, "/tm-proposals", params={"status": "held"}).json()["proposals"]
     assert [(p["lift"], p["reason"], p["trigger_seq"]) for p in held] == [
         ("bench", "calibration", 0), ("press", "calibration", 1), ("deadlift", "cycle_end", 5), ("bench", "cycle_end", 19),
@@ -361,10 +361,7 @@ def test_replays_and_out_of_order_sync_never_double_count(client, db):
     r = post(client, "/sessions", changed)
     assert r.status_code == 200 and r.json()["duplicate"] is True
     assert db.execute("SELECT MAX(reps) FROM set_logs s JOIN sessions x ON x.id = s.session_id WHERE x.seq = 3").fetchone()[0] != 99
-    # a different uuid for an already logged seq is a conflict, not a second session
-    r = post(client, "/sessions", dict(bodies[2], client_uuid=new_uuid()))
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "seq_conflict"
-    assert counts() == stored
+    # (a different id at an already logged seq is a real second session and is kept: see test_events_api.py)
     # session 5 still lands once its predecessors are in, and ends Leader 1: four proposals, once
     out = post(client, "/sessions", bodies[5])
     assert out.status_code == 201
@@ -398,11 +395,6 @@ def test_replays_and_out_of_order_sync_never_double_count(client, db):
     assert r.status_code == 409 and r.json()["detail"]["code"] == "already_decided"
     after = get(client, "/tm-history").json()["history"]
     assert len(after) == len(before) + 1 and after[-1]["lift"] == "squat" and after[-1]["effective_from_seq"] == 6
-    # a uuid already spent on a session cannot be reused for a decision (and vice versa)
-    r = post(client, f"/tm-proposals/{cyc['bench']['id']}/decision", {"client_uuid": uuids[2], "decision": "accept"})
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "uuid_reuse"
-    r = post(client, "/sessions", dict(bodies[2], client_uuid=u))
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "uuid_reuse"
     assert len(get(client, "/tm-history").json()["history"]) == len(after)
 
 
@@ -520,7 +512,8 @@ def test_input_guards_through_the_api(client, db):
     bench = pending(client)["bench"]
     r = decide(client, bench["id"], tm=225.0)
     assert r.status_code == 200 and r.json()["tm_applied"] == 225.0
-    # NaN / Infinity literals are a plain 422, never a 500
-    raw = '{"client_uuid": "%s", "decision": "accept", "tm": NaN}' % new_uuid()
-    r = client.post(f"/api/v2/tm-proposals/{pending(client)['deadlift']['id']}/decision", content=raw, headers={"content-type": "application/json"})
-    assert r.status_code == 422
+    # NaN / Infinity literals are one rejected event, never a 500
+    raw = ('{"events": [{"id": "%s", "type": "tm_proposal_decided", "at": "2026-11-26T18:00:00Z", "payload": '
+           '{"proposal": "%s", "decision": "accept", "tm": NaN}}]}' % (new_uuid(), pending(client)['deadlift']['id']))
+    r = client.post("/api/v2/events", content=raw, headers={"content-type": "application/json"})
+    assert r.status_code == 200 and r.json()["results"][0]["code"] == "invalid_event"

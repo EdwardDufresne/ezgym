@@ -59,8 +59,8 @@ Squat 240, Bench 180, Deadlift 315, Press 105.
 
 ## Logging
 - A main-lift top set logged without a weight uses the prescribed weight for derivation.
-- A manually entered TM must be >= 45 (the bar). A value more than 25% from the current TM needs an explicit confirm flag, otherwise 422.
-- An offline replay whose session is not yet due gets a retryable 409, never a permanent 422.
+- A manually entered TM must be >= 45 (the bar). A value more than 25% from the current TM needs an explicit confirm flag, otherwise it is rejected (`tm_needs_confirm`).
+- An offline replay whose session is not yet due gets the retryable result `retry` (`seq_gap`), never a permanent rejection.
 - On a minimum session, extra non-main sets are stored but don't count toward progress.
 - Reps per set. AMRAP reps on "+" sets. No RPE. One optional free-text note per session.
 - "Minimum session" flag: on a bad day only the main work sets count, but the session still counts as done.
@@ -82,11 +82,16 @@ The planner searches all loadable plate multisets per weight to minimise total m
 - If a weight can't be loaded exactly with the inventory, choose the nearest loadable weight and flag it.
 
 ## Data and sync
-- SQLite with a per-request connection.
-- Every client write carries a client-generated UUID, so sync is idempotent (replays don't duplicate).
-- A session's prescription is fetched as one JSON payload (all sets with weights and plate plans) for offline use.
-- Completed logs are posted back and may arrive late or more than once.
-- The server derives program position, TM proposals and history from the logs and the TM history.
+Record of truth: an append-only event log ([ADR 0002](decisions/0002-append-only-event-log.md), endpoints and event schemas in [api-v2.md](api-v2.md)). SQLite with a per-request connection.
+- Every client write is an event with a client UUID, so sync is idempotent (replays are `duplicate`, never double-counted). Events carry the device time and the server stores its own receive time; events are never updated or deleted (SQLite triggers refuse).
+- One write path, `POST /events` (batches). Per event the answer is `accepted`, `duplicate`, `rejected` (permanent, with a reason) or `retry`. A session that is not yet due, or an event whose session has not arrived, is `retry`, never a permanent reject; the phone keeps it queued.
+- Current state (sessions, set logs, TMs and TM history, settings, program position, proposals) is a deterministic projection of the log, cached in tables and rebuildable from the log alone. Event types: session started / ended (with ended-early and note) / deleted / restored; set logged / corrected / skipped / unskipped; aux set added / deleted; accessory swapped / added; TM proposal decided (accept or hold); suggestion decided; settings changed.
+- A session's prescription is fetched as one JSON payload (all sets with weights and plate plans, accessories, settings) for offline use. `GET /state` returns everything the client needs after a sync in one snapshot, with a server event cursor.
+- Completed logs may arrive late or more than once. The server derives program position, TM proposals and history from the log. Proposals are never sent by the client: a decision event carries only Accept/Hold and the TM applied.
+- A correction re-derives the proposals of its session; a delete removes the session's proposals and any TM change they caused, a restore brings them back.
+- Settings changes (plate inventory, equipment, increments) re-plan future sessions only: each session freezes the TMs and settings it started with, and history keeps the weights as lifted.
+- Export: `GET /export` (JSON with the raw events and the projected tables) and `GET /export.csv`.
+- Not built yet: accessory double-progression and rest-target suggestions (the event type exists, the derivation does not), program switching.
 
 ## App decisions (grill, Edward, chat 2026-11-26)
 Prototype: `prototypes/workout` on branch `prototype/workout-session`. These apply to the app chunks that follow sprint 1.

@@ -393,8 +393,8 @@ def test_422_confirm_does_not_leave_state_behind(client, pending, db):
     before = db.execute("SELECT COUNT(*) FROM tm_history").fetchone()[0]
     assert decide(client, pending["squat"], tm=400.0).status_code == 422
     assert db.execute("SELECT COUNT(*) FROM tm_history").fetchone()[0] == before
-    assert db.execute("SELECT status FROM tm_proposals WHERE id = ?", (pending["squat"],)).fetchone()[0] == "pending"
-    assert db.execute("SELECT COUNT(*) FROM client_writes WHERE kind = 'tm_decision'").fetchone()[0] == 0
+    assert get(client, "/tm-proposals").json()["proposals"][0]["status"] == "pending"
+    assert db.execute("SELECT COUNT(*) FROM events WHERE type = 'tm_proposal_decided'").fetchone()[0] == 0
 
 
 def test_confirm_true_does_not_waive_the_step_rule(client, pending):
@@ -456,7 +456,7 @@ def test_not_due_session_without_seq_is_a_409_that_records_nothing_and_succeeds_
     d = err(r)
     assert d["code"] == "session_not_due" and d["expected_seq"] == 0 and d["expected_session_key"] == "A"
     assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 0
-    assert db.execute("SELECT COUNT(*) FROM client_writes").fetchone()[0] == 0
+    assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
     log_next(client)                                             # A lands
     r2 = post(client, "/sessions", bodyB)                          # the identical body now succeeds
     assert r2.status_code == 201 and r2.json()["session"]["seq"] == 1 and r2.json()["session"]["session_key"] == "B"
@@ -475,7 +475,7 @@ def test_seq_gap_and_seq_conflict_are_unchanged(client):
     r = post(client, "/sessions", {**base, "client_uuid": new_uuid(), "seq": 3})
     assert r.status_code == 409 and err(r)["code"] == "seq_gap" and err(r)["expected_seq"] == 1
     r = post(client, "/sessions", {**base, "client_uuid": new_uuid(), "seq": 0, "session_key": "A"})
-    assert r.status_code == 409 and err(r)["code"] == "seq_conflict"
+    assert r.status_code == 201                          # a different id at a logged seq is a real second session: kept
 
 
 def test_replay_of_a_landed_session_is_a_200_duplicate_even_though_its_key_is_no_longer_due(client):

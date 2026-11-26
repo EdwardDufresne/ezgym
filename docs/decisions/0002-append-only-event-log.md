@@ -1,6 +1,6 @@
 # 0002: Append-only event log as the record of truth
 
-Date: 2026-11-26 · Status: accepted (Edward, chat 2026-11-26)
+Date: 2026-11-26 · Status: accepted (Edward, chat 2026-11-26), implemented in the API on branch `sprint2/app` (schema version 2; see [api-v2.md](../api-v2.md))
 
 ## Context
 Logging happens offline on the phone and syncs later, sometimes more than once (client UUIDs make replays idempotent). History sessions can be corrected with steppers or deleted, and those corrections feed TM decisions. The sprint 1 schema (`api/app/schema.sql`) stores current state: `set_logs`, `sessions`, `tm_history`, with `tm_proposals` updated in place (`status`, `decided_at`). A mistaken History edit, a bad delete or a buggy sync would overwrite the only copy, and nightly backups only help up to the last snapshot.
@@ -15,7 +15,7 @@ Each event carries the client UUID, the time it happened on the device, the time
 
 ## Consequences
 - Corrections and deletes are reversible, and an audit of "why is my TM 250" is a walk through the log.
-- The sprint 1 tables become projections. `tm_proposals` stops being updated in place, and a migration chunk is needed before the app goes live.
+- The sprint 1 tables become projections. `tm_proposals` stops being derived-and-updated in place: statuses are computed from the log. No migration was needed: no real data existed, and an old (version 1) database fails loudly at startup.
 - Projections must be deterministic and tested: rebuilding from the log must reproduce the cached state exactly (property test).
 - The log only grows. At a few hundred events per session it stays small for years; no compaction is planned.
 - Backups (nightly SQLite snapshot + restic B2) now protect a log, so restoring an older snapshot loses only events after it, and the phone's sync queue re-sends those.

@@ -518,7 +518,7 @@ def session_body(letter, uuid=None, seq=None, marker=0):
 
 def counts(db_file):
     conn = sqlite3.connect(db_file)
-    out = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("sessions", "set_logs", "client_writes", "tm_proposals")}
+    out = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("sessions", "set_logs", "events", "tm_proposals")}
     conn.close()
     return out
 
@@ -579,9 +579,8 @@ def test_an_offline_queue_converges_whatever_the_delivery_order(tmp_path, seed, 
         assert done["completed_sessions"] == 8
         keys = [s["session_key"] for s in sorted(done["recent_sessions"], key=lambda s: s["seq"])]
         assert keys == list(letters)
-        if with_seq:
-            stamps = [s["performed_at"] for s in sorted(done["recent_sessions"], key=lambda s: s["seq"])]
-            assert stamps == [f"2026-11-26T18:{i:02d}:00Z" for i in range(8)]       # explicit seq keeps each body's own slot
+        if with_seq:                                                                  # explicit seq keeps each body's own slot
+            assert [s["seq"] for s in sorted(done["recent_sessions"], key=lambda s: s["seq"])] == list(range(8))
         for body in queue:
             r = post(c, "/sessions", body)
             assert r.status_code == 200 and r.json()["duplicate"] is True
@@ -1070,11 +1069,16 @@ def test_zero_and_negative_manual_tms_are_bad_tm_too(unaccepted, copies, tm):
 
 
 @pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity"])
-def test_non_finite_json_numbers_are_a_422_not_a_500(tmp_path, literal):
+def test_non_finite_json_numbers_are_rejected_not_a_500(tmp_path, literal):
+    """A JSON NaN/Infinity literal in an event payload is one rejected event (invalid_event), never a 500."""
     with TestClient(create_app(db_path=tmp_path / "n.db", clock=lambda: FIXED_NOW), raise_server_exceptions=False) as c:
-        p = next_payload(c)
-        body = build_body(p, only={"squat:work:3"})
-        body["sets"][0]["weight"] = "@@"
-        raw = json.dumps(body).replace('"@@"', literal)
-        r = c.post("/api/v2/sessions", content=raw, headers={"content-type": "application/json"})
-        assert r.status_code == 422
+        sid = new_uuid()
+        evs = [{"id": new_uuid(), "type": "session_started", "at": "2026-11-26T18:00:00Z", "session_id": sid,
+                "payload": {"seq": 0, "session_key": "A"}},
+               {"id": new_uuid(), "type": "set_logged", "at": "2026-11-26T18:00:01Z", "session_id": sid,
+                "payload": {"slot": "squat:work:3", "reps": 5, "weight": "@@"}}]
+        raw = json.dumps({"events": evs}).replace('"@@"', literal)
+        r = c.post("/api/v2/events", content=raw, headers={"content-type": "application/json"})
+        assert r.status_code == 200
+        assert [x["status"] for x in r.json()["results"]] == ["accepted", "rejected"]
+        assert r.json()["results"][1]["code"] == "invalid_event"

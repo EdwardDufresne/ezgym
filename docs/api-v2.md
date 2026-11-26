@@ -1,0 +1,111 @@
+# ezgym API v2 (event log)
+
+Implements [ADR 0002](decisions/0002-append-only-event-log.md). All paths are under `/api/v2`. There is exactly **one write path: `POST /events`**. Everything else is a read of the projection (a cache of the log that is rebuilt from it, see "Projection rules").
+
+Schema version: `PRAGMA user_version = 2` (`api/app/schema.sql`). An older database fails loudly at startup (no migration: no real data existed).
+
+## Writing: `POST /events`
+
+```json
+{ "events": [ { "id": "<uuid>", "type": "set_logged", "at": "2026-11-30T17:04:12.381Z",
+                "session_id": "<uuid>", "program_id": "newborn_531",
+                "payload": { "slot": "squat:work:1", "reps": 5, "weight": 155 } } ] }
+```
+
+Envelope fields:
+
+| field | meaning |
+|---|---|
+| `id` | client UUID, the idempotency key. Sending the same event again is a no-op. |
+| `type` | one of the types below |
+| `at` | when it happened on the device (ISO-8601; naive = UTC). Stored as UTC with millisecond precision. **Clients must keep `at` strictly increasing** (bump by 1 ms on a collision): the projection folds events in `(at, id)` order. |
+| `session_id` | required for session events (the id of the `session_started` event's session), forbidden for global events |
+| `program_id` | optional; must equal the server's program id |
+| `payload` | per type, unknown fields are rejected |
+
+At most 500 events per request (more is a 422 for the whole request). The server stores `received_at` (server clock) next to the device time. Never UPDATE or DELETE events: SQLite triggers abort both.
+
+### Response
+
+HTTP 200 with one result per event, in request order:
+
+```json
+{ "results": [ {"id": "...", "status": "accepted"},
+               {"id": "...", "status": "duplicate"},
+               {"id": "...", "status": "rejected", "code": "unknown_slot", "message": "...", "slot": "x"},
+               {"id": "...", "status": "retry", "code": "seq_gap", "message": "...", "expected_seq": 3} ],
+  "counts": {"accepted": 1, "duplicate": 1, "rejected": 1, "retry": 1},
+  "cursor": 4812, "pending_proposal_count": 2 }
+```
+
+| status | client action |
+|---|---|
+| `accepted` | drop from the queue. May carry `warning` (`seq_taken`: a live session already uses that seq; both are kept, show "delete one in History"). |
+| `duplicate` | drop from the queue (the server already has it) |
+| `retry` | **keep it queued and send it again later.** The event is valid but depends on something that has not arrived: `seq_gap` (a not-yet-due session), `unknown_session`, `unknown_proposal`, `unknown_aux_set`, `unknown_slot` for an `added:` slot. Never a permanent failure. The server already re-tries these inside one batch after the others, so an out-of-order batch lands in one request. |
+| `rejected` | permanent. Do not resend. Codes: `invalid_event` (shape; `message` lists the fields), `uuid_reuse` (that id was used for different content), `wrong_program`, `session_exists`, `session_mismatch` (the seq belongs to the other session key), `unknown_session_key`, `unknown_slot`, `unknown_alternative`, `unknown_accessory`, `accessory_exists`, `aux_exists`, `bad_tm`, `tm_needs_confirm`, `already_decided`, `bad_proposal_id`, `unknown_lift` |
+
+A login redirect or a network error is not a result: keep the queue and show "Sign in to sync" / "N not synced".
+
+`cursor` is the arrival number (`ord`) of the newest stored event. `GET /events?after=<cursor>&limit=` pages through the raw log.
+
+## Event types
+
+Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:work:3`) for lifts and `<accessory>:<i>` for prescribed accessories; an accessory added to a session has slots `added:<key>:<i>`.
+
+| type | payload | notes |
+|---|---|---|
+| `session_started` | `seq` (int >= 0), `session_key` ("A"/"B") | `seq` comes from the next-session payload. `seq` ahead of the next one: `retry seq_gap`. Wrong key for the seq: `rejected session_mismatch`. A seq already used by a live session is accepted with a `seq_taken` warning. |
+| `set_logged` | `slot`, `reps` (0-200), `weight` (lb, optional), `prescribed_weight` (optional, display only) | A second `set_logged` for a slot replaces the first (last writer by `at`). A main top set logged without a weight derives from the weight the plate plan prescribes. |
+| `set_corrected` | `slot`, and `reps` and/or `weight` (`weight: null` clears it) | Partial replacement. Corrections re-derive proposals of an ended session. |
+| `set_skipped` | `slot`, `reason` (optional) | A skipped set derives nothing. |
+| `set_unskipped` | `slot` | The slot's last logged value, if any, counts again. |
+| `aux_set_added` | `aux_id` (uuid), `exercise`, `reps`, `weight` (optional), `note` (optional) | An extra set outside the prescription. Never counts toward progress. |
+| `aux_set_deleted` | `aux_id` | |
+| `accessory_swapped` | `accessory` (key), `to` (its name or one of its configured alternatives) | Swapping back to the configured name is allowed. |
+| `accessory_added` | `key` (`[a-z0-9_]{1,32}`), `name`, `sets`, `reps`, `reps_max` (optional), `per_side` (optional) | Slots `added:<key>:1..sets`. |
+| `session_ended` | `ended_early` (bool), `minimum` (bool), `note` (optional) | The session counts as done, early or not. `minimum`: only main work sets count toward derivation. Proposals are derived when a session is ended. |
+| `session_deleted` | `reason` (optional) | Hides the session from history and progress; its proposals, and any TM they changed, disappear. Its seq is free again if it was the last one. |
+| `session_restored` | `{}` | Undoes `session_deleted`: everything comes back. |
+| `tm_proposal_decided` | `proposal` (id, see below), `decision` ("accept"/"hold"), for accept: `tm` (the TM applied, required), `proposed_tm` (what the screen showed), `confirm` (bool) | `tm` differing from the proposed value is a manual override: it must be a multiple of the lift's step and >= the 45 lb bar (`bad_tm`), and more than 25% from the TM in force needs `confirm: true` (`tm_needs_confirm`). Applies from the next session started after the decision. The first decision for a proposal wins; the opposite later decision is `already_decided`; a decision on a superseded proposal made after the newer one existed is `already_decided`. A decision whose proposal has since vanished (session deleted, top set corrected) is kept and applies again if the proposal comes back. |
+| `suggestion_decided` | `suggestion` (id string), `kind` ("rest"/"accessory"), `decision` ("accept"/"keep"), `apply` (optional settings change, applied only on accept) | Records the decision. See "Not built" below: the server does not derive these suggestions yet. |
+| `settings_changed` | `changes`: any of `plate_inventory` (`[{plate, count}]`, plates TOTAL, loading uses pairs), `rest_targets` (`{bar,warmup,work,amrap,supplemental,accessory: seconds}`, merged key by key), `increments` (`{lift: lb}`, merged), `default_accessories` (`{accessory key: name, null clears}`), `rest_buzz`, `second_buzz_offset_s` (default 180), `keep_awake` | Re-plans future sessions only: a session snapshots TMs and settings when it starts, history keeps what was lifted, and a session in progress keeps its plates. |
+
+### Proposal ids
+
+`"<reason>:<lift>:<trigger session id>"`, e.g. `calibration:squat:0b8f...`. Reasons: `calibration` (sessions 1 and 2), `cycle_end` (after a Leader or Anchor block), `tm_test_fail` (fewer than 3 reps at 100%, or a lighter weight). The id is stable across rebuilds. Statuses: `pending`, `accepted`, `held`, `superseded` (an undecided proposal for a lift that has a later one).
+
+## Reading
+
+| endpoint | returns |
+|---|---|
+| `GET /state` | One snapshot with everything the client needs after a sync: `server` (`cursor`, event count, `schema`), `program`, `position`, `blocks`, `completed_sessions`, `current_session` (the in-progress session summary or null), `next_session` (the full prescription payload with plate plans, below), `tms` (per lift: `tm`, `effective_from_seq`, `set_at`, `source`), `pending_proposals`, `settings`, `recent_history` (last 10 session summaries) |
+| `GET /sessions/next` | Just the `next_session` payload, with `ETag` / `If-None-Match` (304). If a session is in progress it is that session, rebuilt from the TMs and plates frozen when it started (`in_progress: true`, `session_id`). Otherwise the next session with TMs and settings in force now (`session_id: null`). |
+| `GET /history?include_deleted=&limit=&before_seq=` | Session summaries, newest first: `id`, `seq`, `session_key`, `block_key`, `wave`, `started_at`, `ended_at`, `status` (`done` / `in_progress` / `deleted`), `ended_early`, `minimum`, `note`, `sets_logged`, `sets_skipped`, `top_sets` (`lift`, `slot`, `weight`, `reps`, `e1rm`) |
+| `GET /history/{session_id}` | A summary plus `tms` (as prescribed), `prescription` (every lift set and accessory with the plate plan of that day and its `log`: `status` `logged`/`skipped`/`unlogged`, `weight`, `reps`), `added_accessories`, `aux_sets`, `proposals` it triggered, and `events`: its audit trail |
+| `GET /program` | position, TMs, pending proposals, block layout, recent sessions |
+| `GET /tm-proposals?status=pending\|accepted\|held\|superseded\|all` | proposals, read-only |
+| `GET /tm-history?lift=` | TM history rows (`idx`, `lift`, `tm`, `effective_from_seq`, `set_at` (null for the initial TMs), `source` `initial`/`accepted`/`manual`, `proposal_id`) |
+| `GET /events?after=&limit=` | the raw log in arrival order |
+| `GET /export` | `{export_schema, exported_at, program, events: [...all of them...], projection: {...tables...}}`; the events alone rebuild everything |
+| `GET /export.csv` | one row per logged or skipped set plus one per aux set (`kind` `aux`), oldest session first |
+| `GET /health` | liveness + `schema` |
+
+The next-session payload is unchanged from sprint 1 (lifts with per-set weight, plate stacks and deltas, accessories) plus: `session_id`, `in_progress`, `settings` (everything but the plate inventory), `plates.inventory` (the inventory in force for that session), and per accessory `configured_name`, `added`; the accessory `name` already reflects the swap (in progress) or the default accessory setting.
+
+## Projection rules
+
+The cache tables (`sessions`, `set_logs`, `aux_sets`, `session_accessories`, `tm_proposals`, `tm_history`, `suggestion_decisions`, `settings`, `ignored_events`) are rewritten from the whole log after every accepted batch by `app.events.projection.project()`, a pure function of the SET of events:
+
+* Events are folded in `(at, id)` order, never in arrival order, so arrival order, duplicates and batching cannot change the result.
+* Per slot, the last of `set_logged` / `set_corrected` / `set_skipped` / `set_unskipped` wins (field by field for corrections).
+* A session's TMs are the initial TMs plus the accepted decisions made before it started whose proposal exists; its slots, weights and proposals are derived from them with the sprint 1 engine (`prescription`, `progression`).
+* A session's proposals come from its own sets, so deleting it removes them and restoring it brings them back, including accepted TM changes.
+* `ignored_events` lists events that are in the log but changed nothing at projection time (for example a set for an unknown slot).
+* `rebuild_projection(conn, program)` reproduces every table exactly. It is property-tested with seeded random event sequences, shuffled and duplicated delivery, and delete/restore (`api/tests/test_projection_property.py`).
+
+## Not built (TODO, on purpose)
+
+* **Accessory double-progression bumps and rest-target suggestions.** The `suggestion_decided` event and its storage exist so the log format is stable, but the server derives no such suggestions yet. They need rest times and accessory top-of-range history in the log (a `rest` field on `set_logged`) and a rule per accessory; no half-built logic is shipped.
+* **Program switching** (Settings > Program). One program file is loaded at startup; events already carry `program_id` and sessions store it.
+* **Nightly export into the ESD vault and the cycle-end summary note** (consumers of `GET /export`).
