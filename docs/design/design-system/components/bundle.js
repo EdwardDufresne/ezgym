@@ -124,7 +124,8 @@
       var p1 = pt(d1, r), p2 = pt(d2, r), large = (d2 - d1) > 180 ? 1 : 0;
       return 'M' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' A' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
     };
-    var svg = '<svg class="ez-ring__svg" viewBox="0 0 360 360" role="img" aria-label="' + esc(p.label || 'Sets') + '">';
+    var noLab = p.labels === false; // card size: no curved group labels, viewBox cropped to the ring so the dots grow
+    var svg = '<svg class="ez-ring__svg" viewBox="' + (noLab ? '24 24 312 312' : '0 0 360 360') + '" role="img" aria-label="' + esc(p.label || 'Sets') + '">';
     // track, with a start tick and an end tick either side of the top gap
     svg += '<path class="ez-ring-track" d="' + arc(-90 + GAP * 0.55, 270 - GAP * 0.55, R) + '"/>';
     var tk = function (deg) { var a = pt(deg, R - 12), b = pt(deg, R + 12); return '<line class="ez-ring-tick" x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '"/>'; };
@@ -140,7 +141,7 @@
     // group labels on the outside of the ring, set on the curve
     var groups = [], g;
     sets.forEach(function (s, i) { if (!g || g.name !== s.group) { g = { name: s.group, i0: i, i1: i }; groups.push(g); } else g.i1 = i; });
-    groups.forEach(function (gr, gi) {
+    if (!noLab) groups.forEach(function (gr, gi) {
       if (!gr.name) return;
       var mid = (ang[gr.i0] + ang[gr.i1]) / 2, id = 'ezr' + (p.id || '') + gi, bottom = Math.sin(mid * Math.PI / 180) > 0.2;
       var d = bottom ? (function () { var r = R + 33, p1 = pt(mid + 60, r), p2 = pt(mid - 60, r); return 'M' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' A' + r + ' ' + r + ' 0 0 0 ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1); })() : arc(mid - 60, mid + 60, R + 24);

@@ -203,46 +203,65 @@ var SessionLogic = (function () {
   function cardHead(Lf, p) {
     return '<header class="ez-card__head"><h3 class="title">' + Lf.name + '</h3>' + (p.done ? '<span class="ez-card__done">' + EZ.icon('check', 22) + 'Done</span>' : '<span class="meta ez-card__count">' + p.sets.filter(function (x) { return x.state === 'done' || x.state === 'skipped' || x.state === 'missed'; }).length + ' / ' + p.sets.length + '</span>') + '</header>';
   }
-  function facts(p, small) {
+  function facts(p, small, last) {
+    var td = p.done && !last;
     var cls = small ? 'num-sm' : 'num-md';
-    return '<dl class="ez-card__facts"><div><dt class="caps">Top set</dt><dd class="ez-num ' + cls + (p.topAmrap ? ' is-amrap' : '') + '">' + p.top + '</dd></div><div><dt class="caps">' + (p.done ? 'Today' : 'Last time') + '</dt><dd class="ez-num ' + cls + (p.resultTone ? ' is-' + p.resultTone : '') + '">' + (p.done ? p.result : p.last) + '</dd></div></dl>';
+    return '<dl class="ez-card__facts"><div><dt class="caps">Top set</dt><dd class="ez-num ' + cls + (p.topAmrap ? ' is-amrap' : '') + '">' + p.top + '</dd></div><div><dt class="caps">' + (td ? 'Today' : 'Last time') + '</dt><dd class="ez-num ' + cls + (td && p.resultTone ? ' is-' + p.resultTone : '') + '">' + (td ? p.result : p.last) + '</dd></div></dl>';
   }
   function nextText(Lf) { var nl = nextLine(Lf); return nl ? nl.text : '—'; }
-  function rail(p) {
+  function groupsOf(p) {
     var groups = [], g;
     p.sets.forEach(function (x) { if (!g || g.name !== x.group) { g = { name: x.group, items: [] }; groups.push(g); } g.items.push(x); });
-    return '<div class="rail">' + groups.map(function (gr) {
-      var x = 12, out = '', prev = null;
+    return groups;
+  }
+  function isDone(x) { return x.state === 'done' || x.state === 'skipped' || x.state === 'missed'; }
+  function rail(p, cover) {
+    var H = cover ? 28 : 56, m = cover ? .7 : 1.2, u = cover ? 20 : 34;
+    return '<div class="rail">' + groupsOf(p).map(function (gr) {
+      var x = cover ? 12 : 16, out = '', prev = null, cy = H / 2;
       gr.items.forEach(function (it, i) {
-        if (i) x += it.kind === 'partner' ? 18 : (prev && prev.kind === 'partner' ? 28 : 26);
-        if (it.kind === 'partner' && prev && prev.kind === 'fsl') out += '<line x1="' + (x - 18) + '" y1="14" x2="' + x + '" y2="14" class="rail-link"/>';
-        out += EZ.marker(it, x, 14, 0.78); prev = it;
+        if (i) x += it.kind === 'partner' ? u * .69 : (prev && prev.kind === 'partner' ? u * 1.08 : u);
+        if (it.kind === 'partner' && prev && prev.kind === 'fsl') out += '<line x1="' + (x - u * .69) + '" y1="' + cy + '" x2="' + x + '" y2="' + cy + '" class="rail-link"/>';
+        out += EZ.marker(it, x.toFixed(1), cy, m); prev = it;
       });
-      return '<div class="rail-row"><span class="caps">' + gr.name + '</span><svg viewBox="0 0 ' + (x + 16) + ' 28" style="width:' + (x + 16) + 'px;max-width:100%">' + out + '</svg></div>';
+      var svg = '<svg viewBox="0 0 ' + (x + (cover ? 12 : 16)) + ' ' + H + '" style="width:' + (x + (cover ? 12 : 16)) + 'px;height:' + H + 'px">' + out + '</svg>';
+      if (cover) return '<div class="rail-row"><span class="caps">' + String(gr.name).split(' · ')[0] + '</span>' + svg + '</div>';
+      var n = gr.items.filter(isDone).length;
+      return '<div class="rail-row"><div class="rail-head"><span class="caps">' + gr.name + '</span><span class="ez-num num-sm' + (n === gr.items.length ? '' : ' dim') + '">' + n + ' / ' + gr.items.length + '</span></div>' + svg + '</div>';
     }).join('') + '</div>';
   }
-  function segBar(p) {
-    return '<div class="seg">' + p.sets.map(function (x) {
+  function segBar(p, cover) {
+    var bar = '<div class="seg' + (cover ? ' seg--c' : '') + '">' + p.sets.map(function (x) {
       var on = x.state === 'done' || x.state === 'missed', cur = x.state === 'current';
       return '<span class="seg-' + x.kind + (on ? ' on' : '') + (cur ? ' cur' : '') + (x.state === 'skipped' ? ' skip' : '') + '" style="flex-grow:' + (x.kind === 'partner' || x.kind === 'bar' ? 0.6 : 1) + '"></span>';
     }).join('') + '</div>';
+    if (cover) return bar;
+    return bar + '<div class="seg-names">' + groupsOf(p).map(function (gr) {
+      var w = gr.items.reduce(function (a, x) { return a + (x.kind === 'partner' || x.kind === 'bar' ? 0.6 : 1); }, 0);
+      return '<span class="caps" style="flex-grow:' + w + '">' + String(gr.name).split(' · ')[0] + '</span>';
+    }).join('') + '</div>';
   }
   function cardHtml(Lf, cover) {
-    var p = cardProps(Lf), v = opt.card;
+    var p = cardProps(Lf), v = opt.card, cls = 'ez-card' + (p.done ? ' is-done' : '');
+    var resClr = p.done && p.resultTone === 'green' ? 'var(--green)' : 'var(--ink)';
+    var nl = nextLine(Lf), nextLab = nl ? nl.label.split(' · ')[0] : '';
     if (v === 'bars') return EZ.LiftCard(p);
     if (v === 'ring') {
-      var size = cover ? 118 : 150;
-      return '<article class="ez-card' + (p.done ? ' is-done' : '') + '">' + cardHead(Lf, p) +
-        '<div style="display:flex;align-items:center;gap:16px;flex:1"><div style="width:' + size + 'px;flex:none">' + EZ.SetRing({ sets: p.sets, id: 'c' + Lf.key }) + '</div>' +
-        '<div style="display:flex;flex-direction:column;gap:' + (cover ? 6 : 12) + 'px;min-width:0"><div><div class="caps" style="color:var(--ink-3)">' + (p.done ? 'Today' : 'Next') + '</div><div class="ez-num ' + (cover ? 'num-md' : 'num-lg') + '" style="color:' + (p.done ? (p.resultTone === 'green' ? 'var(--green)' : 'var(--ink)') : 'var(--ink)') + '">' + (p.done ? p.result : nextText(Lf)) + '</div></div>' +
-        '<div><div class="caps" style="color:var(--ink-3)">Top set</div><div class="ez-num num-sm" style="color:' + (p.topAmrap ? 'var(--amrap)' : 'var(--ink-2)') + '">' + p.top + '</div></div>' +
-        (cover ? '' : '<div><div class="caps" style="color:var(--ink-3)">Last time</div><div class="ez-num num-sm" style="color:var(--ink-2)">' + p.last + '</div></div>') + '</div></div></article>';
+      var big = '<div class="caps" style="color:var(--ink-3)">' + (p.done ? 'Today' : nextLab) + '</div><div class="ez-num ' + (cover ? 'num-md' : 'num-lg') + '" style="color:' + resClr + ';white-space:nowrap">' + (p.done ? p.result : nextText(Lf)) + '</div>';
+      if (cover) {
+        return '<article class="' + cls + '">' + cardHead(Lf, p) +
+          '<div style="display:flex;align-items:center;gap:12px;flex:1;min-height:0"><div style="width:172px;flex:none">' + EZ.SetRing({ sets: p.sets, id: 'c' + Lf.key, labels: false }) + '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div>' + big + '</div><div><div class="caps" style="color:var(--ink-3)">Top set</div><div class="ez-num num-sm' + (p.topAmrap ? ' is-amrap' : '') + '" style="color:' + (p.topAmrap ? 'var(--amrap)' : 'var(--ink-2)') + '">' + p.top + '</div></div></div></div></article>';
+      }
+      return '<article class="' + cls + '">' + cardHead(Lf, p) +
+        '<div class="ring-wrap">' + EZ.SetRing({ sets: p.sets, id: 'c' + Lf.key, labels: false, centre: '<div style="display:flex;flex-direction:column;align-items:center;gap:4px">' + big + '</div>' }) + '</div>' + facts(p, false, true) + '</article>';
     }
-    if (v === 'rail') return '<article class="ez-card' + (p.done ? ' is-done' : '') + '">' + cardHead(Lf, p) + rail(p) + facts(p, cover) + '</article>';
+    if (v === 'rail') return '<article class="' + cls + '">' + cardHead(Lf, p) + rail(p, cover) + facts(p, cover) + '</article>';
     // next set
-    return '<article class="ez-card' + (p.done ? ' is-done' : '') + '">' + cardHead(Lf, p) +
-      '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:4px"><span class="caps" style="color:var(--ink-3)">' + (p.done ? 'Today' : 'Next set') + '</span><span class="ez-num ' + (cover ? 'num-lg' : 'num-hero') + '" style="font-size:' + (cover ? '40px' : '56px') + ';color:' + (p.done && p.resultTone === 'green' ? 'var(--green)' : 'var(--ink)') + '">' + (p.done ? p.result : nextText(Lf)) + '</span></div>' +
-      segBar(p) + facts(p, true) + '</article>';
+    var sub = p.done ? '' : '<span class="label" style="color:var(--ink-2)">' + nl.label.split(' · ').slice(1).join(' · ') + '</span>';
+    var nxt = '<div style="display:flex;flex-direction:column;gap:' + (cover ? 2 : 8) + 'px"><span class="caps" style="color:var(--ink-3)">' + (p.done ? 'Today' : nextLab) + '</span><span class="ez-num ' + (cover ? '' : 'num-xl') + '" style="font-size:' + (cover ? '40px;line-height:1.05' : '64px') + ';white-space:nowrap;color:' + resClr + '">' + (p.done ? p.result : nextText(Lf)) + '</span>' + (cover ? '' : sub) + '</div>';
+    return '<article class="' + cls + '">' + cardHead(Lf, p) +
+      '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:' + (cover ? 14 : 40) + 'px">' + nxt + '<div style="display:flex;flex-direction:column;gap:' + (cover ? 0 : 8) + 'px">' + segBar(p, cover) + '</div></div>' + facts(p, true, true) + '</article>';
   }
   function nextLine(Lf) {
     var st = Lf.ring; if (st.liftDone) return null;
@@ -260,12 +279,12 @@ var SessionLogic = (function () {
     if (!cover) {
       h += '<header class="abs" style="left:16px;right:16px;top:16px;display:flex;align-items:center;gap:12px"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><h1 class="title" style="margin:0">Session A</h1>' +
         '<span class="meta" style="color:var(--ink-3)">Leader 1, week 1 · ' + (sm.done + sm.skipped) + ' of ' + sm.sets + ' sets</span></div>' + A('endAsk', EZ.Button({ label: 'End workout', variant: 'ghost' })) + '</header>';
-      h += '<div class="abs deck" style="top:104px;left:0;right:0;height:360px"><div class="track" data-x="' + x + '" style="transform:translateX(' + x + 'px)">' + cards + '</div></div>';
-      h += '<nav class="abs" style="left:16px;right:16px;top:484px;display:flex;align-items:center;justify-content:space-between">' + A('prev', EZ.Button({ label: '', icon: 'back', variant: 'secondary' }), ses.focus === 0 ? ' class="dis"' : '') + dots + A('next', EZ.Button({ label: '', icon: 'next', variant: 'secondary' }), ses.focus === n ? ' class="dis"' : '') + '</nav>';
-      if (nl) h += '<section class="abs" style="left:16px;right:16px;top:564px;display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:var(--radius-l);box-shadow:inset 0 0 0 1px var(--line)"><span class="caps" style="color:var(--ink-3)">' + nl.label + '</span>' +
+      h += '<div class="abs deck" style="top:100px;left:0;right:0;height:540px"><div class="track" data-x="' + x + '" style="transform:translateX(' + x + 'px)">' + cards + '</div></div>';
+      h += '<nav class="abs" style="left:16px;right:16px;top:656px;display:flex;align-items:center;justify-content:space-between">' + A('prev', EZ.Button({ label: '', icon: 'back', variant: 'secondary' }), ses.focus === 0 ? ' class="dis"' : '') + dots + A('next', EZ.Button({ label: '', icon: 'next', variant: 'secondary' }), ses.focus === n ? ' class="dis"' : '') + '</nav>';
+      if (nl) h += '<section class="abs" style="left:16px;right:16px;top:732px;display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:var(--radius-l);box-shadow:inset 0 0 0 1px var(--line)"><span class="caps" style="color:var(--ink-3)">' + nl.label + '</span>' +
         '<span style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="ez-num num-md">' + nl.text + '</span>' + (nl.plates ? EZ.PlateList({ plates: nl.plates }) : nl.pb ? '<span class="meta" style="color:var(--ink-2)">' + nl.pb + '</span>' : '') + '</span></section>';
-      else if (F) h += '<section class="abs" style="left:16px;right:16px;top:564px"><span class="label" style="color:var(--green)">' + F.name + ' is done.</span></section>';
-      else h += '<section class="abs" style="left:16px;right:16px;top:564px;display:flex;flex-direction:column;gap:4px"><span class="caps" style="color:var(--ink-3)">Not trained today</span><span class="label">Arms · Core</span></section>';
+      else if (F) h += '<section class="abs" style="left:16px;right:16px;top:732px"><span class="label" style="color:var(--green)">' + F.name + ' is done.</span></section>';
+      else h += '<section class="abs" style="left:16px;right:16px;top:732px;display:flex;flex-direction:column;gap:4px"><span class="caps" style="color:var(--ink-3)">Not trained today</span><span class="label">Arms · Core</span></section>';
       h += '<div class="abs" style="left:16px;right:16px;bottom:24px">' + A(F ? 'open' : 'open', EZ.Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', size: 'lg', block: true })) + '</div>';
     } else {
       h += '<header class="abs" style="left:12px;right:16px;top:8px;display:flex;align-items:center;gap:12px"><div class="endc">' + A('endAsk', EZ.Button({ label: 'End workout', variant: 'ghost' })) + '</div>' +
@@ -455,12 +474,23 @@ var SessionLogic = (function () {
 .deck .dcard{flex:none;height:100%}
 .deck .dcard .ez-card{height:100%;box-sizing:border-box;cursor:pointer}
 .deck .ez-card__strip{flex:1;display:flex;align-items:center}
-.rail{flex:1;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.rail{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:8px;min-height:0}
 .rail-row{display:flex;flex-direction:column;gap:2px}
+.rail-head{display:flex;align-items:baseline;justify-content:space-between}
+.rail-head .dim{color:var(--ink-2)}
 .rail-row .caps{color:var(--ink-3)}
-.rail svg{display:block;height:28px;overflow:visible}
-.rail-link{stroke:var(--ink-3);stroke-width:5;stroke-linecap:round}
-.seg{display:flex;gap:3px;height:14px}
+.rail svg{display:block;overflow:visible;max-width:100%}
+.cover .rail{gap:4px}
+.cover .rail-row{flex-direction:row;align-items:center;gap:6px}
+.cover .rail-row .caps{width:74px;flex:none;white-space:nowrap}
+.rail-link{stroke:var(--ink-3);stroke-width:4;stroke-linecap:round}
+.ring-wrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.ring-wrap .ez-ring{max-width:299px}
+.ring-wrap .ez-ring__centre{inset:20%}
+.seg-names{display:flex;gap:3px}
+.seg-names .caps{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:clip;color:var(--ink-3)}
+.seg.seg--c{height:14px}
+.seg{display:flex;gap:3px;height:40px}
 .seg span{border-radius:3px;min-width:4px;background:var(--surface-3)}
 .seg .seg-work.on,.seg .seg-fsl.on,.seg .seg-aux.on{background:var(--ink)}
 .seg .seg-bar.on,.seg .seg-warmup.on{background:var(--ink-3)}
