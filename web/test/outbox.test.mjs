@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stampEvents, nextEventMs, newEntry, applyResults, applyBadBatch, classifyResponse, planBatch, syncView, backoffMs, MAX_BATCH } from '../src/logic/outbox.js';
+import { stampEvents, nextEventMs, newEntry, applyResults, applyBadBatch, classifyResponse, requeueRejected, planBatch, syncView, backoffMs, MAX_BATCH } from '../src/logic/outbox.js';
 
 const ids = () => { let i = 0; return () => 'id' + (++i); };
 const mk = (n, over = {}) => ({ ...newEntry({ id: 'e' + n, type: 'set_logged' }, 0), n, ...over });
@@ -102,4 +102,22 @@ test('syncView: banner reads "N not synced" until empty; auth adds Sign in to sy
   assert.equal(syncView({ entries: [], auth: true }).kind, 'idle');
   assert.equal(syncView({ entries: [mk(1, { status: 'rejected' })] }).kind, 'rejected');
   assert.equal(syncView({ entries: [mk(1, { status: 'rejected' })] }).pending, 0);
+});
+
+test('classifyResponse: a 4xx is the API\'s verdict only with its JSON body; edge 4xx and HTML errors keep the queue', () => {
+  for (const status of [400, 413, 422]) assert.equal(classifyResponse({ status, contentType: 'application/json' }), 'bad');
+  for (const status of [400, 413, 422]) assert.equal(classifyResponse({ status, contentType: 'text/html' }), 'retry');
+  assert.equal(classifyResponse({ status: 404, contentType: 'text/html' }), 'retry');
+  assert.equal(classifyResponse({ status: 404, contentType: 'application/json' }), 'retry');
+  assert.equal(classifyResponse({ status: 405, contentType: 'text/plain' }), 'retry');
+  assert.equal(classifyResponse({ status: 410 }), 'retry');
+  assert.equal(classifyResponse({ status: 400 }), 'retry');
+});
+
+test('requeueRejected: rejected entries go back to pending, pending ones are untouched', () => {
+  const mk = (n, status) => ({ n, id: 'e' + n, status, tries: 3, lastCode: 'http_404', lastMessage: 'x' });
+  const r = requeueRejected([mk(1, 'rejected'), mk(2, 'pending'), mk(3, 'rejected')]);
+  assert.deepEqual(r.updates.map((u) => u.n), [1, 3]);
+  assert.equal(r.updates[0].patch.status, 'pending');
+  assert.equal(r.updates[0].patch.tries, 0);
 });

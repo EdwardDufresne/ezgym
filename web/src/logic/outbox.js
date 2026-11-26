@@ -54,7 +54,9 @@ export function planBatch(entries, { single = false, max = MAX_BATCH } = {}) {
  * ok:    a JSON answer from the API
  * auth:  the login wall (forward-auth redirect, 401/403, or an HTML page where JSON should be): keep the queue
  * retry: the server or the link had a problem (5xx, 408, 429, network error): keep the queue, back off
- * bad:   a 4xx for the whole request (400/413/422): a malformed event is in the batch, send singly to find it
+ * bad:   the API itself said 400/413/422 with its JSON error body: a malformed event is in the batch, send singly
+ *        to find it. Any other 4xx (404/405/410 from the edge, a WAF 400/413 with an HTML body) is not the
+ *        API's verdict on an event, so it is 'retry': the queue stays and backs off.
  */
 export function classifyResponse(res) {
   if (!res) return 'retry';
@@ -63,7 +65,7 @@ export function classifyResponse(res) {
   if (status >= 300 && status < 400) return 'auth';
   if (status === 401 || status === 403) return 'auth';
   if (status === 408 || status === 429 || status >= 500 || status === 0) return 'retry';
-  if (status >= 400) return 'bad';
+  if (status >= 400) return (status === 400 || status === 413 || status === 422) && /json/i.test(contentType) ? 'bad' : 'retry';
   if (redirected) return 'auth';
   if (!/json/i.test(contentType)) return 'auth';   // a 200 login page
   return 'ok';
@@ -105,6 +107,11 @@ export function applyBadBatch(sent, res) {
   if (sent.length > 1) return { singles: true, removes: [], updates: [] };
   const e = sent[0];
   return { singles: false, removes: [], updates: [{ n: e.n, patch: { status: 'rejected', lastCode: 'http_' + (res.status || 400), lastMessage: 'The server refused this event as malformed.', tries: e.tries + 1 } }] };
+}
+
+/** "Retry rejected": put every rejected entry back to pending (same events, same ids, so the server dedupes). */
+export function requeueRejected(entries) {
+  return { removes: [], updates: rejectedOf(entries).map((e) => ({ n: e.n, patch: { status: 'pending', tries: 0, lastCode: null, lastMessage: null } })) };
 }
 
 /** Engine-level wait before the next flush after a retry or a network failure. */

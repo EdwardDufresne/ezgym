@@ -4,6 +4,8 @@
 // never at End, never mid-workout, never as a surprise reload on Today.
 
 /**
+ * `workoutActive` means a workout is on screen or in progress: true while app.w exists, including the Complete
+ * summary after End (the page is not idle until the person leaves it).
  * @param {{hasWaiting: boolean, workoutActive: boolean, moment: 'launch'|'foreground'|'idle'|'workout-ended'}} s
  * @returns {'none'|'wait'|'apply'}
  */

@@ -2,8 +2,8 @@
 // All I/O is injected (store, send, schedule), so the same code runs under node --test.
 //
 // Rules: events are only ever removed once the server says accepted or duplicate. A login redirect,
-// an outage or a 5xx keeps the queue untouched. `rejected` events are parked, visible, never resent.
-import { planBatch, classifyResponse, applyResults, applyBadBatch, nextRetryDelay, syncView, pendingOf } from './logic/outbox.js';
+// an outage or a 5xx keeps the queue untouched. `rejected` events are parked and visible; only the person's "Retry rejected" re-queues them.
+import { planBatch, classifyResponse, applyResults, applyBadBatch, nextRetryDelay, syncView, pendingOf, requeueRejected } from './logic/outbox.js';
 
 export function createEngine({ store, send, onRefresh, schedule = (fn, ms) => setTimeout(fn, ms), cancel = (t) => clearTimeout(t), random = Math.random, onChange = () => {} }) {
   const st = { auth: false, offline: false, syncing: false, failures: 0, lastError: '', entries: [], single: false, warnings: [] };
@@ -62,6 +62,13 @@ export function createEngine({ store, send, onRefresh, schedule = (fn, ms) => se
     kick() { return flush(); },
     async refreshView() { await reload(); emit(); },
     getView: () => ({ ...view(), entries: st.entries, warnings: st.warnings, lastError: st.lastError }),
+    async retryRejected() {
+      await reload();
+      const r = requeueRejected(st.entries);
+      if (r.updates.length) await store.outboxApply(r);
+      st.single = false; await reload(); emit();
+      return flush();
+    },
     markAuth(v) { st.auth = v; emit(); },
     isIdle: () => !inflight,
   };

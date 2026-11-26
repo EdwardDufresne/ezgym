@@ -138,3 +138,29 @@ test('store.commit is atomic over kv and events (memory twin) and keeps the work
   await r.store.commit({ del: ['workout'] });
   assert.equal(await r.store.get('workout'), undefined);
 });
+
+const edge = (status, contentType) => ({ res: { status, type: 'basic', contentType }, json: null });
+
+test('an edge 404/400 with an HTML body never parks anything: the queue is kept and backs off', async () => {
+  for (const bad of [edge(404, 'text/html'), edge(400, 'text/html')]) {
+    const r = rig(() => bad);
+    await r.store.commit({ events: drafts(3) });
+    await r.engine.flush();
+    const out = await r.store.outbox();
+    assert.equal(out.length, 3);
+    assert.ok(out.every((e) => e.status === 'pending'));
+    assert.equal(r.sent.length, 1);              // no bisecting into singles
+    assert.equal(r.timers.length, 1);
+  }
+});
+
+test('Retry rejected re-queues parked events and they sync once the server accepts them', async () => {
+  let ok = false;
+  const r = rig((evs) => ok ? accept(evs) : { res: { status: 422, type: 'basic', contentType: 'application/json' }, json: null });
+  await r.store.commit({ events: drafts(1) });
+  await r.engine.flush();
+  assert.equal((await r.store.outbox())[0].status, 'rejected');
+  ok = true;
+  await r.engine.retryRejected();
+  assert.equal((await r.store.outbox()).length, 0);
+});

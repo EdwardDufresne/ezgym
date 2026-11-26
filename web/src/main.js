@@ -94,6 +94,7 @@ const ACTIONS = {
   popScreen: () => { app.view = app.nav.pop() || 'today'; render(); },
   syncNow: (el) => (app.syncView.kind === 'auth' || (el && el.dataset.signin) ? signIn() : engine.flush()),
   signin: signIn,
+  retryRejected: () => guard(engine.retryRejected()),
   leaveAsk: () => { app.dialog = 'leaveWorkout'; render(); },
   endAsk: () => { app.dialog = 'end'; render(); },
   closeDialog: () => { app.dialog = null; render(); },
@@ -226,7 +227,7 @@ async function boot() {
   await engine.refreshView();
   backTrap = installBackTrap({ onBack });
   sw = await setupUpdates({
-    workoutActive: async () => isActive(app.w) || !!(await app.store.get('workoutActive')),
+    workoutActive: async () => !!app.w || !!(await app.store.get('workoutActive')),
     onState: (s) => { app.updateWaiting = s.waiting; if (app.view === 'settings') render(); },
   }).catch(() => ({ supported: false }));
   render();

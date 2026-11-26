@@ -48,3 +48,9 @@ test('back: every state routes to something other than closing; only exitApp on 
   }
   assert.equal(mayClose('leaveWorkout', 'today'), false);
 });
+
+test('the Complete summary still counts as a workout on screen: no apply on foreground return', () => {
+  // main.js passes workoutActive = !!app.w, which stays true on the Complete view after End
+  assert.equal(decideUpdate({ hasWaiting: true, workoutActive: true, moment: 'foreground' }), 'wait');
+  assert.equal(shouldReloadOnControllerChange({ hadController: true, workoutActive: true, appliedByUs: true }), false);
+});
