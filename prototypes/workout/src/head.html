@@ -192,7 +192,7 @@ var RingLogic = (function () {
       case 'closeSwap': s.sheet = null; return s;
       case 'swap': {
         var old = set.name;
-        s.sets.forEach(function (x) { if (x.swappable && x.name === old && !s.log[x.id]) { x.name = a.name; x.label = x.label.replace(old, a.name); x.weight = a.weight; x.plates = a.eq === 'pulley' ? solve(a.weight, true).plates : []; x.pulley = a.eq === 'pulley'; x.dumbbell = a.eq === 'powerblock'; x.bodyweight = a.eq === 'bodyweight'; } });
+        s.sets.forEach(function (x) { if (x.swappable && x.name === old && !s.log[x.id]) { x.name = a.name; x.label = x.label.replace(old, a.name); x.weight = a.weight; x.plates = a.eq === 'pulley' || a.eq === 'barbell' ? solve(a.weight, a.eq === 'pulley').plates : []; if (a.reps) { x.reps = a.reps; x.repsMax = a.repsMax || null; } x.pulley = a.eq === 'pulley'; x.dumbbell = a.eq === 'powerblock'; x.bodyweight = a.eq === 'bodyweight'; } });
         if (s.sets.every(function (x) { return x.accessory; })) s.lift = a.name;
         s.sheet = null; goTo(s, s.cur);
         s.last = 'Swapped ' + old + ' for ' + a.name + ' on the sets still to do.';

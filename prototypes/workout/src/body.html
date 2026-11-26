@@ -21,12 +21,14 @@ var SessionLogic = (function () {
       case 'focus': s.focus = Math.max(0, Math.min(s.lifts.length, a.i)); return s;
       case 'prev': s.focus = Math.max(0, s.focus - 1); return s;
       case 'next': s.focus = Math.min(s.lifts.length, s.focus + 1); return s;
-      case 'open': if (s.focus < s.lifts.length) { s.view = 'ring'; s.last = 'Opened ' + s.lifts[s.focus].name + '.'; } else s.sheet = 'add'; return s;
+      case 'open': if (s.focus < s.lifts.length) { s.view = 'ring'; s.last = 'Opened ' + s.lifts[s.focus].name + '.'; } else { s.sheet = 'add'; s.pick = Pickers.open(s, 'add'); } return s;
       case 'cards': s.view = 'cards'; s.last = 'Back to the cards. ' + s.lifts[s.focus].name + ' keeps its place.'; return s;
       case 'ring': {
         var L = s.lifts[s.focus], was = L.ring.liftDone;
         L.ring = R.reduce(L.ring, a.action, now);
         s.last = L.ring.last;
+        if (L.ring.sheet === 'swap') { if (!s.pick) s.pick = { more: false, tab: null }; } else s.pick = null;
+        if (a.action.type === 'swap' && a.action.name) Pickers.recent(s.app, a.action.name);
         if (L.ring.toast) { s.toast = { text: L.ring.toast.text, until: L.ring.toast.until, lift: s.focus }; }
         if (!was && L.ring.liftDone) {
           // last set completed or skipped: back to the cards, this card marked done, the next one centred
@@ -45,7 +47,16 @@ var SessionLogic = (function () {
       case 'leaveRing': s.dialog = null; s.view = 'cards'; s.last = 'Back to the cards; ' + s.lifts[s.focus].name + ' saved where you left it.'; return s;
       case 'goHome': s.dialog = null; s.nav = []; s.view = Screens.get('today') ? 'today' : 'home'; if (Screens.get(s.view) && !s.scr[s.view]) s.scr[s.view] = Screens.get(s.view).init(s.app); s.last = 'On Today. The workout stays in progress.'; return s;
       case 'resumeWorkout': s.view = 'cards'; s.last = 'Resumed the workout.'; return s;
-      case 'closeDialog': s.dialog = null; s.sheet = null; return s;
+      case 'closeDialog': s.dialog = null; s.sheet = null; s.pick = null; return s;
+      case 'pickMore': if (s.pick) { s.pick.more = true; s.pick.tab = Pickers.firstTab(s, 'swap'); } return s;
+      case 'pickTab': if (s.pick) s.pick.tab = a.slot; return s;
+      case 'pickBack': if (s.pick) s.pick.more = false; return s;
+      case 'finishDone': {
+        Complete.commit(s, now);
+        var r1 = initial(a.lifts, now); r1.app = s.app; r1.started = false; r1.finished = false;
+        r1.view = Screens.get('today') ? 'today' : 'home'; if (Screens.get(r1.view)) r1.scr[r1.view] = Screens.get(r1.view).init(r1.app);
+        r1.last = 'Workout saved to History. Today moves on to ' + r1.app.today.title + '.'; return r1;
+      }
       case 'endConfirm': {
         s.lifts.forEach(function (L) { L.ring.sets.forEach(function (x) { if (!L.ring.log[x.id]) L.ring.log[x.id] = { weight: x.weight, reps: x.reps, status: 'skipped' }; }); L.ring.liftDone = true; });
         s.dialog = null; s.view = 'complete'; s.endedAt = now; s.finished = true; s.last = 'Workout ended; sets not done are marked skipped.'; return s;
@@ -54,6 +65,7 @@ var SessionLogic = (function () {
         var acc = { key: 'acc' + now, name: a.name, accessory: true, equipment: a.eq, last: 'new', top: '3 × ' + a.reps + '–' + a.repsMax, topWeight: a.weight,
           sets: [1, 2, 3].map(function (n) { return { kind: 'work', label: 'Set ' + n, group: a.name.toUpperCase(), weight: a.weight, reps: a.reps, repsMax: a.repsMax, plates: a.eq === 'pulley' ? R.solve(a.weight, true).plates : [] }; }) };
         s.lifts.push({ key: acc.key, name: acc.name, accessory: true, last: '—', top: acc.top, topWeight: a.weight, amrap: false, ring: R.initial(acc) });
+        Pickers.recent(s.app, a.name); s.pick = null;
         s.focus = s.lifts.length - 1; s.sheet = null; s.last = 'Added ' + a.name + ' as a card before Add accessory.'; return s;
       }
       case 'restart': { var keep = s.app, r0 = initial(a.lifts, now); r0.app = keep; return r0; }
@@ -108,13 +120,6 @@ var SessionLogic = (function () {
   function A(name, inner, extra) { return '<div data-a="' + name + '"' + (extra || '') + '>' + inner + '</div>'; }
   function L() { return ses.lifts[Math.min(ses.focus, ses.lifts.length - 1)]; }
 
-  /* ---------- swap options: no pulley while the rack is in use for squat or press ---------- */
-  var SWAPS = {
-    'One-arm row': [['DB rear-delt fly', 'Upper back · PowerBlock', 20, 'powerblock'], ['Chest-supported DB row', 'Pull · PowerBlock + bench', 40, 'powerblock'], ['Chin-up', 'Pull · pull-up bar', 0, 'bodyweight']],
-    'Face pull': [['DB rear-delt fly', 'Upper back · PowerBlock', 20, 'powerblock'], ['Pulley seated row', 'Pull · pulley', 70, 'pulley'], ['Chest-supported DB row', 'Pull · PowerBlock + bench', 40, 'powerblock']],
-    'Lateral raise': [['Pulley lateral raise', 'Shoulders · pulley', 15, 'pulley'], ['Seated DB press', 'Shoulders · PowerBlock', 35, 'powerblock'], ['DB rear-delt fly', 'Upper back · PowerBlock', 20, 'powerblock']]
-  };
-  var ADD = [['DB curl', 'Arms · PowerBlock', 25, 'powerblock', 10, 12], ['Hammer curl', 'Arms · PowerBlock', 25, 'powerblock', 10, 12], ['Pushdown', 'Arms · pulley', 40, 'pulley', 12, 15], ['Hanging knee raise', 'Core · pull-up bar', 0, 'bodyweight', 10, 15]];
 
   /* ---------- ring screen (from the ring prototype) ---------- */
   function actions(st, v, cover) {
@@ -199,10 +204,7 @@ var SessionLogic = (function () {
       h += '<div class="abs band" style="left:12px;top:421px;width:194px;height:132px;display:flex;gap:8px">' + A('complete', EZ.Button({ label: st.editing ? 'Save' : 'Done', icon: 'check', variant: 'primary', size: 'cover' }), ' style="flex:1"') +
         A('back', EZ.Button({ label: 'Back', icon: 'back', variant: 'secondary', size: 'cover' }), ' style="width:72px"' + (st.cur === 0 ? ' class="dis"' : '')) + '</div>';
     }
-    if (st.sheet === 'swap') {
-      var opts = SWAPS[s.name] || SWAPS['Face pull'];
-      h += '<div class="abs" style="inset:0;z-index:30' + (cover ? ';bottom:156px' : '') + '">' + EZ.BottomSheet({ title: 'Swap ' + s.name, meta: s.pulley || s.kind !== 'partner' ? 'Best 3 for this slot' : 'Best 3 without the pulley (the rack is in use)', body: opts.map(function (o) { return A('swap', EZ.Option({ title: o[0], meta: o[1] + (o[2] ? ' · ' + o[2] + ' lb' : '') }), ' data-name="' + o[0] + '" data-w="' + o[2] + '" data-eq="' + o[3] + '"'); }).join('') + EZ.Option({ title: 'More…', meta: 'Not in this prototype', more: true }) }) + '</div>';
-    }
+    if (st.sheet === 'swap') h += Pickers.render(ses, 'swap', cover);
     return h;
   }
 
@@ -303,7 +305,7 @@ var SessionLogic = (function () {
       if (nl) h += '<section class="abs" style="left:16px;right:16px;top:732px;display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:var(--radius-l);box-shadow:inset 0 0 0 1px var(--line)"><span class="caps" style="color:var(--ink-3)">' + nl.label + '</span>' +
         '<span style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="ez-num num-md">' + nl.text + '</span>' + (nl.plates ? EZ.PlateList({ plates: nl.plates }) : nl.pb ? '<span class="meta" style="color:var(--ink-2)">' + nl.pb + '</span>' : '') + '</span></section>';
       else if (F) h += '<section class="abs" style="left:16px;right:16px;top:732px"><span class="label" style="color:var(--green)">' + F.name + ' is done.</span></section>';
-      else h += '<section class="abs" style="left:16px;right:16px;top:732px;display:flex;flex-direction:column;gap:4px"><span class="caps" style="color:var(--ink-3)">Not trained today</span><span class="label">Arms · Core</span></section>';
+      else h += '<section class="abs" style="left:16px;right:16px;top:732px;display:flex;flex-direction:column;gap:4px"><span class="caps" style="color:var(--ink-3)">Not trained today</span><span class="label">' + Pickers.untrained(ses).join(' · ') + '</span></section>';
       h += '<div class="abs" style="left:16px;right:16px;bottom:24px">' + A(F ? 'open' : 'open', EZ.Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', size: 'lg', block: true })) + '</div>';
     } else {
       h += '<header class="abs" style="left:12px;right:16px;top:8px;display:flex;align-items:center;gap:12px"><div class="endc">' + A('endAsk', EZ.Button({ label: 'End workout', variant: 'ghost' })) + '</div>' +
@@ -314,23 +316,8 @@ var SessionLogic = (function () {
       h += '<div class="abs cvbtn" style="left:86px;width:308px;top:334px">' + A('open', EZ.Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', block: true })) + '</div>';
       if (opt.band) h += EZ.CoverBand({ zone: false });
     }
-    if (ses.sheet === 'add') h += '<div class="abs" style="inset:0;z-index:30' + (cover ? ';bottom:156px' : '') + '">' + EZ.BottomSheet({ title: 'Add accessory', meta: 'Slots not trained today first', body: ADD.map(function (o) { return A('add', EZ.Option({ title: o[0], meta: o[1] + ' · ' + o[4] + '–' + o[5] + ' reps', icon: 'plus' }), ' data-name="' + o[0] + '" data-w="' + o[2] + '" data-eq="' + o[3] + '" data-r="' + o[4] + '" data-rm="' + o[5] + '"'); }).join('') }) + '</div>';
+    if (ses.sheet === 'add') h += Pickers.render(ses, 'add', cover);
     return h;
-  }
-
-  function renderComplete(cover) {
-    var sm = S.summary(ses, now());
-    var rows = ses.lifts.filter(function (Lf) { return Lf.amrap; }).map(function (Lf) {
-      var am = Lf.ring.sets.filter(function (x) { return x.kind === 'amrap'; })[0], lg = Lf.ring.log[am.id];
-      var res = lg && lg.status !== 'skipped' ? fmtW(lg.weight) + ' × ' + lg.reps : 'skipped';
-      var e1 = lg && lg.status !== 'skipped' ? Math.round(lg.weight * (1 + lg.reps / 30)) : null;
-      return '<article style="display:flex;flex-direction:column;gap:6px;padding:' + (cover ? 12 : 16) + 'px;border-radius:var(--radius-l);background:var(--surface-1)"><span class="label">' + Lf.name + '</span><span class="ez-num ' + (cover ? 'num-md' : 'num-lg') + '" style="color:' + (lg && lg.status !== 'skipped' ? 'var(--amrap)' : 'var(--ink-3)') + '">' + res + '</span>' +
-        '<span class="meta" style="color:' + (lg && lg.reps > am.beat ? 'var(--green)' : 'var(--ink-2)') + '">beat ' + am.beat + (lg && lg.status !== 'skipped' ? (lg.reps > am.beat ? ' · +' + (lg.reps - am.beat) : lg.reps === am.beat ? ' · matched' : ' · ' + (lg.reps - am.beat)) : '') + '</span>' + (e1 ? '<span class="meta" style="color:var(--ink-3)">e1RM <b class="ez-num" style="color:var(--ink)">' + e1 + '</b></span>' : '') + '</article>';
-    }).join('');
-    return '<div class="abs" style="left:16px;right:16px;top:' + (cover ? 10 : 24) + 'px;display:flex;flex-direction:column;gap:' + (cover ? 10 : 20) + 'px"><div><h1 class="title" style="margin:0">Workout complete</h1><span class="meta" style="color:var(--ink-2)">' + sm.done + ' sets logged · ' + sm.skipped + ' skipped · <b class="ez-num">' + sm.minutes + ' min</b></span></div>' +
-      '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">' + rows + '</div>' +
-      (cover ? '' : '<label class="caps" for="note" style="color:var(--ink-3)">Note · optional</label><textarea id="note" rows="3" placeholder="How did it go?" style="resize:none;padding:12px 16px;border:0;border-radius:var(--radius-m);background:var(--surface-1);box-shadow:inset 0 0 0 1.5px var(--line-strong);color:var(--ink);font:16px/22px var(--font-sans)"></textarea>') + '</div>' +
-      '<div class="abs ' + (cover ? 'cvbtn' : '') + '" style="left:16px;right:16px;' + (cover ? 'top:330px' : 'bottom:24px') + '">' + A('restart', EZ.Button({ label: 'Done', icon: 'check', variant: 'primary', size: cover ? null : 'lg', block: true })) + '</div>' + (cover && opt.band ? EZ.CoverBand({ zone: false }) : '');
   }
 
   var DIALOGS = {
@@ -354,7 +341,7 @@ var SessionLogic = (function () {
       A(d[2], EZ.Button({ label: d[3], variant: 'primary', block: true })) + A('closeDialog', EZ.Button({ label: d[4], variant: 'secondary', block: true })) + '</div></section></div>';
   }
   function renderHome(cover) {
-    var sm = S.summary(ses, now()), live = !ses.finished;
+    var sm = S.summary(ses, now()), live = ses.started && !ses.finished;
     return '<div class="abs" style="left:16px;right:16px;top:' + (cover ? 10 : 24) + 'px;display:flex;flex-direction:column;gap:16px"><h1 class="title" style="margin:0">Today</h1>' +
       '<section style="display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--radius-l);background:var(--surface-1)"><span class="caps" style="color:' + (live ? 'var(--ink)' : 'var(--ink-3)') + '">' + (live ? 'In progress · ' + (sm.done + sm.skipped) + ' of ' + sm.sets + ' sets' : 'Done for today') + '</span>' +
       '<span class="title">Session A</span><span class="meta" style="color:var(--ink-2)">Squat + Bench · Leader 1, week 1</span>' +
@@ -383,9 +370,10 @@ var SessionLogic = (function () {
     var cover = layout() === 'cover', h;
     app.className = cover ? 'cover' : 'open';
     var sdef = Screens.get(ses.view);
-    h = sdef ? renderScreen(sdef, cover) : ses.view === 'ring' ? renderRing(cover) : ses.view === 'complete' ? renderComplete(cover) : ses.view === 'home' ? renderHome(cover) : renderCards(cover);
+    h = sdef ? renderScreen(sdef, cover) : ses.view === 'ring' ? renderRing(cover) : ses.view === 'home' ? renderHome(cover) : renderCards(cover);
     if (cover && ses.view === 'ring' && opt.band) h += EZ.CoverBand({ zone: false });
     app.innerHTML = h + renderToast(cover) + renderDialog(cover);
+    Pickers.after(app);
     renderDrawer();
   }
 
@@ -421,9 +409,10 @@ var SessionLogic = (function () {
     if (!el) return;
     var a = el.getAttribute('data-a');
     if (a === 'weight' || a === 'reps') { var b = e.target.closest('.ez-step__btn'); if (!b) return; return ring({ type: 'step', field: a, dir: b === el.querySelectorAll('.ez-step__btn')[0] ? -1 : 1 }); }
-    if (a === 'swap') return ring({ type: 'swap', name: el.dataset.name, weight: +el.dataset.w, eq: el.dataset.eq });
+    if (a === 'swap') return ring({ type: 'swap', name: el.dataset.name, weight: +el.dataset.w, eq: el.dataset.eq, reps: +el.dataset.r, repsMax: +el.dataset.rm });
+    if (a === 'pickTab') return act({ type: 'pickTab', slot: el.dataset.slot });
+    if (a === 'finishDone') return act({ type: 'finishDone', lifts: lifts() });
     if (a === 'add') return act({ type: 'addAccessory', name: el.dataset.name, weight: +el.dataset.w, eq: el.dataset.eq, reps: +el.dataset.r, repsMax: +el.dataset.rm });
-    if (a === 'restart') { act({ type: 'restart', lifts: lifts() }); ses.view = 'home'; ses.finished = true; return render(); }
     if (a === 'exitApp') { leaving = true; return history.go(-2); }
     if (RING_ACTS.indexOf(a) >= 0) return ring({ type: a });
     act({ type: a });
@@ -510,11 +499,12 @@ var SessionLogic = (function () {
     var F = ses.lifts[Math.min(ses.focus, ses.lifts.length - 1)];
     if (ses.dialog) return act({ type: 'closeDialog' });
     if (ses.sheet) return act({ type: 'closeDialog' });
+    if (ses.view === 'ring' && F.ring.sheet && ses.pick && ses.pick.more) return act({ type: 'pickBack' });
     if (ses.view === 'ring' && F.ring.sheet) return ring({ type: 'closeSwap' });
     if (ses.view === 'ring' && F.ring.editing) return ring({ type: 'cancelEdit' });
     if (ses.view === 'ring') return act({ type: 'ask', dialog: 'leaveRing' });
     if (ses.view === 'cards') return act({ type: 'ask', dialog: 'leaveWorkout' });
-    if (ses.view === 'complete') return act({ type: 'goHome' });
+    if (ses.view === 'complete') return act({ type: 'finishDone', lifts: lifts() });
     var bdef = Screens.get(ses.view);
     if (bdef) {
       var ba = bdef.back ? bdef.back(ses.scr[ses.view], ses.app, ctx(layout() === 'cover')) : null;
