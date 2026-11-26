@@ -69,6 +69,18 @@ var Pickers = (function () {
     });
     return out;
   }
+  /* every approved row of one slot for the More list: pickable ones ranked first, then the ones that cannot be picked, each with its reason */
+  function slotList(ses, mode, slot) {
+    var app = ses.app, rack = rackLift(ses), skip = used(ses), cur = mode === 'swap' ? canon(currentName(ses)) : null, ok = [], no = [];
+    slotRows(app, slot).forEach(function (o, i) {
+      o.order = i; o.recent = recentIdx(app, o.name) < 999;
+      if (o.name === cur) o.off = 'Current exercise';
+      else if (skip[o.name]) o.off = 'Already in today\u2019s workout';
+      else if (rack && o.eq === 'pulley') o.off = 'No pulley while the ' + rack + ' uses the rack';
+      (o.off ? no : ok).push(o);
+    });
+    return rank(app, ok, null).concat(no);
+  }
   function rank(app, list, curEq) {
     return list.slice().sort(function (a, b) {
       return recentIdx(app, a.name) - recentIdx(app, b.name) || ((b.eq === curEq) - (a.eq === curEq)) || a.order - b.order;
@@ -94,6 +106,7 @@ var Pickers = (function () {
   function recent(app, name) { var c = canon(name); app.recents = [c].concat((app.recents || []).filter(function (x) { return x !== c; })).slice(0, 8); }
 
   function optHtml(o, mode, app) {
+    if (o.off) return '<div class="pk-off" aria-disabled="true" data-off="' + esc(o.name) + '">' + EZ.Option({ title: o.name, meta: o.slot + ' · ' + o.off, icon: null }) + '</div>';
     var w = startWeight(app, o.name), r = range(o.name), bw = o.eq === 'bodyweight';
     var meta = o.slot + ' · ' + equipLabel(o) + (bw ? '' : ' · ' + w + ' lb' + (o.eq === 'powerblock' ? ' / hand' : '')) + (mode === 'add' ? ' · ' + r[0] + '–' + r[1] + ' reps' : '') + (o.recent ? ' · recent' : '');
     var d = ' data-name="' + esc(o.name) + '" data-w="' + w + '" data-eq="' + o.eq + '" data-r="' + r[0] + '" data-rm="' + r[1] + '"';
@@ -109,11 +122,11 @@ var Pickers = (function () {
       body = alts.map(function (o) { return optHtml(o, 'swap', app); }).join('') + '<div data-a="pickMore">' + EZ.Option({ title: 'More…', meta: 'All slots, recent first', more: true }) + '</div>';
     } else {
       var order = tabOrder(ses, mode), tab = pk.tab || order[0], P = pool(ses, mode), tr = trainedSlots(ses);
-      var rows = rank(app, P.filter(function (o) { return o.slot === tab; }), null);
-      meta = rule || (mode === 'add' ? 'Slots not trained today come first' : 'Recent choices first');
+      var rows = slotList(ses, mode, tab);
+      meta = mode === 'add' ? 'Slots not trained today come first' : 'Recent choices first';
       body = '<div class="pk-tabs">' + order.map(function (s) {
         return '<div data-a="pickTab" data-slot="' + s + '">' + EZ.Chip({ label: s, tap: true, selected: s === tab, icon: mode === 'add' && tr[s] ? 'check' : null }) + '</div>';
-      }).join('') + '</div><div class="pk-list">' + (rows.length ? rows.map(function (o) { return optHtml(o, mode, app); }).join('') : '<p class="meta" style="margin:8px 4px;color:var(--ink-3)">Nothing left in ' + tab + ' for this workout.</p>') + '</div>';
+      }).join('') + '</div><div class="pk-list">' + (rows.length ? rows.map(function (o) { return optHtml(o, mode, app); }).join('') : '<p class="meta" style="margin:8px 4px;color:var(--ink-3)">No approved options in ' + tab + '.</p>') + '</div>';
     }
     return '<div class="abs pk' + (pk.more ? ' pk-more' : '') + '" style="inset:0;z-index:30' + (cover ? ';bottom:156px' : '') + '">' + EZ.BottomSheet({ title: title, meta: meta, body: body }) + '</div>';
   }
@@ -122,7 +135,7 @@ var Pickers = (function () {
     var t = root.querySelector('.pk-tabs .is-selected'), c = root.querySelector('.pk-tabs');
     if (t && c) c.scrollLeft = t.parentNode.offsetLeft - (c.clientWidth - t.offsetWidth) / 2;
   }
-  return { SLOTS: SLOTS, canon: canon, find: find, untrained: untrained, rackLift: rackLift, alternatives: alternatives, open: open, recent: recent, firstTab: firstTab, tabOrder: tabOrder, pool: pool, render: render, after: after, startWeight: startWeight, range: range };
+  return { SLOTS: SLOTS, canon: canon, find: find, untrained: untrained, rackLift: rackLift, alternatives: alternatives, open: open, recent: recent, firstTab: firstTab, tabOrder: tabOrder, pool: pool, slotList: slotList, render: render, after: after, startWeight: startWeight, range: range };
 })();
 
 var Complete = (function () {
