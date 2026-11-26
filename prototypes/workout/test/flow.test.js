@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 (async()=>{const b=await chromium.launch();const S=process.argv[2];
 for (const [w,h,tag] of [[411,964,'o'],[480,565,'c']]){
 const p=await b.newPage({viewport:{width:w,height:h},hasTouch:true});const errs=[];p.on('pageerror',e=>errs.push(e.message));
-await p.goto('file://'+S+'/dist/workout-session.html');await p.waitForTimeout(300);
+await p.goto('file://'+S+'/dist/workout-session.html?at=cards');await p.waitForTimeout(300);
 const tap=async sel=>{await p.click(sel);await p.waitForTimeout(380)};
 const say=async n=>{await p.screenshot({path:`${S}/shots/${tag}-${n}.png`})};
 const state=async()=>p.evaluate(()=>{const d=document.getElementById('drawer');document.getElementById('tab').click();const t=[...d.querySelectorAll('dd')].map(x=>x.textContent).join(' | ');document.getElementById('tab').click();return t});

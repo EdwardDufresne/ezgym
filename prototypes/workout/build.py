@@ -49,7 +49,10 @@ def lifts():
     return [sq, be, lr]
 
 def main():
-    t = (HERE / "src" / "head.html").read_text() + (HERE / "src" / "body.html").read_text()
+    scr = sorted((HERE / "src" / "screens").glob("*.js"))   # _core.js sorts first
+    scripts = "".join("<script>/* %s */\n%s\n</script>\n" % (f.name, f.read_text()) for f in scr)
+    for f in scr: assert "</script" not in f.read_text().lower(), f.name + " must not contain </script"
+    t = (HERE / "src" / "head.html").read_text() + scripts + (HERE / "src" / "body.html").read_text()
     js = (DS / "components" / "bundle.js").read_text(); css = (DS / "components" / "bundle.css").read_text()
     assert "</script" not in js.lower(), "bundle.js must not contain </script"
     t = (t.replace("/*@@TOKENS@@*/", tokens_css()).replace("/*@@BUNDLECSS@@*/", css)

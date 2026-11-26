@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const eq=(got,want,msg)=>{ if(got!==want) bad.push(msg+'\n    got:  '+got+'\n    want: '+want); };
 for (const [w,h,tag] of [[411,964,'o'],[480,565,'c']]){
 const p=await b.newPage({viewport:{width:w,height:h},hasTouch:true});const errs=[];p.on('pageerror',e=>errs.push(e.message));
-await p.goto('file://'+S+'/dist/workout-session.html');await p.waitForTimeout(300);
+await p.goto('file://'+S+'/dist/workout-session.html?at=cards');await p.waitForTimeout(300);
 // drawer: the Ring line is the current lift's sets in order, current one in [brackets]
 const ringLine=async()=>p.evaluate(()=>{const d=document.getElementById('drawer'),t=document.getElementById('tab');const was=!d.hidden;if(!was)t.click();const dt=[...d.querySelectorAll('dt')].filter(x=>x.textContent==='Ring')[0];const r=dt.nextElementSibling.textContent;if(!was)t.click();return r;});
 const walk=async(name,step)=>{await p.evaluate(([n,s])=>{const d=document.getElementById('drawer'),t=document.getElementById('tab');if(d.hidden)t.click();

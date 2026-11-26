@@ -7,7 +7,7 @@ var SessionLogic = (function () {
   var R = RingLogic;
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function initial(lifts, now) {
-    return { view: 'cards', focus: 0, startedAt: now, dialog: null, sheet: null, toast: null, last: 'Workout started.',
+    return { view: 'cards', started: true, nav: [], scr: {}, app: Screens.seed(), focus: 0, startedAt: now, dialog: null, sheet: null, toast: null, last: 'Workout started.',
       lifts: lifts.map(function (l) { return { key: l.key, name: l.name, accessory: !!l.accessory, last: l.last, top: l.top, topWeight: l.topWeight, amrap: !!l.amrap, ring: R.initial(l) }; }) };
   }
   function nextUndone(s, from) {
@@ -43,7 +43,7 @@ var SessionLogic = (function () {
       case 'endAsk': s.dialog = 'end'; return s;
       case 'ask': s.dialog = a.dialog; return s;
       case 'leaveRing': s.dialog = null; s.view = 'cards'; s.last = 'Back to the cards; ' + s.lifts[s.focus].name + ' saved where you left it.'; return s;
-      case 'goHome': s.dialog = null; s.view = 'home'; s.last = 'On Today. The workout stays in progress.'; return s;
+      case 'goHome': s.dialog = null; s.nav = []; s.view = Screens.get('today') ? 'today' : 'home'; if (Screens.get(s.view) && !s.scr[s.view]) s.scr[s.view] = Screens.get(s.view).init(s.app); s.last = 'On Today. The workout stays in progress.'; return s;
       case 'resumeWorkout': s.view = 'cards'; s.last = 'Resumed the workout.'; return s;
       case 'closeDialog': s.dialog = null; s.sheet = null; return s;
       case 'endConfirm': {
@@ -56,7 +56,15 @@ var SessionLogic = (function () {
         s.lifts.push({ key: acc.key, name: acc.name, accessory: true, last: '—', top: acc.top, topWeight: a.weight, amrap: false, ring: R.initial(acc) });
         s.focus = s.lifts.length - 1; s.sheet = null; s.last = 'Added ' + a.name + ' as a card before Add accessory.'; return s;
       }
-      case 'restart': return initial(a.lifts, now);
+      case 'restart': { var keep = s.app, r0 = initial(a.lifts, now); r0.app = keep; return r0; }
+      /* ---------- screens (src/screens/*.js) ---------- */
+      case 'tab': if (!Screens.get(a.to)) return s; s.nav = []; s.dialog = null; s.sheet = null; s.view = a.to; if (!s.scr[a.to]) s.scr[a.to] = Screens.get(a.to).init(s.app); s.last = 'Tab: ' + a.to + '.'; return s;
+      case 'go': if (!Screens.get(a.to)) return s; s.nav.push(s.view); s.view = a.to; s.scr[a.to] = Screens.get(a.to).init(s.app, a.arg); s.last = 'Opened ' + a.to + (a.arg ? ' (' + a.arg + ')' : '') + '.'; return s;
+      case 'pop': s.dialog = null; s.view = s.nav.pop() || (Screens.get('today') ? 'today' : 'home'); if (Screens.get(s.view) && !s.scr[s.view]) s.scr[s.view] = Screens.get(s.view).init(s.app); s.last = 'Back to ' + s.view + '.'; return s;
+      case 'scr': { var nm = a.screen || s.view, def = Screens.get(nm); if (!def) return s; if (!s.scr[nm]) s.scr[nm] = def.init(s.app); s.dialog = null;
+        def.reduce(s.scr[nm], s.app, a.a, { now: now, ses: s }); return s; }
+      case 'askS': s.dialog = 'S:' + a.dialog; s.dialogArg = a.arg; return s;
+      case 'startWorkout': s.started = true; s.startedAt = now; s.nav = []; s.view = 'cards'; s.last = 'Workout started.'; return s;
       default: return s;
     }
   }
@@ -87,7 +95,13 @@ var SessionLogic = (function () {
   function mmss(t) { return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
   function fmtW(w) { return String(Math.round(w * 100) / 100); }
   function lifts() { return JSON.parse(JSON.stringify(window.LIFTS)); }
-  function reset() { ses = S.initial(lifts(), now()); render(); }
+  var bootAt = (location.search.match(/at=(\w+)/) || [])[1];
+  function reset() {
+    ses = S.initial(lifts(), now());
+    var first = bootAt || (Screens.get('today') ? 'today' : 'cards');
+    if (first !== 'cards' && first !== 'ring' && Screens.get(first)) { ses.started = false; ses.view = first; ses.scr[first] = Screens.get(first).init(ses.app); }
+    render();
+  }
   function act(a) { ses = S.reduce(ses, a, now()); render(); }
   function ring(a) { act({ type: 'ring', action: a }); }
   function layout() { return opt.layout !== 'auto' ? opt.layout : (window.innerHeight < 700 ? 'cover' : 'open'); }
@@ -326,6 +340,13 @@ var SessionLogic = (function () {
     exitApp: function () { return ['Close ezgym?', ses.finished ? 'Nothing is in progress.' : 'Your workout stays in progress and resumes next time.', 'exitApp', 'Close', 'Stay']; }
   };
   function renderDialog(cover) {
+    if (ses.dialog && ses.dialog.indexOf('S:') === 0) {
+      var fn = Screens.getDialog(ses.dialog.slice(2)); if (!fn) return '';
+      var sd = fn(ses.app, ses, ses.dialogArg);
+      return '<div class="abs" style="inset:0;z-index:60' + (cover ? ';bottom:156px' : '') + '">' + A('closeDialog', '<div class="ez-scrim"></div>') +
+        '<section class="ez-dialog" role="alertdialog"><h2 class="heading">' + sd.title + '</h2><p class="body">' + sd.body + '</p><div class="ez-dialog__acts">' +
+        '<div data-ok="1">' + EZ.Button({ label: sd.okLabel, variant: sd.danger ? 'destructive' : 'primary', block: true }) + '</div>' + A('closeDialog', EZ.Button({ label: sd.cancelLabel || 'Cancel', variant: 'secondary', block: true })) + '</div></section></div>';
+    }
     if (!ses.dialog || !DIALOGS[ses.dialog]) return '';
     var d = DIALOGS[ses.dialog](S.summary(ses, now()));
     return '<div class="abs" style="inset:0;z-index:60' + (cover ? ';bottom:156px' : '') + '">' + A('closeDialog', '<div class="ez-scrim"></div>') +
@@ -345,10 +366,24 @@ var SessionLogic = (function () {
     return '<div class="abs" style="z-index:45;' + (cover ? 'left:6px;width:300px;top:6px' : 'left:12px;right:12px;top:10px') + '">' + A('toast', EZ.Toast({ text: ses.toast.text, action: 'Undo', size: 'slim', left: Math.max(0, (ses.toast.until - now()) / 8000) })) + '</div>';
   }
 
+  function ctx(cover) { return { ses: ses, now: now(), cover: cover, EZ: EZ, A: A, fmtW: fmtW, mmss: mmss, summary: S.summary(ses, now()), band: opt.band }; }
+  function tabBar(active, cover) {
+    var order = ['today', 'history', 'program'], k = 0;
+    var tb = EZ.TabBar({ active: active }).replace(/<button type="button" class="ez-tab/g, function () { return '<button type="button" data-tab="' + order[k++] + '" class="ez-tab'; });
+    return '<div class="abs" style="left:0;right:0;z-index:20;' + (cover ? 'top:337px' : 'bottom:0') + '">' + tb + '</div>';
+  }
+  function renderScreen(def, cover) {
+    var nm = ses.view; if (!ses.scr[nm]) ses.scr[nm] = def.init(ses.app);
+    var h = def.render(ses.scr[nm], ses.app, cover, ctx(cover));
+    if (def.tab && !ses.nav.length) h += tabBar(def.tab, cover);
+    if (cover && opt.band) h += EZ.CoverBand({ zone: false });
+    return h;
+  }
   function render() {
     var cover = layout() === 'cover', h;
     app.className = cover ? 'cover' : 'open';
-    h = ses.view === 'ring' ? renderRing(cover) : ses.view === 'complete' ? renderComplete(cover) : ses.view === 'home' ? renderHome(cover) : renderCards(cover);
+    var sdef = Screens.get(ses.view);
+    h = sdef ? renderScreen(sdef, cover) : ses.view === 'ring' ? renderRing(cover) : ses.view === 'complete' ? renderComplete(cover) : ses.view === 'home' ? renderHome(cover) : renderCards(cover);
     if (cover && ses.view === 'ring' && opt.band) h += EZ.CoverBand({ zone: false });
     app.innerHTML = h + renderToast(cover) + renderDialog(cover);
     renderDrawer();
@@ -358,6 +393,17 @@ var SessionLogic = (function () {
   var RING_ACTS = ['complete', 'back', 'skip', 'skipWarmups', 'addSet', 'deleteAux', 'pause', 'resume', 'openSwap', 'cancelEdit'];
   app.addEventListener('click', function (e) {
     if (swiped) { swiped = false; return; }
+    var hk = e.target.closest('[data-tab],[data-go],[data-s],[data-ask],[data-ok]');
+    if (hk) {
+      var d = hk.dataset;
+      if (d.ok) { var fn = Screens.getDialog(ses.dialog.slice(2)), okA = fn(ses.app, ses, ses.dialogArg).ok; return act(okA.type ? okA : { type: 'closeDialog' }); }
+      if (d.tab) return act({ type: 'tab', to: d.tab });
+      if (d.go) return act({ type: 'go', to: d.go, arg: d.arg });
+      if (d.ask) return act({ type: 'askS', dialog: d.ask, arg: d.arg });
+      var sa = {}; Object.keys(d).forEach(function (k) { if (k !== 's') sa[k] = d[k]; }); sa.type = d.s;
+      var sb = e.target.closest('.ez-step__btn'); if (sb && hk.contains(sb)) sa.dir = sb === hk.querySelectorAll('.ez-step__btn')[0] ? -1 : 1; else if (hk.querySelector('.ez-step__btn')) return;
+      return act({ type: 'scr', a: sa });
+    }
     var el = e.target.closest('[data-a]');
     if (el && el.getAttribute('data-a') === 'toast') { return e.target.closest('.ez-toast__x') ? act({ type: 'dismiss' }) : e.target.closest('.ez-toast__act') ? act({ type: 'undo' }) : null; }
     if (ses.view === 'ring') {
@@ -429,7 +475,7 @@ var SessionLogic = (function () {
     h += '<p class="chg"><b>Just now:</b> ' + (ses.last || '') + '</p>';
     h += '<h2>Walkthroughs</h2><div>' + WALKS.map(function (w, i) { return '<button data-w="' + i + '" class="' + (walk && walk.i === i ? 'on' : '') + '">' + w.name + '</button>'; }).join('') + '</div>';
     if (walk) h += '<p>' + WALKS[walk.i].desc + '</p><div>' + WALKS[walk.i].steps.map(function (st, i) { return '<button data-st="' + i + '" class="' + (i < walk.at ? 'done' : i === walk.at ? 'nextstep' : '') + '">' + (i + 1) + '. ' + st[0] + '</button>'; }).join('') + '</div>';
-    h += '<h2>State</h2><dl><dt>Screen</dt><dd>' + (ses.view === 'ring' ? 'Ring · ' + F.name : ses.view === 'complete' ? 'Workout complete' : 'Cards · ' + (ses.focus < ses.lifts.length ? F.name : 'Add accessory') + ' centred') + '</dd>' +
+    h += '<h2>State</h2><dl><dt>Screen</dt><dd>' + (Screens.get(ses.view) ? ses.view + (ses.nav.length ? ' (stack: ' + ses.nav.join(' › ') + ')' : '') : ses.view === 'ring' ? 'Ring · ' + F.name : ses.view === 'complete' ? 'Workout complete' : 'Cards · ' + (ses.focus < ses.lifts.length ? F.name : 'Add accessory') + ' centred') + '</dd>' +
       '<dt>Lifts</dt><dd>' + ses.lifts.map(function (Lf) { var n = Object.keys(Lf.ring.log).length; return Lf.name + ' ' + (Lf.ring.liftDone ? '✓' : n + '/' + Lf.ring.sets.length); }).join(' · ') + '</dd>' +
       '<dt>Ring</dt><dd>' + F.ring.sets.map(function (x, i) { return (i === F.ring.cur && !F.ring.liftDone ? '[' + x.label + ']' : x.label); }).join(', ') + '</dd>' +
       '<dt>Sets</dt><dd>' + sm.done + ' logged · ' + sm.skipped + ' skipped · ' + sm.sets + ' total</dd></dl>';
@@ -468,6 +514,13 @@ var SessionLogic = (function () {
     if (ses.view === 'ring') return act({ type: 'ask', dialog: 'leaveRing' });
     if (ses.view === 'cards') return act({ type: 'ask', dialog: 'leaveWorkout' });
     if (ses.view === 'complete') return act({ type: 'goHome' });
+    var bdef = Screens.get(ses.view);
+    if (bdef) {
+      var ba = bdef.back ? bdef.back(ses.scr[ses.view], ses.app, ctx(layout() === 'cover')) : null;
+      if (ba) return act({ type: 'scr', a: ba });
+      if (ses.nav.length) return act({ type: 'pop' });
+      if (ses.view !== 'today' && Screens.get('today')) return act({ type: 'tab', to: 'today' });
+    }
     return act({ type: 'ask', dialog: 'exitApp' });   // home is the root: only here can back close the app, and it asks first
   }
   history.replaceState({ ez: 'root' }, ''); history.pushState({ ez: 'trap' }, '');
