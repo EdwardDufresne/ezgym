@@ -18,7 +18,7 @@
 
   function head(c, cover) {
     return '<header class="abs" style="left:16px;right:' + (cover ? 12 : 16) + 'px;top:' + (cover ? 4 : 24) + 'px;display:flex;align-items:center;justify-content:space-between;gap:12px">' +
-      '<div style="display:flex;flex-direction:column;gap:' + (cover ? 2 : 4) + 'px"><h1 class="title" style="margin:0">Today</h1><span class="meta" style="color:var(--ink-3)">' + esc(c.app.today.date) + '</span></div>' +
+      '<div style="display:flex;flex-direction:column;gap:' + (cover ? 2 : 4) + 'px"><h1 class="title" style="margin:0">Today</h1><span class="meta" style="color:var(--ink-3)">' + esc(c.ctx.ses.doneToday && c.ctx.ses.doneToday.date ? c.ctx.ses.doneToday.date : c.app.today.date) + '</span></div>' +
       '<div data-go="settings">' + c.EZ.IconButton({ icon: 'gear', label: 'Settings', size: cover ? 'cover' : null }) + '</div></header>';
   }
 
@@ -37,7 +37,7 @@
     }
     if (finished) {
       var S = S0;
-      if (!(cover && dt)) h += '<p class="body" style="margin:0;color:var(--ink-2)">' + S.done + ' of ' + S.sets + ' sets done' + (S.skipped ? ', ' + S.skipped + ' skipped' : '') + ' · ' + S.minutes + ' min</p>';
+      if (!(cover && dt)) h += '<p class="body" style="margin:0;color:var(--ink-2)">' + S.done + ' of ' + S.sets + ' sets done' + (S.skipped ? ', ' + S.skipped + ' skipped' : '')+ '</p>';
       h +=
         '<p class="meta" style="margin:0;color:var(--ink-3)">Next: ' + (dt ? esc(t.title + ' · ' + t.lifts + ' · ' + t.date) : (NEXT[t.session] || 'next session')) + '</p>' +
         (dt ? c.A('startWorkout', EZ.Button({ label: 'Start next workout', variant: 'secondary', size: cover ? 'cover' : null, block: true })) : '');
@@ -53,6 +53,7 @@
 
   function propCard(c, p) {
     var html = c.EZ.ProposalCard({ kind: KIND[p.kind] || cap(p.kind), subject: p.title, was: p.was, now: p.now, reason: p.detail });
+    if (p.kind === 'tm') html = html.replace('>Keep ', '>Hold ');
     var hook = function (k) { return ' data-s="' + k + '" data-id="' + esc(p.id) + '" class="ez-btn '; };
     return html.replace(' class="ez-btn ez-btn--ghost', hook('keep') + 'ez-btn--ghost').replace(' class="ez-btn ez-btn--secondary', hook('accept') + 'ez-btn--secondary');
   }
@@ -66,7 +67,7 @@
       '<span class="label" style="color:var(--ink-2)">' + esc(p.title) + '</span>' +
       '<p style="margin:0;display:flex;align-items:center;gap:10px"><span class="ez-num num-lg" style="color:var(--ink-3)">' + esc(p.was) + '</span>' + EZ.icon('next', 26) + '<span class="ez-num num-lg">' + esc(p.now) + '</span></p>' +
       '<p class="meta" style="margin:0;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(p.detail) + '</p></div>' +
-      '<div class="abs" style="left:12px;right:12px;top:240px;display:flex;gap:8px">' + btn('keep', 'Keep', 'ghost') + btn('accept', 'Accept', 'secondary', 'check') + '</div>';
+      '<div class="abs" style="left:12px;right:12px;top:240px;display:flex;gap:8px">' + btn('keep', p.kind === 'tm' ? 'Hold' : 'Keep', 'ghost') + btn('accept', 'Accept', 'secondary', 'check') + '</div>';
   }
 
   Screens.register('today', {

@@ -149,7 +149,7 @@
       // cover: everything above y 337 (tab bar 337-409). Blocks by default; the button swaps to the four training maxes.
       var tms = st.cv === 'tms';
       var head = '<h1 class="title abs" style="left:16px;top:20px;margin:0">' + (tms ? 'Training maxes' : 'Program') + '</h1>' +
-        '<div class="abs" data-s="cvView" data-v="' + (tms ? 'blocks' : 'tms') + '" style="right:12px;top:0">' + EZ.Button({ label: tms ? 'Blocks' : 'Maxes', variant: 'secondary', size: 'cover' }) + '</div>';
+        '<div class="abs" data-s="cvView" data-v="' + (tms ? 'blocks' : 'tms') + '" style="right:12px;top:6px">' + EZ.Button({ label: tms ? 'Blocks' : 'Maxes', variant: 'secondary', size: 'cover' }) + '</div>';
       var body = tms
         ? '<div class="abs" style="left:12px;right:12px;top:80px;display:grid;grid-template-columns:1fr 1fr;gap:10px">' + LIFTS.map(function (l) {
           var c = tmChain(app, l);
@@ -181,7 +181,7 @@
     return '<div class="pg-exp">' + s.lifts.map(function (l) {
       var pr = p[l], r = h && h.lifts && h.lifts.filter(function (x) { return x.key === l; })[0], o = '';
       o += '<div class="pg-lift"><div class="pg-h"><span class="label">' + NAME[l] + '</span><span class="meta" style="color:var(--ink-3)">TM <b class="ez-num">' + fw(pr.tm) + '</b></span></div>';
-      if (r && r.amrap) o += '<span class="caps pg-k">Result</span><span class="ez-num pg-v" style="color:' + (r.amrap.beat ? 'var(--amrap)' : 'var(--ink)') + '">' + fw(r.amrap.weight) + ' × ' + r.amrap.reps + '+' + (r.amrap.beat ? ' · beat ' + r.amrap.beat : '') + '</span>';
+      if (r && r.amrap) o += '<span class="caps pg-k">Result</span><span class="ez-num pg-v" style="color:' + (r.amrap.beat ? 'var(--amrap)' : 'var(--ink)') + '">' + fw(r.amrap.weight) + ' × ' + r.amrap.reps + (r.amrap.beat ? ' · beat ' + r.amrap.beat : '') + '</span>';
       o += '<span class="caps pg-k">' + (pr.work.length && s.kind === 'test' ? 'Test' : 'Work') + '</span><span class="ez-num pg-v">' + pr.work.map(function (x) { return fw(x.w) + '×' + x.reps + (x.amrap ? '+' : ''); }).join(' · ') + '</span>';
       if (pr.fsl) o += '<span class="caps pg-k">FSL</span><span class="ez-num pg-v">' + pr.fsl.n + '×' + pr.fsl.reps + ' @ ' + fw(pr.fsl.w) + '</span>';
       return o + '</div>';
@@ -215,7 +215,7 @@
       var tmLine = LIFTS.map(function (l) { return NAME[l].slice(0, l === 'bench' ? 5 : l === 'deadlift' ? 2 : l === 'press' ? 5 : 5) + ' ' + fw(app.tms[l]); });
       tmLine = 'TM ' + [['squat', 'Squat'], ['bench', 'Bench'], ['deadlift', 'DL'], ['press', 'Press']].map(function (x) { return x[1] + ' ' + fw(app.tms[x[0]]); }).join(' · ');
       return CSS + '<header class="abs" style="left:12px;right:12px;top:0;display:flex;align-items:center;gap:12px">' + backBtn(ctx, 'Program', true) +
-        '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:26px"><span class="heading">' + esc(b.name) + '</span><span class="meta" style="color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + tmLine + '</span></div></header>' +
+        '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:26px"><span class="heading">' + esc(b.name) + '</span><span class="meta" style="color:var(--ink-3);line-height:16px">' + tmLine + '</span></div></header>' +
         '<div class="abs pg-scroll ez-group" style="left:12px;right:12px;top:80px;height:318px">' +
         rows.map(function (r) { return sessionRow(ctx, app, r.s, r.st, r.h, st.open === r.s.id); }).join('') + '</div>';
     }

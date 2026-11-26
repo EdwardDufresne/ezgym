@@ -130,6 +130,7 @@ var Complete = (function () {
   function e1rm(w, r) { return Math.round(w * (1 + r / 30)); }
   function fmt(w) { return String(Math.round(w * 100) / 100); }
   function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  function isWarm(x) { return x.kind === 'bar' || x.kind === 'warmup'; }
   function logged(L, x) { var lg = L.ring.log[x.id]; return lg && lg.status !== 'skipped' ? lg : null; }
 
   /* the best e1RM recorded for a lift in past sessions (app.history, newest first; tolerant of a missing or sparse history) */
@@ -174,20 +175,32 @@ var Complete = (function () {
       out.push({ id: 'acc-' + name.toLowerCase().replace(/\W+/g, '-'), kind: 'acc', title: name, was: fmt(w) + ' lb', now: fmt(nx) + ' lb',
         detail: 'Hit ' + top + ' reps on all ' + rows.length + ' sets. Next time ' + fmt(nx) + ' lb for ' + lo + '–' + top + '.', apply: { acc: [name, nx] } });
     });
-    // TM proposal (prototype rule, Edward to confirm): an AMRAP that beats the target by 3 or more reps proposes the next TM step
+    // TM proposals (decisions 2026-11-25): at the end of a cycle +10 lb lower / +5 lb upper, confirmed per lift (Accept / Hold);
+    // in the week-1 calibration the AMRAP @ 2 RIR counts reps + 2, capped at +-10% (rounded toward zero to a plate-friendly step).
+    // The -10% option after a hard 7th-week check needs a TM-test session, which the prototype has no data for.
+    var T = app.today, P = app.program, last = P.blocks[P.blocks.length - 1], tmOut = [];
+    var sameWeek = (app.history || []).filter(function (h) { return h.block === T.block && h.week === T.week; }).length + 1;
+    var cycleEnd = T.block === last.name && T.week >= last.weeks && sameWeek >= 3;
+    var calib = T.block === P.blocks[0].name && T.week === 1;
     results(ses).forEach(function (r) {
-      if (r.state !== 'beat' || r.reps < r.beat + 3) return;
-      var low = r.key === 'squat' || r.key === 'deadlift', cur = app.tms[r.key], step = (app.settings.inc && app.settings.inc[low ? 'lower' : 'upper']) || (low ? 5 : 2.5);
-      if (!cur) return;
-      out.unshift({ id: 'tm-' + r.key, kind: 'tm', title: r.name + ' training max', was: fmt(cur) + ' lb', now: fmt(cur + step) + ' lb',
-        detail: r.name + ' AMRAP beat the target by ' + (r.reps - r.beat) + ' reps', apply: { tm: [r.key, cur + step] } });
+      var low = r.key === 'squat' || r.key === 'deadlift', cur = app.tms[r.key]; if (!cur || r.state === 'skipped') return;   // only lifts trained today
+      var step = low ? 5 : 2.5, now = null, why = '';
+      if (cycleEnd) { now = cur + (low ? 10 : 5); why = 'End of the cycle: +' + (low ? 10 : 5) + ' lb for ' + r.name.toLowerCase(); }
+      else if (calib && r.state !== 'skipped') {
+        var ratio = (1 + (r.reps + 2) / 30) / (1 + r.beat / 30), d = Math.max(-0.1, Math.min(0.1, ratio - 1)) * cur, mv = Math.trunc(d / step) * step;
+        if (!mv) return;
+        now = cur + mv; why = 'AMRAP @ 2 RIR: ' + r.reps + ' reps + 2 in reserve against a target of ' + r.beat;
+      }
+      if (now == null) return;
+      tmOut.push({ id: 'tm-' + r.key, kind: 'tm', title: r.name + ' training max', was: fmt(cur) + ' lb', now: fmt(now) + ' lb', detail: why, apply: { tm: [r.key, now] } });
     });
+    out = tmOut.concat(out);
     return out;
   }
   function skipped(ses) {
     var out = [];
     ses.lifts.forEach(function (L) {
-      var lab = L.ring.sets.filter(function (x) { return !logged(L, x); }).map(function (x) { return x.label; });
+      var lab = L.ring.sets.filter(function (x) { return !isWarm(x) && !logged(L, x); }).map(function (x) { return x.label; });
       if (lab.length) out.push({ name: L.name, labels: lab });
     });
     return out;
@@ -201,7 +214,7 @@ var Complete = (function () {
         var am = L.ring.sets.filter(function (x) { return x.kind === 'amrap'; })[0], lg = am && logged(L, am);
         return { key: L.key, name: L.name, main: !L.accessory, tm: L.accessory ? null : (app.tms[L.key] != null ? app.tms[L.key] : null),
           amrap: lg ? { weight: lg.weight, reps: lg.reps, beat: am.beat } : null,
-          sets: L.ring.sets.map(function (x) {
+          sets: L.ring.sets.filter(function (x) { return !(isWarm(x) && !logged(L, x)); }).map(function (x) {
             var d = logged(L, x);
             return { label: x.label, kind: x.kind, group: x.group, weight: d ? d.weight : x.weight, reps: d ? d.reps : x.reps, repsMin: x.reps, repsMax: x.repsMax || null,
               amrap: x.kind === 'amrap', status: d ? 'done' : 'skipped', eq: eqOf(x) };
@@ -229,8 +242,8 @@ var Complete = (function () {
   /* Done: history record in, proposals out to Today, Today moves on. Mutates ses.app (the caller passes a clone). */
   function commit(ses, now) {
     var app = ses.app, rec = record(ses, now, note);
+    var ps = proposals(ses);   // before the record is added: the cycle-end check counts this session itself
     app.history = [rec].concat(app.history || []);
-    var ps = proposals(ses);
     app.proposals = (app.proposals || []).filter(function (p) { return !ps.some(function (q) { return q.kind === p.kind && q.title === p.title; }); }).concat(ps);
     advance(app, rec);
     note = '';
@@ -238,11 +251,11 @@ var Complete = (function () {
   }
 
   /* ---------- the screen ---------- */
-  function resultCard(r, cover) {
+  function resultCard(r, cover, two) {
     var col = r.state === 'beat' ? 'var(--green)' : r.state === 'missed' ? 'var(--red)' : 'var(--ink-2)';
     var line = r.state === 'skipped' ? 'Skipped' : r.state === 'beat' ? 'Beat ' + r.beat + ' · +' + (r.reps - r.beat) : r.state === 'matched' ? 'Matched ' + r.beat : r.state === 'missed' ? 'Missed · below ' + r.min : 'Beat ' + r.beat + ' · ' + (r.beat - r.reps) + ' short';
     return '<article class="cp-res" data-lift="' + r.key + '" data-state="' + r.state + '"><span style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span class="label">' + esc(r.name) + '</span>' + (r.pr ? EZ.Chip({ label: 'PR', tone: 'amrap', icon: 'star' }) : '') + '</span>' +
-      '<span class="ez-num ' + (cover ? 'num-md' : 'num-lg') + '" style="color:' + (r.state === 'skipped' ? 'var(--ink-3)' : 'var(--amrap)') + '">' + (r.state === 'skipped' ? '—' : fmt(r.weight) + ' × ' + r.reps) + '</span>' +
+      '<span class="ez-num ' + (cover || two ? 'num-md' : 'num-lg') + '" style="white-space:nowrap;color:' + (r.state === 'skipped' ? 'var(--ink-3)' : 'var(--amrap)') + '">' + (r.state === 'skipped' ? '—' : fmt(r.weight) + ' × ' + r.reps) + '</span>' +
       '<span class="meta cp-line" style="color:' + col + '">' + line + '</span>' +
       (r.e1 ? '<span class="meta" style="color:var(--ink-3)">e1RM <b class="ez-num" style="color:var(--ink)">' + r.e1 + '</b>' + (r.best ? ' · best ' + r.best : '') + '</span>' : '') + '</article>';
   }
@@ -251,11 +264,12 @@ var Complete = (function () {
     var ses = ctx.ses, sm = ctx.summary, A = ctx.A, res = results(ses), ps = proposals(ses), sk = skipped(ses), h = '';
     var head = '<div><h1 class="' + (cover ? 'heading' : 'title') + '" style="margin:0">Workout complete</h1><span class="meta" style="color:var(--ink-2)">' + sm.done + ' sets logged · ' + sm.skipped + ' skipped · <b class="ez-num cp-min">' + sm.minutes + ' min</b></span></div>';
     h += head;
-    h += '<div class="cp-grid' + (res.length === 1 ? ' one' : '') + '">' + res.map(function (r) { return resultCard(r, cover); }).join('') + '</div>';
+    h += '<div class="cp-grid' + (res.length === 1 ? ' one' : '') + '">' + res.map(function (r) { return resultCard(r, cover, res.length > 1); }).join('') + '</div>';
     if (ps.length) h += section('Proposed for next time', ps.map(function (p) {
       return '<div class="cp-row" data-prop="' + esc(p.title) + '"><span class="cp-main"><span class="label">' + esc(p.title) + '</span><span class="meta" style="color:var(--ink-2)">' + esc(p.detail) + '</span></span>' +
         '<span class="ez-num num-sm" style="white-space:nowrap">' + esc(p.was.replace(' lb', '')) + ' → ' + esc(p.now.replace(' lb', '')) + '</span></div>';
-    }).join('') + '<span class="meta" style="color:var(--ink-3)">You decide on Today.</span>');
+    }).join('')
+    );
     if (sk.length) h += section('Skipped sets', sk.map(function (s) {
       var shown = s.labels.length > 3 ? s.labels.slice(0, 3).join(', ') + ' +' + (s.labels.length - 3) + ' more' : s.labels.join(', ');
       return '<div class="cp-row" data-skip="' + esc(s.name) + '"><span class="cp-main"><span class="label">' + esc(s.name) + '</span><span class="meta" style="color:var(--ink-2)">' + esc(shown) + '</span></span><span class="ez-num num-sm" style="color:var(--ink-3)">' + s.labels.length + '</span></div>';
@@ -313,7 +327,7 @@ var Complete = (function () {
     '.pk-tabs{display:flex;gap:8px;overflow-x:auto;position:relative;flex:none;scrollbar-width:none}.pk-tabs::-webkit-scrollbar,.pk-list::-webkit-scrollbar,.cp-scroll::-webkit-scrollbar{display:none}.pk-tabs>div{flex:none}' +
     '.pk-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;flex:1;scrollbar-width:none}' +
     '.cover .pk .ez-sheet__grab{display:none}.cover .pk-more .ez-sheet{gap:8px;padding-top:12px}' +
-    '.cp-scroll{overflow-y:auto;display:flex;flex-direction:column;gap:16px;scrollbar-width:none}.cover .cp-scroll{gap:10px}' +
+    '.cp-scroll>*{flex:none}.cp-note{min-height:88px}.cp-scroll{overflow-y:auto;display:flex;flex-direction:column;gap:16px;scrollbar-width:none}.cover .cp-scroll{gap:10px}' +
     '.cp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cp-grid.one{grid-template-columns:1fr}' +
     '.cp-res{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:var(--radius-l);background:var(--surface-1)}.cover .cp-res{padding:10px 12px;gap:2px}' +
     '.cp-sec{display:flex;flex-direction:column;gap:8px}.cp-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:var(--radius-m);background:var(--surface-1)}.cp-main{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}' +

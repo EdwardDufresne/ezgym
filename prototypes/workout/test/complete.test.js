@@ -81,7 +81,7 @@ const { chromium } = require('playwright');
     const same = await p.evaluate(() => { const e = document.createElement('i'); e.style.color = 'var(--red)'; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c === getComputedStyle(document.querySelector('.cp-res[data-lift="squat"] .cp-line')).color; });
     ok(same, 'missed line is red');
     ok(/Bench/.test(await txt('[data-skip]')), 'skipped sets listed');
-    await back(); ok(!!(await p.$('.cp-res')) === false, 'android back on summary saves and leaves');
+    await back(); ok(!!(await p.$('.cp-res')) === true && /Save the workout\?/.test(await txt('.ez-dialog')), 'android back on summary asks first and stays'); await tap('.ez-dialog [data-a="finishDone"]'); ok(!!(await p.$('.cp-res')) === false, 'confirming saves and leaves');
     console.log(tag + '\n  errors: ' + (errs.join(' | ') || 'none')); await p.close();
   }
   await b.close(); console.log(bad ? 'FAILED ' + bad : 'assertions: all ok'); process.exit(bad ? 1 : 0);

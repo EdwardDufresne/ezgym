@@ -97,8 +97,8 @@ const assert = require('assert');
     ok(rows.length === nHist0 + 1, 'History has one more session (' + nHist0 + ' -> ' + rows.length + ')');
     const first = await rows[0].innerText(); ok(/Mon 30 Nov/.test(first) && /Squat/.test(first), 'top row is the new session: ' + first.replace(/\s+/g, ' ').slice(0, 80));
     await say('10-history'); await rows[0].click(); await wait();
-    t = await txt(); ok(/Corrections feed TM decisions/i.test(t) && /Squat/i.test(t), 'new session detail opens: ' + t.slice(0, 200)); await say('11-history-detail');
-    await back(); ok(/Session/.test(await txt()) && !/Corrections feed/.test(await txt()), 'back from detail -> list'); await back(); ok(/Start workout|Start next/.test(await txt()), 'back from list -> Today');
+    t = await txt(); ok(/Squat/i.test(t), 'new session detail opens: ' + t.slice(0, 200)); await say('11-history-detail');
+    await back(); ok(/Session/.test(await txt()) && !/TM 240/.test(await txt()), 'back from detail -> list'); await back(); ok(/Start workout|Start next/.test(await txt()), 'back from list -> Today');
 
     /* 10. Program: past session with results, TM history shows the accepted bump */
     await tap('[data-tab="program"]'); await say('12-program');
@@ -108,7 +108,7 @@ const assert = require('assert');
     await back(); ok(await tabbar(), 'back from block -> Program root');
     if (tag === 'c') await tap('[data-s="cvView"]');
     await tap('[data-go="tmHistory"][data-arg="squat"]'); t = await txt();
-    ok(/245/.test(t) && /240/.test(t) && /Accepted/.test(t), 'TM history shows 240 -> 245 accepted: ' + t.slice(0, 160)); await say('14-tm-history');
+    ok(/260/.test(t) && /240/.test(t) && /Accepted/.test(t), 'TM history shows 240 -> 260 accepted (calibration, capped +10%): ' + t.slice(0, 160)); await say('14-tm-history');
     await back(); if (tag === 'c') { ok(!(await tabbar()) || true, 'cover maxes view'); await back(); } await back(); ok(/Start/.test(await txt()), 'back x2 -> Program root -> Today');
     console.log(tag + '\n  ' + log.length + ' assertions ok\n  errors: ' + (errs.join(' | ') || 'none')); await p.close();
   }

@@ -118,7 +118,7 @@ function HistorySample() {
         var key = s.block + ' · week ' + s.week;
         if (key !== lastKey) { if (open) body += '</div>'; body += '<span class="caps" style="display:block;color:var(--ink-3);margin:' + (lastKey ? '16px' : '0') + ' 0 8px">' + esc(key) + '</span><div class="ez-group">'; open = true; lastKey = key; }
         var res = results(s);
-        var rowH = EZ.ListRow({ title: s.date + ' · ' + s.title, meta: '\u0001', trail: s.minutes ? '<span class="meta" style="color:var(--ink-3)">' + s.minutes + ' min</span>' : '', size: cover ? 'cover' : null })
+        var rowH = EZ.ListRow({ title: s.date + ' · ' + s.title, meta: '\u0001', size: cover ? 'cover' : null })
           .replace('\u0001', res.map(esc).join('</span><span class="meta">'));
         body += '<div class="hd-r" data-go="historyDetail" data-arg="' + esc(s.id) + '">' + rowH + '</div>';
       });
@@ -157,16 +157,16 @@ function HistorySample() {
       var del = '<div data-ask="deleteSession" data-arg="' + esc(h.id) + '">' + EZ.IconButton({ icon: 'trash', label: 'Delete', tone: 'red', size: cover ? 'cover' : null, hideLabel: cover }) + '</div>';
       var rowMin = cover ? 72 : 48, o = CSS;
       var head = cover
-        ? '<header style="display:flex;align-items:center;gap:12px;padding:4px 12px 0">' + back + '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="heading">' + esc(h.date) + ' · ' + esc(h.title.replace('Session ', '')) + '</span><span class="meta" style="color:var(--ink-3)">' + esc(h.lifts_line) + (h.minutes ? ' · ' + h.minutes + ' min' : '') + '</span></div>' + del + '</header>'
+        ? '<header style="display:flex;align-items:center;gap:12px;padding:4px 12px 0">' + back + '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="heading">' + esc(h.date) + ' · ' + esc(h.title.replace('Session ', '')) + '</span><span class="meta" style="color:var(--ink-3)">' + esc(h.lifts_line) + '</span></div>' + del + '</header>'
         : '<header style="display:flex;align-items:flex-start;gap:12px;padding:12px 16px 0">' + back + '<div style="flex:1"></div>' + del + '</header>' +
-          '<div style="display:flex;flex-direction:column;gap:4px;padding:16px 16px 12px"><h1 class="title" style="margin:0">' + esc(h.date) + ' · ' + esc(h.title) + '</h1><span class="meta" style="color:var(--ink-3)">' + esc(h.block) + ', week ' + h.week + (h.minutes ? ' · ' + h.minutes + ' min' : '') + '</span></div>';
-      var body = '<span class="meta" style="display:block;color:var(--ink-3);padding:' + (cover ? '8px 4px 12px' : '0 0 12px') + '">Tap a set to correct it. Corrections feed TM decisions.</span>';
+          '<div style="display:flex;flex-direction:column;gap:4px;padding:16px 16px 12px"><h1 class="title" style="margin:0">' + esc(h.date) + ' · ' + esc(h.title) + '</h1><span class="meta" style="color:var(--ink-3)">' + esc(h.block) + ', week ' + h.week + '</span></div>';
+      var body = '';
       h.lifts.forEach(function (L, li) {
         body += '<div style="margin-bottom:16px"><span class="caps" style="display:block;color:var(--ink-3)">' + esc(L.name) + (L.tm ? ' · TM ' + fw(L.tm) : '') + '</span>';
         if (L.main) body += '<span class="meta" style="display:block;margin:2px 0 4px;color:' + (L.amrap ? 'var(--amrap)' : 'var(--ink-3)') + '">' + (L.amrap ? '★ ' + fw(L.amrap.weight) + ' × ' + L.amrap.reps + ' · e1RM ' + e1rm(L.amrap.weight, L.amrap.reps) + (L.amrap.beat ? ' · beat ' + L.amrap.beat : '') : 'No AMRAP logged') + '</span>';
         var grp = null, openG = false;
         L.sets.forEach(function (s, si) {
-          if (s.group !== grp) { if (openG) body += '</div>'; body += '<span class="caps" style="display:block;color:var(--ink-3);opacity:.7;margin:10px 0 6px;font-size:12px">' + esc(s.group) + '</span><div class="ez-group" style="background:var(--surface-1)">'; grp = s.group; openG = true; }
+          if (s.group !== grp) { if (openG) body += '</div>'; body += (String(s.group).toLowerCase() === String(L.name).toLowerCase() ? '<span style="display:block;height:8px"></span>' : '<span class="caps" style="display:block;color:var(--ink-3);opacity:.7;margin:10px 0 6px;font-size:12px">' + esc(s.group) + '</span>') + '<div class="ez-group" style="background:var(--surface-1)">'; grp = s.group; openG = true; }
           if (st.edit && st.edit.li === li && st.edit.si === si) { body += editor(st, app, L, s, cover); return; }
           var skipped = s.status === 'skipped', am = s.amrap && !skipped;
           var val = skipped ? '<span class="ez-num num-sm" style="color:var(--ink-3)">' + fw(s.weight) + ' × ' + s.reps + '</span>' : '<span class="ez-num num-sm" style="color:' + (am ? 'var(--amrap)' : s.kind === 'warmup' || s.kind === 'bar' ? 'var(--ink-2)' : 'var(--ink)') + '">' + fw(s.weight) + ' × ' + s.reps + (am ? ' ★' : '') + '</span>';

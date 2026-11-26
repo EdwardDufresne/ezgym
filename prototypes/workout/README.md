@@ -24,7 +24,7 @@ Boots on **Today**. Tabs (Today / History / Program) show only on tab roots, nev
 | History | `src/screens/history.js` | list, session detail, correct a set, delete a session |
 | Program | `src/screens/program.js` | block timeline, block detail (past sessions show results), per-lift TM history |
 | Settings | `src/screens/settings.js` | plates, rest targets, weight increments, default accessory per slot |
-| Workout complete + pickers | `src/screens/complete.js` | results vs beat N, PR, proposals (accessory double progression; TM bump when an AMRAP beats the target by 3+ reps), swap/add sheets, Done |
+| Workout complete + pickers | `src/screens/complete.js` | results vs beat N, PR, proposals (accessory double progression; TM proposals at cycle end (+10 lower, +5 upper) and in the week-1 calibration (AMRAP @ 2 RIR, reps + 2, capped ±10%), Accept / Hold), swap/add sheets, Done |
 | Registry | `src/screens/_core.js` | `Screens` contract, shared seed data (`app`) |
 
 Loop: Today > Start > cards > ring > End > Complete > Done > Today (done + next + new proposals), History (new session on top),

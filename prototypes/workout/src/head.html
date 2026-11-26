@@ -16,6 +16,10 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-user-sele
 .band .ez-btn{width:100%;height:100%;flex-direction:column;gap:4px;padding:0}
 .acts .ez-ibtn{width:100%}
 .dis{opacity:.3;pointer-events:none}
+.ez-toast--slim .ez-toast__act{min-height:48px}
+.cover .ez-tab{min-height:72px}
+.cover .ez-sheet__head .ez-ibtn{min-width:72px;min-height:72px}
+.ez-prop .ez-btn{min-height:56px}
 .edit2 .ez-step{grid-template-columns:72px 1fr 72px;gap:4px}
 .edit2 .ez-step__btn{width:72px;height:72px}
 .edit2 .ez-step__val{min-height:72px;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:4px 2px}
@@ -55,6 +59,7 @@ var RingLogic = (function () {
   var INV = { 45: 6, 35: 2, 25: 4, 15: 2, 10: 4, 5: 4, 2.5: 4, 1.25: 2 }, BAR = 45;
   var REST = { warmup: 60, work: 210, fsl: 120, accessory: 75 };          // seconds, squat targets from the brief
   var RESTBY = {};   // per-lift overrides from Settings: { squat: { work: s, fsl: s } }, applied when a workout starts
+  function setPlates(p) { if (!p) return; Object.keys(INV).forEach(function (k) { delete INV[k]; }); p.forEach(function (x) { INV[x[0]] = x[1]; }); }
   function setRest(r) { RESTBY = {}; ['squat', 'bench', 'deadlift', 'press'].forEach(function (k) { if (r && r[k]) RESTBY[k] = r[k]; }); if (r) { REST.warmup = r.warmup || REST.warmup; REST.accessory = r.accessory || REST.accessory; } }
   function restFor(s, kind) { var o = RESTBY[String(s.lift).toLowerCase()]; return (o && o[kind]) || REST[kind]; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -135,7 +140,8 @@ var RingLogic = (function () {
       case 'skip': {
         s.log[set.id] = { weight: set.weight, reps: set.reps, status: 'skipped' };
         s.last = 'Skipped ' + set.label + '. It stays on the ring, struck through.';
-        return goTo(s, firstOpen(s));
+        goTo(s, firstOpen(s));
+        return s.liftDone ? withToast(s, prev, 'Skipped the rest of ' + s.lift, now) : s;
       }
       case 'skipWarmups': {
         var n = 0; s.sets.forEach(function (x) { if ((x.kind === 'bar' || x.kind === 'warmup') && !s.log[x.id]) { s.log[x.id] = { weight: x.weight, reps: x.reps, status: 'skipped' }; n++; } });
@@ -155,9 +161,9 @@ var RingLogic = (function () {
         var aux = { id: 'aux' + s.auxCount + '_' + now, kind: 'aux', of: src.kind === 'aux' ? src.of : src.kind, label: 'AUX ' + auxN, group: grp,
           weight: srcLog ? srcLog.weight : src.weight, reps: srcLog ? srcLog.reps : src.reps, repsMax: null, beat: null, plates: (src.plates || []).slice(),
           pulley: src.pulley, dumbbell: src.dumbbell, bodyweight: src.bodyweight, accessory: src.accessory, swappable: src.swappable, name: src.name, restKind: restKind(src) };
-        var at = endIdx + 1; s.sets.splice(at, 0, aux);
+        var at = endIdx + 1; s.sets.splice(at, 0, aux);   // at > cur: the lifter stays on the set on screen and reaches AUX in order
         s.last = 'Added ' + aux.label + ' at the end of ' + grp + ', a copy of ' + src.label + ' (' + aux.weight + ' × ' + aux.reps + '). It does not count toward TM decisions.';
-        return goTo(s, at);
+        return s;
       }
       case 'deleteAux': {
         if (set.kind !== 'aux') return s;
@@ -199,7 +205,8 @@ var RingLogic = (function () {
         if (s.sets.every(function (x) { return x.accessory; })) s.lift = a.name;
         s.sheet = null; goTo(s, s.cur);
         s.last = 'Swapped ' + old + ' for ' + a.name + ' on the sets still to do.';
-        return withToast(s, prev, 'Swapped to ' + a.name, now);
+        var before = clone(prev); before.sheet = null;
+        return withToast(s, before, 'Swapped to ' + a.name, now);
       }
       case 'fastForward': if (s.rest) s.rest.startedAt -= a.sec * 1000; return s;
       default: return s;
@@ -230,7 +237,7 @@ var RingLogic = (function () {
       count: (s.cur + 1) + ' / ' + s.sets.length, toast: s.toast && now <= s.toast.until ? s.toast : null
     };
   }
-  return { initial: initial, reduce: reduce, view: view, solve: solve, change: change, REST: REST, setRest: setRest, firstOpen: firstOpen, loadable: loadable };
+  return { initial: initial, reduce: reduce, view: view, solve: solve, change: change, REST: REST, setRest: setRest, setPlates: setPlates, firstOpen: firstOpen, loadable: loadable };
 })();
 </script>
 
