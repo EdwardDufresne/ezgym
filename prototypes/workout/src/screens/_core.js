@@ -58,7 +58,7 @@ var Screens = (function () {
         here: { block: 'L1', week: 1, session: 'A' }
       },
       // past sessions, newest first. Sample only: the real program starts Mon 30 Nov. Finishing today's workout prepends one.
-      history: [],
+      history: (typeof HistorySample === "function" ? HistorySample() : []),
       // pending proposals shown on Today; Accept applies them (TM -> tms + tmHistory, rest -> settings.rest, acc -> accWeights)
       proposals: [
         { id: 'p1', kind: 'rest', title: 'Squat work rest', was: '3:30', now: '4:00', detail: 'You average 4:10 between squat work sets', apply: { rest: ['squat', 'work', 240] } },
