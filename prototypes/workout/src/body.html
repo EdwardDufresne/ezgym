@@ -167,16 +167,15 @@ var SessionLogic = (function () {
   }
   function weightStepper(st, v) { return A('weight', EZ.Stepper({ kind: 'weight', size: 'compact', value: fmtW(v.draft.weight), unit: v.set.dumbbell ? 'lb / hand' : 'lb', step: v.set.swappable ? 2.5 : st.step, label: 'Weight' }), ' data-field="weight"'); }
   function platePanel(v, cover) {
-    var s = v.set, ch = v.change, moving = ch && (ch.remove.length || ch.add.length);
+    var s = v.set;
     if (s.bodyweight) return '<span class="caps" style="color:var(--ink-3)">Bodyweight</span><span class="label">' + s.name + '</span>';
     if (s.dumbbell) return '<div style="--ez-pb-scale:' + (cover ? .7 : 1) + '">' + EZ.PowerBlock({ weight: v.draft.weight, caption: !cover }) + '</div>' +
       (cover ? '<span class="meta" style="color:var(--ink-2)">' + pbWords(v.draft.weight) + '</span>' : '');
     if (cover) {
-      return '<span class="caps" style="color:var(--ink-3)">' + (s.pulley ? 'Pulley · per side' : moving ? 'Off, then on' : 'Per side') + '</span>' +
-        (moving ? EZ.PlateList({ remove: ch.remove, add: ch.add, size: 'lg' }) : EZ.PlateList({ plates: v.plates, size: 'lg', empty: 'Empty bar' }));
+      return '<span class="caps" style="color:var(--ink-3)">' + (s.pulley ? 'Pulley · per side' : 'Per side') + '</span>' + EZ.PlateList({ plates: v.plates, size: 'lg', empty: 'Empty bar' });
     }
-    var fit = fitPlates(s), cap = s.pulley ? 'Pulley · per side' : moving ? 'Off, then on' : 'On the bar · per side';
-    var hb = EZ.HalfBar({ plates: v.plates, add: moving ? ch.add : [], remove: moving ? ch.remove : [], fitTo: fit, variant: s.pulley ? 'pulley' : 'bar', width: 379, height: 138, caption: false });
+    var fit = fitPlates(s), cap = s.pulley ? 'Pulley · per side' : 'On the bar · per side';
+    var hb = EZ.HalfBar({ plates: v.plates, fitTo: fit, variant: s.pulley ? 'pulley' : 'bar', width: 379, height: 152, caption: false });
     return '<div style="display:flex;flex-direction:column;gap:2px;width:100%"><span class="caps" style="color:var(--ink-3)">' + cap + '</span>' + hb + '</div>';
   }
   /* the heaviest per-side load among this lift's sets of the same kind, so plate scale stays put between sets */
