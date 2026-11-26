@@ -34,7 +34,7 @@ const { chromium } = require('playwright');
     if (tag === 'c') { const bb = await bottom('.ez-sheet'); ok(bb <= 409.5, 'cover more sheet above y409: ' + bb);
       const rh = await p.evaluate(() => document.querySelector('.pk-list .ez-opt').getBoundingClientRect().height); ok(rh >= 72, 'cover rows 72px: ' + rh); }
     await tap('[data-a="pickTab"][data-slot="Legs"]'); ok(/Barbell RDL/.test(await txt('.pk-list')), 'Legs tab lists RDL'); await say('03-swap-legs');
-    await tap('[data-a="pickTab"][data-slot="Upper back"]'); ok(!/Face pull/.test(await txt('.pk-list')), 'Face pull hidden on squat day');
+    await tap('[data-a="pickTab"][data-slot="Upper back"]'); ok(!(await p.$('.pk-list [data-a="swap"] [data-name="Face pull"]')) && (await p.$$('.pk-list .pk-off')).length === 1, 'Face pull shown dimmed, not pickable, on squat day');
     await back(); ok(!!(await p.$('[data-a="pickMore"]')), 'back from More returns to top 3');
     await back(); await noSheet('back closes the swap sheet');
     await tap('[data-a="openSwap"]'); await p.click('.ez-scrim', { position: { x: 5, y: 5 } }); await p.waitForTimeout(350); await noSheet('scrim closes');

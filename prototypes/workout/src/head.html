@@ -41,6 +41,17 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-user-sele
 #drawer dd{margin:0;color:#fff}
 #drawer .chg{color:#ffcf66}
 #drawer .log{font:12px/1.5 ui-monospace,Menlo,monospace;color:#bbb;white-space:pre-wrap}
+.pk .ez-sheet{max-height:86%}
+.pk .ez-sheet__body{flex:1 1 auto;min-height:0;overflow:hidden}
+.pk-tabs{display:flex;gap:8px;overflow-x:auto;flex:none;margin:0 -16px;padding:0 16px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 20px,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 20px,#000 calc(100% - 28px),transparent 100%)}
+.pk-tabs::-webkit-scrollbar{display:none}.pk-tabs>div{flex:none}
+.pk-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:8px;scrollbar-width:none}
+.pk-list>div{flex:none}
+.pk-off{opacity:.45;pointer-events:none}
+.cover .pk .ez-sheet{max-height:100%;gap:6px;padding-top:2px;padding-bottom:6px}
+.cover .pk .ez-sheet__grab,.cover .pk .ez-sheet__meta{display:none}
+.cover .pk .pk-tabs .ez-chip--tap{min-height:72px;font-size:18px}
+.cover .pk .pk-tabs{margin:0 -16px}
 </style>
 </head>
 <body>
