@@ -1,6 +1,6 @@
 # ezgym — Claude Design brief
 
-Paste this whole document into Claude Design. It gives the requirements; the look is yours to shape there.
+Paste this whole document into Claude Design (in the Claude app: a chat with Output > Design, or the Artifacts tab > Design). It gives the requirements; the look is yours to shape there.
 
 ## 1. What this is
 
@@ -44,7 +44,7 @@ ezgym is a personal strength-training app for one lifter (Edward). It runs Jim W
 - Short and purposeful: a set completing, a card sliding in, the ring progressing.
 - No decorative animation.
 
-**Deliverable 1, a design-system project:**
+**Deliverable 1, a design system** (create it in a chat; it is saved as a design-system artifact):
 - Colour, type, spacing, radius and elevation tokens.
 - Components with preview cards: buttons (primary, secondary, destructive, icon), stepper, set dots and ring, lift card, tab bar, list row, bottom sheet, dialog, toast, chip, proposal card, timeline, timer display, plate and half-bar graphic.
 
@@ -273,7 +273,7 @@ All values use steppers; no keyboard.
 
 ## 6. What to produce in Claude Design
 
-1. **Design-system project:** tokens and components, each with a preview card, as listed in section 2.
+1. **Design system:** tokens and components, each with a preview card, as listed in section 2.
 2. **Mockups of every screen in 5.1–5.8** at both 411 × 964 and 480 × 565, using the sample data in section 4. Include these states:
    - **Ring screen:** first set, mid-warm-up, work set, AMRAP, rest, FSL + partner, AUX set, skipped set, paused.
    - **Cards screen:** start of the workout, mid-workout, the Add accessory card.
