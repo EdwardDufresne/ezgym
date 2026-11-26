@@ -1,0 +1,1410 @@
+{
+ "blocks": [
+  {
+   "first_seq": 0,
+   "key": "leader_1",
+   "last_seq": 5,
+   "name": "Leader 1",
+   "scheme": "leader",
+   "waves": 3
+  },
+  {
+   "first_seq": 6,
+   "key": "leader_2",
+   "last_seq": 11,
+   "name": "Leader 2",
+   "scheme": "leader",
+   "waves": 3
+  },
+  {
+   "first_seq": 12,
+   "key": "deload",
+   "last_seq": 13,
+   "name": "7th-week deload",
+   "scheme": "deload",
+   "waves": 1
+  },
+  {
+   "first_seq": 14,
+   "key": "anchor",
+   "last_seq": 19,
+   "name": "Anchor",
+   "scheme": "anchor",
+   "waves": 3
+  },
+  {
+   "first_seq": 20,
+   "key": "tm_test",
+   "last_seq": 21,
+   "name": "7th-week TM test",
+   "scheme": "tm_test",
+   "waves": 1
+  }
+ ],
+ "completed_sessions": 0,
+ "current_session": null,
+ "next_session": {
+  "accessories": [
+   {
+    "added": false,
+    "alternatives": [],
+    "configured_name": "Pulley face pull",
+    "equipment": "pulley",
+    "equipment_note": "",
+    "key": "face_pull",
+    "name": "Pulley face pull",
+    "pairs_with": {
+     "kind": "supplemental",
+     "lift": "squat"
+    },
+    "per_side": false,
+    "reps": 12,
+    "reps_max": 15,
+    "sets": 5,
+    "slots": [
+     "face_pull:1",
+     "face_pull:2",
+     "face_pull:3",
+     "face_pull:4",
+     "face_pull:5"
+    ]
+   },
+   {
+    "added": false,
+    "alternatives": [],
+    "configured_name": "One-arm PowerBlock row",
+    "equipment": "powerblock",
+    "equipment_note": "5-50 lb per hand. When a movement is maxed out, later logic may suggest pauses or slower tempo.",
+    "key": "one_arm_row",
+    "name": "One-arm PowerBlock row",
+    "pairs_with": {
+     "kind": "supplemental",
+     "lift": "bench"
+    },
+    "per_side": true,
+    "reps": 10,
+    "reps_max": 12,
+    "sets": 5,
+    "slots": [
+     "one_arm_row:1",
+     "one_arm_row:2",
+     "one_arm_row:3",
+     "one_arm_row:4",
+     "one_arm_row:5"
+    ]
+   },
+   {
+    "added": false,
+    "alternatives": [],
+    "configured_name": "PowerBlock lateral raise",
+    "equipment": "powerblock",
+    "equipment_note": "5-50 lb per hand. When a movement is maxed out, later logic may suggest pauses or slower tempo.",
+    "key": "lateral_raise",
+    "name": "PowerBlock lateral raise",
+    "pairs_with": null,
+    "per_side": false,
+    "reps": 15,
+    "reps_max": 20,
+    "sets": 3,
+    "slots": [
+     "lateral_raise:1",
+     "lateral_raise:2",
+     "lateral_raise:3"
+    ]
+   }
+  ],
+  "block": {
+   "key": "leader_1",
+   "kind": "leader",
+   "label": "5's PRO",
+   "macro_cycle": 0,
+   "name": "Leader 1",
+   "scheme": "leader",
+   "wave": 0,
+   "wave_number": 1,
+   "waves_in_block": 3
+  },
+  "generated_at": "2026-11-26T22:47:30Z",
+  "in_progress": false,
+  "lifts": [
+   {
+    "lift": "squat",
+    "name": "Squat",
+    "plate_changes": 18,
+    "plate_strip_moves": 3,
+    "sets": [
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 45.0,
+      "kind": "bar",
+      "label": null,
+      "main": false,
+      "n": 1,
+      "nominal_weight": 45.0,
+      "pct": null,
+      "plates": {
+       "added": [],
+       "changes": 0,
+       "delta": [],
+       "flags": [],
+       "per_side": [],
+       "removed": [],
+       "text": "bar"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "squat:bar:1",
+      "weight": 45.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 96.0,
+      "kind": "warmup",
+      "label": null,
+      "main": false,
+      "n": 1,
+      "nominal_weight": 95.0,
+      "pct": 40,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 25.0
+        }
+       ],
+       "changes": 1,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 25.0
+        }
+       ],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        }
+       ],
+       "removed": [],
+       "text": "25"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "squat:warmup:1",
+      "weight": 95.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 120.0,
+      "kind": "warmup",
+      "label": null,
+      "main": false,
+      "n": 2,
+      "nominal_weight": 120.0,
+      "pct": 50,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 10.0
+        }
+       ],
+       "changes": 1,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 10.0
+        }
+       ],
+       "flags": [
+        "adjusted"
+       ],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 10.0
+        }
+       ],
+       "removed": [],
+       "text": "25 + 10"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "squat:warmup:2",
+      "weight": 115.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 144.0,
+      "kind": "warmup",
+      "label": null,
+      "main": false,
+      "n": 3,
+      "nominal_weight": 145.0,
+      "pct": 60,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 25.0
+        }
+       ],
+       "changes": 2,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": -1,
+         "plate": 10.0
+        }
+       ],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 2,
+         "plate": 25.0
+        }
+       ],
+       "removed": [
+        {
+         "count": 1,
+         "plate": 10.0
+        }
+       ],
+       "text": "25 + 25"
+      },
+      "reps": 3,
+      "reps_max": null,
+      "slot": "squat:warmup:3",
+      "weight": 145.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 156.0,
+      "kind": "work",
+      "label": null,
+      "main": true,
+      "n": 1,
+      "nominal_weight": 155.0,
+      "pct": 65,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "changes": 1,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 2,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "removed": [],
+       "text": "25 + 25 + 5"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "squat:work:1",
+      "weight": 155.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 180.0,
+      "kind": "work",
+      "label": null,
+      "main": true,
+      "n": 2,
+      "nominal_weight": 180.0,
+      "pct": 75,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 15.0
+        },
+        {
+         "count": 1,
+         "plate": 2.5
+        }
+       ],
+       "changes": 3,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 15.0
+        },
+        {
+         "count": -1,
+         "plate": 5.0
+        },
+        {
+         "count": 1,
+         "plate": 2.5
+        }
+       ],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 2,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 15.0
+        },
+        {
+         "count": 1,
+         "plate": 2.5
+        }
+       ],
+       "removed": [
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "text": "25 + 25 + 15 + 2.5"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "squat:work:2",
+      "weight": 180.0
+     },
+     {
+      "amrap": false,
+      "calibration": true,
+      "exact_weight": 204.0,
+      "kind": "work",
+      "label": {
+       "kind": "amrap",
+       "long_text": "As many reps as possible, stop with 2 reps in reserve",
+       "text": "AMRAP @ 2 RIR"
+      },
+      "main": true,
+      "n": 3,
+      "nominal_weight": 205.0,
+      "pct": 85,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "changes": 3,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        },
+        {
+         "count": -1,
+         "plate": 2.5
+        }
+       ],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 2,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 15.0
+        },
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "removed": [
+        {
+         "count": 1,
+         "plate": 2.5
+        }
+       ],
+       "text": "25 + 25 + 15 + 10 + 5"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "squat:work:3",
+      "weight": 205.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 156.0,
+      "kind": "supplemental",
+      "label": null,
+      "main": false,
+      "n": 1,
+      "nominal_weight": 155.0,
+      "pct": 65,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "changes": 4,
+       "delta": [
+        {
+         "count": -1,
+         "plate": 15.0
+        },
+        {
+         "count": -1,
+         "plate": 10.0
+        }
+       ],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 2,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "removed": [
+        {
+         "count": 1,
+         "plate": 15.0
+        },
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "text": "25 + 25 + 5"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "squat:supplemental:1",
+      "weight": 155.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 156.0,
+      "kind": "supplemental",
+      "label": null,
+      "main": false,
+      "n": 2,
+      "nominal_weight": 155.0,
+      "pct": 65,
+      "plates": {
+       "added": [],
+       "changes": 0,
+       "delta": [],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 2,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "removed": [],
+       "text": "25 + 25 + 5"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "squat:supplemental:2",
+      "weight": 155.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 156.0,
+      "kind": "supplemental",
+      "label": null,
+      "main": false,
+      "n": 3,
+      "nominal_weight": 155.0,
+      "pct": 65,
+      "plates": {
+       "added": [],
+       "changes": 0,
+       "delta": [],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 2,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "removed": [],
+       "text": "25 + 25 + 5"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "squat:supplemental:3",
+      "weight": 155.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 156.0,
+      "kind": "supplemental",
+      "label": null,
+      "main": false,
+      "n": 4,
+      "nominal_weight": 155.0,
+      "pct": 65,
+      "plates": {
+       "added": [],
+       "changes": 0,
+       "delta": [],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 2,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "removed": [],
+       "text": "25 + 25 + 5"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "squat:supplemental:4",
+      "weight": 155.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 156.0,
+      "kind": "supplemental",
+      "label": null,
+      "main": false,
+      "n": 5,
+      "nominal_weight": 155.0,
+      "pct": 65,
+      "plates": {
+       "added": [],
+       "changes": 0,
+       "delta": [],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 2,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "removed": [],
+       "text": "25 + 25 + 5"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "squat:supplemental:5",
+      "weight": 155.0
+     }
+    ],
+    "step": 5.0,
+    "tm": 240.0
+   },
+   {
+    "lift": "bench",
+    "name": "Bench press",
+    "plate_changes": 20,
+    "plate_strip_moves": 3,
+    "sets": [
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 72.0,
+      "kind": "warmup",
+      "label": null,
+      "main": false,
+      "n": 1,
+      "nominal_weight": 72.5,
+      "pct": 40,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 15.0
+        }
+       ],
+       "changes": 1,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 15.0
+        }
+       ],
+       "flags": [
+        "adjusted"
+       ],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 15.0
+        }
+       ],
+       "removed": [],
+       "text": "15"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "bench:warmup:1",
+      "weight": 75.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 90.0,
+      "kind": "warmup",
+      "label": null,
+      "main": false,
+      "n": 2,
+      "nominal_weight": 90.0,
+      "pct": 50,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 25.0
+        }
+       ],
+       "changes": 2,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": -1,
+         "plate": 15.0
+        }
+       ],
+       "flags": [
+        "adjusted"
+       ],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        }
+       ],
+       "removed": [
+        {
+         "count": 1,
+         "plate": 15.0
+        }
+       ],
+       "text": "25"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "bench:warmup:2",
+      "weight": 95.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 108.0,
+      "kind": "warmup",
+      "label": null,
+      "main": false,
+      "n": 3,
+      "nominal_weight": 107.5,
+      "pct": 60,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "changes": 1,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "flags": [
+        "adjusted"
+       ],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "removed": [],
+       "text": "25 + 5"
+      },
+      "reps": 3,
+      "reps_max": null,
+      "slot": "bench:warmup:3",
+      "weight": 105.0
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 117.0,
+      "kind": "work",
+      "label": null,
+      "main": true,
+      "n": 1,
+      "nominal_weight": 117.5,
+      "pct": 65,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "changes": 3,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": -1,
+         "plate": 5.0
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "removed": [
+        {
+         "count": 1,
+         "plate": 5.0
+        }
+       ],
+       "text": "25 + 10 + 1.25"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "bench:work:1",
+      "weight": 117.5
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 135.0,
+      "kind": "work",
+      "label": null,
+      "main": true,
+      "n": 2,
+      "nominal_weight": 135.0,
+      "pct": 75,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 10.0
+        }
+       ],
+       "changes": 2,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": -1,
+         "plate": 1.25
+        }
+       ],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": 2,
+         "plate": 10.0
+        }
+       ],
+       "removed": [
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "text": "25 + 10 + 10"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "bench:work:2",
+      "weight": 135.0
+     },
+     {
+      "amrap": false,
+      "calibration": true,
+      "exact_weight": 153.0,
+      "kind": "work",
+      "label": {
+       "kind": "amrap",
+       "long_text": "As many reps as possible, stop with 2 reps in reserve",
+       "text": "AMRAP @ 2 RIR"
+      },
+      "main": true,
+      "n": 3,
+      "nominal_weight": 152.5,
+      "pct": 85,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 5.0
+        },
+        {
+         "count": 1,
+         "plate": 2.5
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "changes": 3,
+       "delta": [
+        {
+         "count": 1,
+         "plate": 5.0
+        },
+        {
+         "count": 1,
+         "plate": 2.5
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": 2,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        },
+        {
+         "count": 1,
+         "plate": 2.5
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "removed": [],
+       "text": "25 + 10 + 10 + 5 + 2.5 + 1.25"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "bench:work:3",
+      "weight": 152.5
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 117.0,
+      "kind": "supplemental",
+      "label": null,
+      "main": false,
+      "n": 1,
+      "nominal_weight": 117.5,
+      "pct": 65,
+      "plates": {
+       "added": [
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "changes": 5,
+       "delta": [
+        {
+         "count": -1,
+         "plate": 10.0
+        },
+        {
+         "count": -1,
+         "plate": 5.0
+        },
+        {
+         "count": -1,
+         "plate": 2.5
+        }
+       ],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "removed": [
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 5.0
+        },
+        {
+         "count": 1,
+         "plate": 2.5
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "text": "25 + 10 + 1.25"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "bench:supplemental:1",
+      "weight": 117.5
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 117.0,
+      "kind": "supplemental",
+      "label": null,
+      "main": false,
+      "n": 2,
+      "nominal_weight": 117.5,
+      "pct": 65,
+      "plates": {
+       "added": [],
+       "changes": 0,
+       "delta": [],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "removed": [],
+       "text": "25 + 10 + 1.25"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "bench:supplemental:2",
+      "weight": 117.5
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 117.0,
+      "kind": "supplemental",
+      "label": null,
+      "main": false,
+      "n": 3,
+      "nominal_weight": 117.5,
+      "pct": 65,
+      "plates": {
+       "added": [],
+       "changes": 0,
+       "delta": [],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "removed": [],
+       "text": "25 + 10 + 1.25"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "bench:supplemental:3",
+      "weight": 117.5
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 117.0,
+      "kind": "supplemental",
+      "label": null,
+      "main": false,
+      "n": 4,
+      "nominal_weight": 117.5,
+      "pct": 65,
+      "plates": {
+       "added": [],
+       "changes": 0,
+       "delta": [],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "removed": [],
+       "text": "25 + 10 + 1.25"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "bench:supplemental:4",
+      "weight": 117.5
+     },
+     {
+      "amrap": false,
+      "calibration": false,
+      "exact_weight": 117.0,
+      "kind": "supplemental",
+      "label": null,
+      "main": false,
+      "n": 5,
+      "nominal_weight": 117.5,
+      "pct": 65,
+      "plates": {
+       "added": [],
+       "changes": 0,
+       "delta": [],
+       "flags": [],
+       "per_side": [
+        {
+         "count": 1,
+         "plate": 25.0
+        },
+        {
+         "count": 1,
+         "plate": 10.0
+        },
+        {
+         "count": 1,
+         "plate": 1.25
+        }
+       ],
+       "removed": [],
+       "text": "25 + 10 + 1.25"
+      },
+      "reps": 5,
+      "reps_max": null,
+      "slot": "bench:supplemental:5",
+      "weight": 117.5
+     }
+    ],
+    "step": 2.5,
+    "tm": 180.0
+   }
+  ],
+  "payload_hash": "6d21ad59a5c27b4602739fbbac8d2d62bbf9c4d3d50817716e4a5390e893593c",
+  "payload_version": 1,
+  "pending_proposal_count": 0,
+  "plates": {
+   "bar": 45.0,
+   "inventory": [
+    {
+     "count": 6,
+     "plate": 45.0
+    },
+    {
+     "count": 2,
+     "plate": 35.0
+    },
+    {
+     "count": 4,
+     "plate": 25.0
+    },
+    {
+     "count": 2,
+     "plate": 15.0
+    },
+    {
+     "count": 4,
+     "plate": 10.0
+    },
+    {
+     "count": 4,
+     "plate": 5.0
+    },
+    {
+     "count": 4,
+     "plate": 2.5
+    },
+    {
+     "count": 2,
+     "plate": 1.25
+    }
+   ]
+  },
+  "program_id": "newborn_531",
+  "seq": 0,
+  "session_id": null,
+  "session_key": "A",
+  "settings": {
+   "default_accessories": {},
+   "increments": {
+    "bench": 5.0,
+    "deadlift": 10.0,
+    "press": 5.0,
+    "squat": 10.0
+   },
+   "keep_awake": true,
+   "rest_buzz": true,
+   "rest_targets": {
+    "accessory": 90,
+    "amrap": 240,
+    "bar": 60,
+    "supplemental": 120,
+    "warmup": 60,
+    "work": 180
+   },
+   "second_buzz_offset_s": 180
+  },
+  "title": "Session A",
+  "tms": {
+   "bench": 180.0,
+   "squat": 240.0
+  },
+  "units": "lb"
+ },
+ "pending_proposals": [],
+ "position": {
+  "block_key": "leader_1",
+  "block_name": "Leader 1",
+  "calibration_lifts": [
+   "squat",
+   "bench"
+  ],
+  "is_block_end": false,
+  "is_wave_end": false,
+  "macro_cycle": 0,
+  "macro_wave": 0,
+  "scheme_key": "leader",
+  "scheme_kind": "leader",
+  "scheme_label": "5's PRO",
+  "seq": 0,
+  "session_key": "A",
+  "wave": 0,
+  "wave_number": 1,
+  "waves_in_block": 3
+ },
+ "program": {
+  "id": "newborn_531",
+  "name": "5/3/1 Training with a Newborn (A/B, Leader/Anchor)",
+  "units": "lb"
+ },
+ "recent_history": [],
+ "server": {
+  "api": 2,
+  "cursor": 0,
+  "events": 0,
+  "generated_at": "2026-11-26T22:47:30Z",
+  "schema": 2
+ },
+ "settings": {
+  "default_accessories": {},
+  "increments": {
+   "bench": 5.0,
+   "deadlift": 10.0,
+   "press": 5.0,
+   "squat": 10.0
+  },
+  "keep_awake": true,
+  "plate_inventory": [
+   {
+    "count": 6,
+    "plate": 45.0
+   },
+   {
+    "count": 2,
+    "plate": 35.0
+   },
+   {
+    "count": 4,
+    "plate": 25.0
+   },
+   {
+    "count": 2,
+    "plate": 15.0
+   },
+   {
+    "count": 4,
+    "plate": 10.0
+   },
+   {
+    "count": 4,
+    "plate": 5.0
+   },
+   {
+    "count": 4,
+    "plate": 2.5
+   },
+   {
+    "count": 2,
+    "plate": 1.25
+   }
+  ],
+  "rest_buzz": true,
+  "rest_targets": {
+   "accessory": 90,
+   "amrap": 240,
+   "bar": 60,
+   "supplemental": 120,
+   "warmup": 60,
+   "work": 180
+  },
+  "second_buzz_offset_s": 180
+ },
+ "tms": {
+  "bench": {
+   "effective_from_seq": 0,
+   "set_at": null,
+   "source": "initial",
+   "tm": 180.0
+  },
+  "deadlift": {
+   "effective_from_seq": 0,
+   "set_at": null,
+   "source": "initial",
+   "tm": 315.0
+  },
+  "press": {
+   "effective_from_seq": 0,
+   "set_at": null,
+   "source": "initial",
+   "tm": 105.0
+  },
+  "squat": {
+   "effective_from_seq": 0,
+   "set_at": null,
+   "source": "initial",
+   "tm": 240.0
+  }
+ }
+}
