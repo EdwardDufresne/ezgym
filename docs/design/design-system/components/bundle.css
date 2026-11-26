@@ -181,7 +181,7 @@ button { font: inherit; color: inherit; }
 .hb-strike { stroke: var(--ink-3); stroke-width: 1.5; stroke-linecap: round; }
 .hb-off { fill: none; stroke: var(--ink-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .hb-step circle { stroke-width: 0; }
-.hb-step text { font-size: 12px; font-weight: 800; }
+.hb-step text { font-size: 14px; font-variation-settings: "wdth" var(--ez-wdth-num); font-weight: 800; }
 .hb-step--add circle { fill: var(--green); } .hb-step--add text { fill: var(--on-green); }
 .hb-step--remove circle { fill: var(--surface-3); } .hb-step--remove text { fill: var(--ink); }
 

@@ -146,10 +146,15 @@ var SessionLogic = (function () {
       return '<span class="caps" style="color:var(--ink-3)">' + (s.pulley ? 'Pulley · per side' : moving ? 'Off, then on' : 'Per side') + '</span>' +
         (moving ? EZ.PlateList({ remove: ch.remove, add: ch.add, size: 'lg' }) : EZ.PlateList({ plates: v.plates, size: 'lg', empty: 'Empty bar' }));
     }
-    var hb = moving ? EZ.HalfBar({ plates: v.plates, add: ch.add, remove: ch.remove, caption: false }) : EZ.HalfBar({ plates: v.plates, variant: s.pulley ? 'pulley' : 'bar', caption: false });
-    return '<div style="flex:none;--ez-hb-scale:' + (moving ? .8 : .9) + '">' + hb + '</div><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">' +
-      '<span class="caps" style="color:var(--ink-3)">' + (s.pulley ? 'Pulley · per side' : moving ? 'Off, then on' : 'On the bar · per side') + '</span>' +
-      (moving ? EZ.PlateList({ remove: ch.remove, add: ch.add }) : EZ.PlateList({ plates: v.plates, size: 'lg', empty: 'Empty bar' })) + '</div>';
+    var fit = fitPlates(s), cap = s.pulley ? 'Pulley · per side' : moving ? 'Off, then on' : 'On the bar · per side';
+    var hb = EZ.HalfBar({ plates: v.plates, add: moving ? ch.add : [], remove: moving ? ch.remove : [], fitTo: fit, variant: s.pulley ? 'pulley' : 'bar', width: 379, height: 138, caption: false });
+    return '<div style="display:flex;flex-direction:column;gap:2px;width:100%"><span class="caps" style="color:var(--ink-3)">' + cap + '</span>' + hb + '</div>';
+  }
+  /* the heaviest per-side load among this lift's sets of the same kind, so plate scale stays put between sets */
+  function fitPlates(s) {
+    var best = [], sum = function (l) { return l.reduce(function (a, b) { return a + b; }, 0); };
+    L().ring.sets.forEach(function (x) { if (x.plates && !x.dumbbell && !x.bodyweight && !!x.pulley === !!s.pulley && sum(x.plates) > sum(best)) best = x.plates; });
+    return best;
   }
   function pbWords(w) { var sp = EZ.pbSplit(w); var n = ['Handle only', 'Black pin', 'White pin', 'Purple pin', 'Green pin', 'Yellow pin', 'Blue pin', 'Red pin', 'Black pin'][sp.band]; return n + (sp.adders ? ' + ' + sp.adders + ' adder' + (sp.adders > 1 ? 's' : '') : ''); }
 
@@ -164,7 +169,7 @@ var SessionLogic = (function () {
       h += '<div class="abs" style="left:16px;top:76px;width:379px;height:379px">' + rg + '<div class="abs" style="inset:21%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center">' + centre(st, v, false) + '</div></div>';
       var showW = opt.weight || st.editing;
       h += '<div class="abs" style="left:16px;right:16px;top:467px;display:flex;flex-direction:column;gap:8px">' + (showW ? weightStepper(st, v) : '') + repsStepper(v, 'compact') + '</div>';
-      h += '<div class="abs" style="left:16px;right:16px;top:' + (showW ? 600 : 536) + 'px;height:140px;display:flex;align-items:center;gap:12px">' + platePanel(v, false) + '</div>';
+      h += '<div class="abs" style="left:16px;right:16px;top:' + (showW ? 600 : 536) + 'px;height:160px;display:flex;align-items:center">' + platePanel(v, false) + '</div>';
       h += '<div class="abs acts" style="left:8px;right:8px;top:766px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;align-items:start">' + actions(st, v, false).join('') + '</div>';
       h += '<div class="abs" style="left:16px;right:16px;bottom:24px;display:flex;gap:12px">' + A('back', EZ.Button({ label: 'Back', icon: 'back', variant: 'secondary', size: 'lg' }), st.cur === 0 ? ' class="dis"' : '') +
         A('complete', EZ.Button({ label: st.editing ? 'Save set' : 'Complete set', icon: 'check', variant: 'primary', size: 'lg', block: true }), ' style="flex:1;display:flex"') + '</div>';

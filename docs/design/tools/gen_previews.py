@@ -37,14 +37,18 @@ var h='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(30
 prev("TimerDisplay","Workout",190,"""
 var h='<div class="pv-row" style="gap:40px;justify-content:space-around">'+EZ.TimerDisplay({elapsed:'1:10',target:'3:30'})+EZ.TimerDisplay({elapsed:'3:42',target:'3:30',over:'0:12',state:'over'})+EZ.TimerDisplay({elapsed:'4:12',target:'3:30',state:'paused'})+'</div>';
 """,subtitle="Resting · past target · paused")
-prev("HalfBar","Plates",1100,"""
+prev("HalfBar","Plates",2800,"""
 var c=function(t){return '<p class="caps pv-cap">'+t+'</p>'};
 var h=c('Squat Work 2 · 180 · 340 px wide')+EZ.HalfBar({plates:[25,25,15,2.5],fitTo:[25,25,15,10,5],width:340})+
 c('Change to Work 3 · 180 → 205 · off 2.5, on 10 then 5')+EZ.HalfBar({plates:[25,25,15,10,5],add:[10,5],remove:[2.5],fitTo:[25,25,15,10,5],width:340})+
 c('Empty bar → 155 after skipping warm-ups')+EZ.HalfBar({plates:[25,25,5],add:[25,25,5],fitTo:[25,25,15,10,5],width:340})+
 c('Bench Work 3 · 152.5 · six plates, 340 px')+EZ.HalfBar({plates:[25,10,10,5,2.5,1.25],width:340})+
 c('Same at 220 px (narrow)')+EZ.HalfBar({plates:[25,10,10,5,2.5,1.25],width:220})+
-c('Bench 152.5 → 117.5 · four off, one on')+EZ.HalfBar({plates:[25,10,1.25],add:[1.25],remove:[10,5,2.5,1.25],width:340})+
+c('Bench 152.5 → 117.5 · four off, one on')+EZ.HalfBar({plates:[25,10,1.25],add:[1.25],remove:[10,5,2.5,1.25],fitTo:[25,10,10,5,2.5,1.25],width:340})+
+c('Same change at 220 px')+EZ.HalfBar({plates:[25,10,1.25],add:[1.25],remove:[10,5,2.5,1.25],fitTo:[25,10,10,5,2.5,1.25],width:220})+
+c('Fits a 379×150 budget · squat 180 → 205 (ring screen slot)')+'<div style="outline:1px dashed var(--line-strong);width:379px;height:150px">'+EZ.HalfBar({plates:[25,25,15,10,5],add:[10,5],remove:[2.5],fitTo:[25,25,15,10,5],width:379,height:150,caption:false})+'</div>'+
+c('Fits a 379×150 budget · bench 152.5 → 117.5, rows cut back')+'<div style="outline:1px dashed var(--line-strong);width:379px;height:150px">'+EZ.HalfBar({plates:[25,10,1.25],add:[1.25],remove:[10,5,2.5,1.25],fitTo:[25,10,10,5,2.5,1.25],width:379,height:150,caption:false})+'</div>'+
+c('Fits a 379×150 budget · bench 152.5 at rest')+'<div style="outline:1px dashed var(--line-strong);width:379px;height:150px">'+EZ.HalfBar({plates:[25,10,10,5,2.5,1.25],width:379,height:150,caption:false})+'</div>'+
 c('Deadlift 405 · 45 · 45 · 45 · 35 · 10')+EZ.HalfBar({plates:[45,45,45,35,10],width:340})+
 c('Pulley · Face pull 40')+EZ.HalfBar({plates:[10,10],variant:'pulley',width:340});
 """,css=".pv{gap:10px}")

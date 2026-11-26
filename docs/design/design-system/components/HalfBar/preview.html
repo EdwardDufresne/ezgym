@@ -1,4 +1,4 @@
-<!-- @dsCard group="Plates" height=1100 -->
+<!-- @dsCard group="Plates" height=2800 -->
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>HalfBar — preview</title>
@@ -14,7 +14,11 @@ c('Change to Work 3 · 180 → 205 · off 2.5, on 10 then 5')+EZ.HalfBar({plates
 c('Empty bar → 155 after skipping warm-ups')+EZ.HalfBar({plates:[25,25,5],add:[25,25,5],fitTo:[25,25,15,10,5],width:340})+
 c('Bench Work 3 · 152.5 · six plates, 340 px')+EZ.HalfBar({plates:[25,10,10,5,2.5,1.25],width:340})+
 c('Same at 220 px (narrow)')+EZ.HalfBar({plates:[25,10,10,5,2.5,1.25],width:220})+
-c('Bench 152.5 → 117.5 · four off, one on')+EZ.HalfBar({plates:[25,10,1.25],add:[1.25],remove:[10,5,2.5,1.25],width:340})+
+c('Bench 152.5 → 117.5 · four off, one on')+EZ.HalfBar({plates:[25,10,1.25],add:[1.25],remove:[10,5,2.5,1.25],fitTo:[25,10,10,5,2.5,1.25],width:340})+
+c('Same change at 220 px')+EZ.HalfBar({plates:[25,10,1.25],add:[1.25],remove:[10,5,2.5,1.25],fitTo:[25,10,10,5,2.5,1.25],width:220})+
+c('Fits a 379×150 budget · squat 180 → 205 (ring screen slot)')+'<div style="outline:1px dashed var(--line-strong);width:379px;height:150px">'+EZ.HalfBar({plates:[25,25,15,10,5],add:[10,5],remove:[2.5],fitTo:[25,25,15,10,5],width:379,height:150,caption:false})+'</div>'+
+c('Fits a 379×150 budget · bench 152.5 → 117.5, rows cut back')+'<div style="outline:1px dashed var(--line-strong);width:379px;height:150px">'+EZ.HalfBar({plates:[25,10,1.25],add:[1.25],remove:[10,5,2.5,1.25],fitTo:[25,10,10,5,2.5,1.25],width:379,height:150,caption:false})+'</div>'+
+c('Fits a 379×150 budget · bench 152.5 at rest')+'<div style="outline:1px dashed var(--line-strong);width:379px;height:150px">'+EZ.HalfBar({plates:[25,10,10,5,2.5,1.25],width:379,height:150,caption:false})+'</div>'+
 c('Deadlift 405 · 45 · 45 · 45 · 35 · 10')+EZ.HalfBar({plates:[45,45,45,35,10],width:340})+
 c('Pulley · Face pull 40')+EZ.HalfBar({plates:[10,10],variant:'pulley',width:340});
 document.getElementById('root').innerHTML=h;
