@@ -13,7 +13,7 @@ export interface StepperProps { kind?: 'weight'|'reps'|'amrap'; value: number|st
 export declare function Stepper(props: StepperProps): string;
 export interface ChipProps { label: string; tone?: 'amrap'|'green'|'red'|'muted'; icon?: IconName; tap?: boolean; selected?: boolean }
 export declare function Chip(props: ChipProps): string;
-export interface SetRingProps { sets: SetItem[]; centre?: string; id?: string; label?: string }
+export interface SetRingProps { sets: SetItem[]; centre?: string; id?: string; label?: string; labels?: boolean }
 export declare function SetRing(props: SetRingProps): string;
 export interface LiftCardProps { kind?: 'add'; name?: string; sets?: SetItem[]; topWeight?: number; top?: string; topAmrap?: boolean; last?: string; legend?: string; done?: boolean; result?: string; resultTone?: 'green'|'red' }
 export declare function LiftCard(props: LiftCardProps): string;
