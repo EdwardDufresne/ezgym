@@ -1,0 +1,24 @@
+<!-- @dsCard group="Plates" height=1100 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>HalfBar — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}.pv{gap:10px}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var c=function(t){return '<p class="caps pv-cap">'+t+'</p>'};
+var h=c('Squat Work 2 · 180 · 340 px wide')+EZ.HalfBar({plates:[25,25,15,2.5],fitTo:[25,25,15,10,5],width:340})+
+c('Change to Work 3 · 180 → 205 · off 2.5, on 10 then 5')+EZ.HalfBar({plates:[25,25,15,10,5],add:[10,5],remove:[2.5],fitTo:[25,25,15,10,5],width:340})+
+c('Empty bar → 155 after skipping warm-ups')+EZ.HalfBar({plates:[25,25,5],add:[25,25,5],fitTo:[25,25,15,10,5],width:340})+
+c('Bench Work 3 · 152.5 · six plates, 340 px')+EZ.HalfBar({plates:[25,10,10,5,2.5,1.25],width:340})+
+c('Same at 220 px (narrow)')+EZ.HalfBar({plates:[25,10,10,5,2.5,1.25],width:220})+
+c('Bench 152.5 → 117.5 · four off, one on')+EZ.HalfBar({plates:[25,10,1.25],add:[1.25],remove:[10,5,2.5,1.25],width:340})+
+c('Deadlift 405 · 45 · 45 · 45 · 35 · 10')+EZ.HalfBar({plates:[45,45,45,35,10],width:340})+
+c('Pulley · Face pull 40')+EZ.HalfBar({plates:[10,10],variant:'pulley',width:340});
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

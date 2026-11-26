@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workout complete · open</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div style="position: relative; width: 411px; height: 964px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans)">
+  <div style="position: absolute; left: 16px; right: 16px; top: 24px; display: flex; flex-direction: column; gap: 20px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 class="title" style="margin: 0">Workout complete</h1>
+      <span class="meta" style="color: var(--ink-2)">Session A · Leader 1, week 1 · <span class="ez-num">52 min</span></span>
+    </div>
+
+    <sc-for list="{{ results }}" as="r" hint-placeholder-count="2">
+      <article style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--radius-l); background: var(--surface-1)">
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <span class="heading">{{ r.lift }}</span>
+          <sc-if value="{{ r.pr }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="EZ.X.Chip" label="PR" tone="green"></x-import></sc-if>
+        </div>
+        <div style="display: flex; align-items: baseline; gap: 12px">
+          <span class="ez-num num-lg" style="color: var(--amrap)">{{ r.result }}</span>
+          <span class="label" style="color: {{ r.vsColor }}">{{ r.vs }}</span>
+        </div>
+        <span class="meta" style="color: var(--ink-3)">Estimated 1RM <span class="ez-num num-sm" style="color: var(--ink)">{{ r.e1rm }}</span></span>
+      </article>
+    </sc-for>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <span class="caps" style="color: var(--ink-3)">New proposal · review on Today</span>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 12px 16px; border-radius: var(--radius-m); box-shadow: inset 0 0 0 1px var(--line)">
+        <span class="label">Face pull weight</span><span class="ez-num num-sm">40 → 42.5 lb</span>
+      </div>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <span class="caps" style="color: var(--ink-3)">Skipped</span>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <x-import component-from-global-scope="EZ.X.Chip" label="Squat warm-up 3" tone="muted"></x-import>
+        <x-import component-from-global-scope="EZ.X.Chip" label="Lateral raise set 3" tone="muted"></x-import>
+      </div>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <label for="note" class="caps" style="color: var(--ink-3)">Note · optional</label>
+      <textarea id="note" rows="3" placeholder="How did it go?" style="resize: none; padding: 12px 16px; border: 0; border-radius: var(--radius-m); background: var(--surface-1); box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--ink); font: 16px/22px var(--font-sans)"></textarea>
+    </section>
+  </div>
+  <div style="position: absolute; left: 16px; right: 16px; bottom: 24px">
+    <x-import component-from-global-scope="EZ.X.Button" label="Done" icon="check" variant="primary" size="lg" block="{{ yes }}"></x-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":411,"height":964}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      yes: true,
+      results: [
+        { lift: 'Squat', result: '205 × 9', vs: 'beat 8 ✓ +1', vsColor: 'var(--green)', e1rm: '267 lb', pr: true },
+        { lift: 'Bench', result: '152.5 × 7', vs: 'beat 7 · matched', vsColor: 'var(--ink-2)', e1rm: '188 lb', pr: false }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

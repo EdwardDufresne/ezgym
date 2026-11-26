@@ -1,0 +1,16 @@
+<!-- @dsCard group="Navigation" height=100 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>TabBar — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var h='<div style="width:411px;max-width:100%">'+EZ.TabBar({active:'today'})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

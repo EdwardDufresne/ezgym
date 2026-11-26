@@ -1,0 +1,17 @@
+<!-- @dsCard group="Inputs" height=170 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Chip — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var h='<div class="pv-row">'+EZ.Chip({label:'AMRAP',tone:'amrap',icon:'star'})+EZ.Chip({label:'PR',tone:'green'})+EZ.Chip({label:'Missed',tone:'red'})+EZ.Chip({label:'Skipped',tone:'muted'})+EZ.Chip({label:'AUX'})+EZ.Chip({label:'Leader 1 · wk 1'})+'</div>'+
+'<p class="caps pv-cap">Slot tabs (tappable, 48 px)</p><div class="pv-row" style="flex-wrap:nowrap;overflow:hidden">'+['Pull','Upper back','Shoulders','Push','Arms'].map(function(t,i){return EZ.Chip({label:t,tap:true,selected:i===1})}).join('')+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

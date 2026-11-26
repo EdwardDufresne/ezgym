@@ -1,0 +1,18 @@
+<!-- @dsCard group="Actions" height=320 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Button — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var h='<p class="caps pv-cap">Open screen · 56 / 48 px</p>'+EZ.Button({label:'Complete set',variant:'primary',icon:'check',block:true})+
+'<div class="pv-row">'+EZ.Button({label:'Skip',variant:'secondary',icon:'skip'})+EZ.Button({label:'Skip warm-ups',variant:'ghost'})+EZ.Button({label:'Delete session',variant:'destructive',icon:'trash'})+EZ.Button({label:'Start',variant:'primary',disabled:true})+'</div>'+
+'<p class="caps pv-cap">Cover screen · 72 px</p><div class="pv-row">'+EZ.Button({icon:'check',label:'Done',variant:'primary',size:'cover'})+EZ.Button({icon:'back',label:'Back',variant:'secondary',size:'cover'})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

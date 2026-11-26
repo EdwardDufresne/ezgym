@@ -1,0 +1,18 @@
+<!-- @dsCard group="Layout" height=600 subtitle="Lens and flash outlines from the device measurement" -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>CoverBand — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}.pv{padding:8px}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var h='<div style="position:relative;width:480px;height:565px;background:var(--bg);box-shadow:0 0 0 1px var(--line);transform-origin:0 0">'+
+'<div style="position:absolute;left:12px;top:425px;display:flex;gap:10px">'+EZ.Button({icon:'check',label:'',variant:'primary',size:'cover'})+EZ.Button({icon:'back',label:'',variant:'secondary',size:'cover'})+'</div>'+
+'<p class="meta" style="position:absolute;left:16px;top:16px;margin:0;color:var(--ink-3)">Cover 480 × 565 · safe area 480 × 409</p>'+EZ.CoverBand()+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

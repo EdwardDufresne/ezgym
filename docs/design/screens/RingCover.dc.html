@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ring screen · cover</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+.band .ez-btn{width:100%;height:100%;flex-direction:column;gap:4px;padding:0}
+.acts .ez-ibtn{width:100%}
+</style>
+</helmet>
+<div style="position: relative; width: 480px; height: 565px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans)">
+  <div style="position: absolute; left: 6px; top: 6px; width: 300px; height: 300px">
+    <x-import component-from-global-scope="EZ.X.SetRing" sets="{{ sets }}" id="c" label="Squat"></x-import>
+    <div style="position: absolute; inset: 22%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center">
+      <sc-if value="{{ lifting }}" hint-placeholder-val="{{ true }}">
+        <span class="caps" style="color: {{ labelColor }}">{{ centreLabel }}</span>
+        <span class="ez-num num-xl">{{ weight }}</span>
+        <span class="ez-num num-md" style="color: {{ repsColor }}">× {{ repsText }}</span>
+      </sc-if>
+      <sc-if value="{{ resting }}" hint-placeholder-val="{{ false }}">
+        <x-import component-from-global-scope="EZ.X.TimerDisplay" elapsed="{{ elapsed }}" target="{{ target }}" state="{{ timerState }}"></x-import>
+      </sc-if>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 316px; right: 12px; top: 10px; display: flex; flex-direction: column; gap: 2px">
+    <span class="heading">Squat <span class="ez-num meta" style="color: var(--ink-3)">{{ count }}</span></span>
+    <span class="meta" style="color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ setLabel }}</span>
+  </div>
+  <div class="acts" style="position: absolute; left: 312px; right: 8px; top: 64px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; column-gap: 8px">
+    <sc-for list="{{ actions }}" as="a" hint-placeholder-count="4">
+      <x-import component-from-global-scope="EZ.X.IconButton" icon="{{ a.icon }}" label="{{ a.label }}" active="{{ a.active }}" tone="{{ a.tone }}" size="cover"></x-import>
+    </sc-for>
+  </div>
+
+  <sc-if value="{{ lifting }}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; left: 12px; width: 292px; top: 318px">
+      <x-import component-from-global-scope="EZ.X.Stepper" kind="{{ repsKind }}" size="cover" value="{{ reps }}" min="{{ repsMin }}" target="{{ beat }}" unit="{{ repsUnit }}" label="Reps"></x-import>
+    </div>
+    <div style="position: absolute; left: 316px; right: 12px; top: 300px; display: flex; flex-direction: column; gap: 6px">
+      <span class="caps" style="color: var(--ink-3)">{{ platesCaption }}</span>
+      <x-import component-from-global-scope="EZ.X.PlateList" plates="{{ plates }}" empty="Empty bar" size="lg"></x-import>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ resting }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 16px; width: 280px; top: 320px; display: flex; flex-direction: column; gap: 4px">
+      <span class="caps" style="color: {{ labelColor }}">Next · {{ centreLabel }}</span>
+      <span class="ez-num num-lg">{{ nextText }}</span>
+      <sc-if value="{{ isAmrap }}" hint-placeholder-val="{{ false }}"><span class="caps" style="color: var(--amrap)">beat {{ beat }}</span></sc-if>
+    </div>
+    <div style="position: absolute; left: 316px; right: 12px; top: 300px; display: flex; flex-direction: column; gap: 6px">
+      <span class="caps" style="color: var(--ink-3)">Off, then on</span>
+      <x-import component-from-global-scope="EZ.X.PlateList" remove="{{ removed }}" add="{{ added }}" size="lg"></x-import>
+    </div>
+  </sc-if>
+
+  <div class="band" style="position: absolute; left: 12px; top: 421px; width: 194px; height: 132px; display: flex; gap: 8px">
+    <div style="flex: 1">
+      <x-import component-from-global-scope="EZ.X.Button" label="Done" icon="check" variant="primary" size="cover"></x-import>
+    </div>
+    <div style="width: 72px">
+      <x-import component-from-global-scope="EZ.X.Button" label="Back" icon="back" variant="secondary" size="cover"></x-import>
+    </div>
+  </div>
+  <x-import component-from-global-scope="EZ.X.CoverBand" zone="{{ no }}"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["first","warmup","work","amrap","rest","paused","fsl","aux","skipped"],"default":"first"},"$preview":{"width":480,"height":565}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var D = window.EZDATA, st = this.props.state ?? 'first';
+    var SC = {
+      first: { cur: 0 }, warmup: { cur: 2 }, work: { cur: 4 }, amrap: { cur: 6 },
+      rest: { cur: 6, rest: true, elapsed: '1:10' }, paused: { cur: 6, rest: true, paused: true, elapsed: '4:12' },
+      fsl: { cur: 10 }, aux: { cur: 17, aux: 1 }, skipped: { cur: 4, skipped: [3] }
+    }[st] || { cur: 0 };
+    var l = D.lift('squat');
+    var sets = D.ringSets('squat', SC.cur, { skipped: SC.skipped, aux: SC.aux });
+    var s = SC.aux ? Object.assign({}, l.sets[15], { kind: 'aux', label: 'AUX 1 · copy of FSL 5' }) : l.sets[SC.cur];
+    var isAmrap = s.kind === 'amrap', isPartner = s.kind === 'partner';
+    var actions = [];
+    if (SC.rest) actions.push(SC.paused ? { icon: 'play', label: 'Resume', active: true } : { icon: 'pause', label: 'Pause' });
+    if (SC.cur <= 3 && !SC.rest) actions.push({ icon: 'skip', label: 'Skip warm-ups' });
+    if (!SC.aux) actions.push({ icon: 'skip', label: 'Skip' });
+    actions.push({ icon: 'plus', label: '+ Set' });
+    if (isPartner) actions.push({ icon: 'swap', label: 'Swap' });
+    if (SC.aux) actions.push({ icon: 'close', label: 'Delete set', tone: 'red' });
+    actions.push({ icon: 'back', label: 'Cards' });
+    var done = sets.filter(function (x) { return x.state === 'done' || x.state === 'skipped'; }).length;
+    return {
+      no: false,
+      setLabel: SC.rest ? 'Resting · ' + l.sets[SC.cur - 1].label + ' done' : s.label,
+      count: Math.min(done + 1, sets.length) + '/' + sets.length,
+      sets: sets, lifting: !SC.rest, resting: !!SC.rest,
+      centreLabel: (isAmrap ? 'Work 3 · AMRAP' : isPartner ? 'Face pull ' + s.label.split(' ').pop() : s.label).toUpperCase(),
+      labelColor: isAmrap ? 'var(--amrap)' : 'var(--ink-3)',
+      weight: s.weight, reps: s.reps, repsMin: s.reps, beat: s.beat, isAmrap: isAmrap,
+      repsKind: isAmrap ? 'amrap' : 'reps', repsUnit: s.repsMax ? s.reps + '–' + s.repsMax : 'reps',
+      repsText: isAmrap ? s.reps + '+' : s.repsMax ? s.reps + '–' + s.repsMax : String(s.reps),
+      repsColor: isAmrap ? 'var(--amrap)' : 'var(--ink-2)',
+      plates: s.plates || [], platesCaption: isPartner ? 'Pulley · per side' : 'Per side',
+      added: s.added, removed: s.removed, nextText: D.fmt(s),
+      elapsed: SC.elapsed, target: SC.rest ? D.rest.squat : '', timerState: SC.paused ? 'paused' : 'resting',
+      actions: actions.slice(0, 4)
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Program · open</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+.tl-tight .ez-tl__item{padding-bottom:16px}
+</style>
+</helmet>
+<div style="position: relative; width: 411px; height: 964px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans); display: flex; flex-direction: column">
+  <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 24px 16px 16px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 class="title" style="margin: 0">Program</h1>
+      <span class="meta" style="color: var(--ink-3)">5/3/1 Training with a Newborn · A/B</span>
+    </div>
+    <span class="caps" style="color: var(--ink-3)">Blocks</span>
+    <div class="tl-tight">
+      <x-import component-from-global-scope="EZ.X.Timeline" blocks="{{ blocks }}"></x-import>
+    </div>
+    <span class="caps" style="color: var(--ink-3)">Training maxes</span>
+    <div class="ez-group">
+      <sc-for list="{{ tms }}" as="t" hint-placeholder-count="4">
+        <x-import component-from-global-scope="EZ.X.ListRow" title="{{ t.name }}" meta="{{ t.meta }}" trail="{{ t.trail }}"></x-import>
+      </sc-for>
+    </div>
+  </div>
+  <x-import component-from-global-scope="EZ.X.TabBar" active="program"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":411,"height":964}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var seq = function (now, inc) {
+      return '<span class="ez-num num-sm" style="color:var(--ink)">' + now + '<span style="color:var(--ink-3)"> → ' + (now + inc) + ' → ' + (now + 2 * inc) + '</span></span>';
+    };
+    return {
+      blocks: [
+        { name: 'Leader 1', detail: '5’s PRO + 5×5 FSL · 3 weeks', state: 'current', here: 'week 1, Session A', weeks: ['current', 'todo', 'todo'] },
+        { name: 'Leader 2', detail: '5’s PRO + 5×5 FSL · 3 weeks', state: 'future' },
+        { name: '7th-week deload', detail: '1 week', state: 'future' },
+        { name: 'Anchor', detail: '5/3/1, AMRAP at 2 RIR, then FSL · 3 weeks', state: 'future' },
+        { name: 'TM test', detail: '1 week', state: 'future' }
+      ],
+      tms: [
+        { name: 'Squat', meta: 'Now 240 · +10 a block if accepted', trail: seq(240, 10) },
+        { name: 'Bench', meta: 'Now 180 · +5 a block', trail: seq(180, 5) },
+        { name: 'Deadlift', meta: 'Now 315 · +10 a block', trail: seq(315, 10) },
+        { name: 'Press', meta: 'Now 105 · +5 a block', trail: seq(105, 5) }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

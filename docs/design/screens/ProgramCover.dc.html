@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Program · cover</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+.tl-tight .ez-tl__item{padding-bottom:10px}
+.tl-tight .ez-tl__weeks{display:none}
+</style>
+</helmet>
+<div style="position: relative; width: 480px; height: 565px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans); --tabbar-h: 72px">
+  <h1 class="title" style="position: absolute; left: 16px; top: 12px; margin: 0">Program</h1>
+  <div class="tl-tight" style="position: absolute; left: 16px; right: 16px; top: 64px; height: 266px; overflow: hidden">
+    <x-import component-from-global-scope="EZ.X.Timeline" blocks="{{ blocks }}"></x-import>
+  </div>
+  <div style="position: absolute; left: 0; right: 0; top: 337px">
+    <x-import component-from-global-scope="EZ.X.TabBar" active="program"></x-import>
+  </div>
+  <x-import component-from-global-scope="EZ.X.CoverBand" zone="{{ no }}"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":480,"height":565}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      no: false,
+      blocks: [
+        { name: 'Leader 1', detail: '3 weeks · TM squat 240, bench 180', state: 'current', here: 'week 1, Session A' },
+        { name: 'Leader 2', detail: '3 weeks', state: 'future' },
+        { name: '7th-week deload', detail: '1 week', state: 'future' },
+        { name: 'Anchor', detail: '3 weeks', state: 'future' },
+        { name: 'TM test', detail: '1 week', state: 'future' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

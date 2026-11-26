@@ -1,0 +1,168 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-25T22:10:00Z"
+ },
+ "title": "ezgym",
+ "namespace": "EZ",
+ "libraries": [],
+ "sections": {},
+ "groups": [
+  "Icons"
+ ],
+ "assetGroups": {
+  "Icons": {
+   "name": "Icons",
+   "tile": "xs",
+   "order": [
+    "check.svg",
+    "back.svg",
+    "next.svg",
+    "pause.svg",
+    "play.svg",
+    "plus.svg",
+    "minus.svg",
+    "close.svg",
+    "skip.svg",
+    "swap.svg",
+    "gear.svg",
+    "star.svg",
+    "trash.svg",
+    "undo.svg",
+    "today.svg",
+    "history.svg",
+    "program.svg",
+    "more.svg",
+    "timer.svg"
+   ],
+   "files": {
+    "check.svg": {
+     "name": "check.svg",
+     "blob": "b9432e3ba05d5f088719fe76c900b393",
+     "size": 214,
+     "type": "image/svg+xml"
+    },
+    "back.svg": {
+     "name": "back.svg",
+     "blob": "5ec6583b42a80509f131c1f9c1741b51",
+     "size": 209,
+     "type": "image/svg+xml"
+    },
+    "next.svg": {
+     "name": "next.svg",
+     "blob": "ec6293ff5a6ca4763b575500954bd10f",
+     "size": 207,
+     "type": "image/svg+xml"
+    },
+    "pause.svg": {
+     "name": "pause.svg",
+     "blob": "80a265c61132be8b1443ad91426b5a9e",
+     "size": 210,
+     "type": "image/svg+xml"
+    },
+    "play.svg": {
+     "name": "play.svg",
+     "blob": "7c7228e9e1da666caa5597ea65037159",
+     "size": 212,
+     "type": "image/svg+xml"
+    },
+    "plus.svg": {
+     "name": "plus.svg",
+     "blob": "5bf069da01b1f549e79200ba1dfa688b",
+     "size": 211,
+     "type": "image/svg+xml"
+    },
+    "minus.svg": {
+     "name": "minus.svg",
+     "blob": "05ec008797633dc19e9f6cb42b3242a3",
+     "size": 203,
+     "type": "image/svg+xml"
+    },
+    "close.svg": {
+     "name": "close.svg",
+     "blob": "84f5f9fded27ccbc0a8bb60e2858fcee",
+     "size": 215,
+     "type": "image/svg+xml"
+    },
+    "skip.svg": {
+     "name": "skip.svg",
+     "blob": "8c860dc901c05f2d0be89c73126202f7",
+     "size": 228,
+     "type": "image/svg+xml"
+    },
+    "swap.svg": {
+     "name": "swap.svg",
+     "blob": "7e2539a15bb8901f807f467d41087e52",
+     "size": 249,
+     "type": "image/svg+xml"
+    },
+    "gear.svg": {
+     "name": "gear.svg",
+     "blob": "2c2191afccbb3c44335435cda10fe57b",
+     "size": 332,
+     "type": "image/svg+xml"
+    },
+    "star.svg": {
+     "name": "star.svg",
+     "blob": "f206b227d81b699bef079774f3d1d909",
+     "size": 269,
+     "type": "image/svg+xml"
+    },
+    "trash.svg": {
+     "name": "trash.svg",
+     "blob": "1b689e819c2b032fe918747ee0ba6c45",
+     "size": 250,
+     "type": "image/svg+xml"
+    },
+    "undo.svg": {
+     "name": "undo.svg",
+     "blob": "55e920c8efe2b4fc129c1f29374f98d4",
+     "size": 243,
+     "type": "image/svg+xml"
+    },
+    "today.svg": {
+     "name": "today.svg",
+     "blob": "204fc29f8e302e8105c9975d3fda9634",
+     "size": 304,
+     "type": "image/svg+xml"
+    },
+    "history.svg": {
+     "name": "history.svg",
+     "blob": "34c7f4c885dd6d968d6414e8403e2587",
+     "size": 268,
+     "type": "image/svg+xml"
+    },
+    "program.svg": {
+     "name": "program.svg",
+     "blob": "22916e808591af6f6ced84a0e9e231d6",
+     "size": 347,
+     "type": "image/svg+xml"
+    },
+    "more.svg": {
+     "name": "more.svg",
+     "blob": "75a2f6a76b6e48cca7263c0c853737a3",
+     "size": 285,
+     "type": "image/svg+xml"
+    },
+    "timer.svg": {
+     "name": "timer.svg",
+     "blob": "f6c88bf62cc819c039e7e22d81969197",
+     "size": 257,
+     "type": "image/svg+xml"
+    }
+   }
+  }
+ },
+ "blobs": {},
+ "docs": {
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Edward Dufresne",
+  "at": "2026-11-26T10:30:00Z",
+  "via": "Claude Code",
+  "note": "PowerBlock graphic + label colours; toast dismiss and slim size; tappable ring dots; Option icon."
+ }
+}

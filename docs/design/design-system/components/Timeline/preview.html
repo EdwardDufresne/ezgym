@@ -1,0 +1,21 @@
+<!-- @dsCard group="Program" height=420 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Timeline — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var h='<div style="max-width:411px">'+EZ.Timeline({blocks:[
+{name:'Leader 1',detail:'5’s PRO + 5×5 FSL · 3 weeks · TM squat 240, bench 180',state:'current',here:'week 1, Session A',weeks:['current','todo','todo'],trail:'240'},
+{name:'Leader 2',detail:'5’s PRO + 5×5 FSL · 3 weeks',state:'future',trail:'250'},
+{name:'7th-week deload',detail:'1 week',state:'future'},
+{name:'Anchor',detail:'5/3/1 with AMRAP at 2 RIR, then FSL · 3 weeks',state:'future'},
+{name:'TM test',detail:'1 week',state:'future'}]})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

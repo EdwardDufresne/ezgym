@@ -1,0 +1,19 @@
+<!-- @dsCard group="Navigation" height=300 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ListRow — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var res=function(a,b){return '<span class="ez-num num-sm">'+a+'</span><span class="meta" style="color:var(--ink-3)">'+b+'</span>'};
+var h='<div class="ez-group" style="max-width:411px">'+EZ.ListRow({title:'Session A · Squat + Bench',meta:'Tue 24 Nov · Leader 1, week 1',trail:res('205 × 9','152.5 × 8')})+
+EZ.ListRow({title:'Session B · Deadlift + Press',meta:'Sat 21 Nov · Leader 1, week 1',trail:res('235 × 10','100 × 9')})+
+EZ.ListRow({title:'Rest targets',meta:'Squat work 3:30 · FSL 2:00'})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

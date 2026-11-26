@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>History · open</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div style="position: relative; width: 411px; height: 964px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans); display: flex; flex-direction: column">
+  <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 24px 16px 16px">
+    <h1 class="title" style="margin: 0">History</h1>
+    <sc-for list="{{ weeks }}" as="w" hint-placeholder-count="3">
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <span class="caps" style="color: var(--ink-3)">{{ w.title }}</span>
+        <div class="ez-group">
+          <sc-for list="{{ w.rows }}" as="r" hint-placeholder-count="2">
+            <x-import component-from-global-scope="EZ.X.ListRow" title="{{ r.title }}" meta="{{ r.meta }}" trail="{{ r.trail }}"></x-import>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+  <x-import component-from-global-scope="EZ.X.TabBar" active="history"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":411,"height":964}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var t = function (a, b, star) { return '<span class="ez-num num-sm" style="color:var(--ink)">' + a + '</span><span class="ez-num meta" style="color:var(--ink-3)">' + b + '</span>'; };
+    var row = function (d, s, lifts, a, b) { return { title: d + ' · ' + s, meta: lifts, trail: t(a, b) }; };
+    return {
+      weeks: [
+        { title: 'Leader 1 · week 3', rows: [row('Fri 11 Dec', 'Session B', 'Deadlift + Press', '300 × 8', '100 × 9'), row('Wed 9 Dec', 'Session A', 'Squat + Bench', '230 × 7', '170 × 6')] },
+        { title: 'Leader 1 · week 2', rows: [row('Mon 7 Dec', 'Session B', 'Deadlift + Press', '285 × 9', '95 × 10'), row('Fri 4 Dec', 'Session A', 'Squat + Bench', '215 × 9', '162.5 × 8')] },
+        { title: 'Leader 1 · week 1', rows: [row('Wed 2 Dec', 'Session B', 'Deadlift + Press', '270 × 10', '90 × 11'), row('Mon 30 Nov', 'Session A', 'Squat + Bench', '205 × 9', '152.5 × 7')] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
