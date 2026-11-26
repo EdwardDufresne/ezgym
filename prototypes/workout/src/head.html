@@ -54,6 +54,9 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-user-sele
 var RingLogic = (function () {
   var INV = { 45: 6, 35: 2, 25: 4, 15: 2, 10: 4, 5: 4, 2.5: 4, 1.25: 2 }, BAR = 45;
   var REST = { warmup: 60, work: 210, fsl: 120, accessory: 75 };          // seconds, squat targets from the brief
+  var RESTBY = {};   // per-lift overrides from Settings: { squat: { work: s, fsl: s } }, applied when a workout starts
+  function setRest(r) { RESTBY = {}; ['squat', 'bench', 'deadlift', 'press'].forEach(function (k) { if (r && r[k]) RESTBY[k] = r[k]; }); if (r) { REST.warmup = r.warmup || REST.warmup; REST.accessory = r.accessory || REST.accessory; } }
+  function restFor(s, kind) { var o = RESTBY[String(s.lift).toLowerCase()]; return (o && o[kind]) || REST[kind]; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   // Plates per side for a weight the lifter typed in with the stepper (prescribed sets use the engine's plan).
@@ -119,7 +122,7 @@ var RingLogic = (function () {
         s.log[set.id] = { weight: s.draft.weight, reps: s.draft.reps, status: miss ? 'missed' : 'done' };
         if (s.editing) { s.last = 'Corrected ' + set.label + ' to ' + s.draft.weight + ' × ' + s.draft.reps + '. Rest timer untouched.'; return goTo(s, firstOpen(s)); }
         // FSL goes straight into its superset partner; everything else starts a rest.
-        s.rest = set.kind === 'fsl' ? null : { startedAt: now, pausedAt: null, pausedMs: 0, target: REST[restKind(set)], after: set.label };
+        s.rest = set.kind === 'fsl' ? null : { startedAt: now, pausedAt: null, pausedMs: 0, target: restFor(s, restKind(set)), after: set.label };
         s.last = 'Logged ' + set.label + ' ' + s.draft.weight + ' × ' + s.draft.reps + (miss ? ' (missed: below ' + set.reps + ')' : '') + (s.rest ? '. Rest started.' : '. Straight into the partner set, no rest.');
         return goTo(s, firstOpen(s));
       }
@@ -227,7 +230,7 @@ var RingLogic = (function () {
       count: (s.cur + 1) + ' / ' + s.sets.length, toast: s.toast && now <= s.toast.until ? s.toast : null
     };
   }
-  return { initial: initial, reduce: reduce, view: view, solve: solve, change: change, REST: REST, firstOpen: firstOpen, loadable: loadable };
+  return { initial: initial, reduce: reduce, view: view, solve: solve, change: change, REST: REST, setRest: setRest, firstOpen: firstOpen, loadable: loadable };
 })();
 </script>
 

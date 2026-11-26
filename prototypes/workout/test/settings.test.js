@@ -1,0 +1,38 @@
+const { chromium } = require('playwright');
+const assert = require('assert');
+(async()=>{const b=await chromium.launch();const S=process.argv[2];
+for (const [w,h,tag] of [[411,964,'o'],[480,565,'c']]){
+const p=await b.newPage({viewport:{width:w,height:h},hasTouch:true});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto('file://'+S+'/dist/workout-session.html?at=settings');await p.waitForTimeout(300);
+const say=async n=>{await p.screenshot({path:`${S}/shots/settings-${tag}-${n}.png`})};
+const step=async(sel,i)=>{const bs=await p.$$(sel+' .ez-step__btn');await bs[i].scrollIntoViewIfNeeded();await bs[i].click();await p.waitForTimeout(200)};
+await say('01-top');
+const pv=()=>p.$eval('[data-s="plate"][data-w="45"] .ez-step__val .ez-num',e=>e.textContent);
+assert.equal(await pv(),'6'); await step('[data-s="plate"][data-w="45"]',1); assert.equal(await pv(),'7');
+await step('[data-s="plate"][data-w="45"]',0); await step('[data-s="plate"][data-w="45"]',0); assert.equal(await pv(),'5');
+const rsel='[data-s="rest"][data-k="squat"][data-f="work"]';
+const rv=()=>p.$eval(rsel+' .ez-step__val .ez-num',e=>e.textContent);
+assert.equal(await rv(),'3:30'); await step(rsel,1); assert.equal(await rv(),'3:45');
+const iv=()=>p.$eval('[data-s="inc"][data-k="lower"] .ez-step__val .ez-num',e=>e.textContent);
+assert.equal(await iv(),'5 lb'); await step('[data-s="inc"][data-k="lower"]',1); assert.equal(await iv(),'10 lb');
+await step('[data-s="inc"][data-k="lower"]',1); assert.equal(await iv(),'10 lb');
+await p.$eval('[data-keep-scroll]',e=>{e.scrollTop=300}); await p.waitForTimeout(100);
+await step('[data-s="rest"][data-k="warmup"]',1);
+assert((await p.$eval('[data-keep-scroll]',e=>e.scrollTop))>100,'scroll kept');
+await say('02-scrolled');
+await p.$eval('[data-keep-scroll]',e=>{e.scrollTop=e.scrollHeight});await p.waitForTimeout(100);
+await say('02b-bottom');
+await p.click('[data-slot="Pull"]');await p.waitForTimeout(250); await say('03-sheet');
+assert(await p.$('.ez-sheet'));
+await p.mouse.click(w-12,12);await p.waitForTimeout(250); assert(!(await p.$('.ez-sheet')),'scrim closes');
+await p.click('[data-slot="Pull"]');await p.waitForTimeout(250); await p.click('.ez-sheet__head .ez-ibtn');await p.waitForTimeout(250); assert(!(await p.$('.ez-sheet')),'x closes');
+await p.click('[data-slot="Arms"]');await p.waitForTimeout(250); await say('04-arms-sheet');
+await p.goBack();await p.waitForTimeout(250); assert(!(await p.$('.ez-sheet')),'back closes sheet'); assert(await p.$('[data-keep-scroll]'),'still on settings');
+await p.click('[data-slot="Pull"]');await p.waitForTimeout(250);
+await p.click('[data-s="pick"][data-name="Chin-up"]');await p.waitForTimeout(250);
+assert(!(await p.$('.ez-sheet')));
+assert.equal(await p.$eval('[data-slot="Pull"] .meta',e=>e.textContent.trim()),'Chin-up');
+await say('05-after-pick');
+await p.click('[data-a="pop"]');await p.waitForTimeout(250); assert(!(await p.$('[data-keep-scroll]')),'left settings');
+console.log(tag+'  errors: '+(errs.join(' | ')||'none')); await p.close();}
+await b.close();})();

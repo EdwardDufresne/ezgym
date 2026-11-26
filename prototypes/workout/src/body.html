@@ -64,7 +64,7 @@ var SessionLogic = (function () {
       case 'scr': { var nm = a.screen || s.view, def = Screens.get(nm); if (!def) return s; if (!s.scr[nm]) s.scr[nm] = def.init(s.app); s.dialog = null;
         def.reduce(s.scr[nm], s.app, a.a, { now: now, ses: s }); return s; }
       case 'askS': s.dialog = 'S:' + a.dialog; s.dialogArg = a.arg; return s;
-      case 'startWorkout': s.started = true; s.startedAt = now; s.nav = []; s.view = 'cards'; s.last = 'Workout started.'; return s;
+      case 'startWorkout': R.setRest(s.app.settings.rest); s.started = true; s.startedAt = now; s.nav = []; s.view = 'cards'; s.last = 'Workout started.'; return s;
       default: return s;
     }
   }
@@ -385,7 +385,9 @@ var SessionLogic = (function () {
     var sdef = Screens.get(ses.view);
     h = sdef ? renderScreen(sdef, cover) : ses.view === 'ring' ? renderRing(cover) : ses.view === 'complete' ? renderComplete(cover) : ses.view === 'home' ? renderHome(cover) : renderCards(cover);
     if (cover && ses.view === 'ring' && opt.band) h += EZ.CoverBand({ zone: false });
+    var ks = app.querySelector('[data-keep-scroll]'), kt = ks ? ks.scrollTop : 0;   // screens may mark one scroller to keep its place across renders
     app.innerHTML = h + renderToast(cover) + renderDialog(cover);
+    ks = app.querySelector('[data-keep-scroll]'); if (ks && kt) ks.scrollTop = kt;
     renderDrawer();
   }
 
