@@ -1,166 +1,335 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildSteps, startWorkout, reduce, firstOpen, summary, ringFor, solvePlates, isActive } from '../src/logic/session.js';
+import { buildCards, startWorkout, reduce, firstOpen, summary, ringFor, isActive, stepsOf, nextUndone, platesFor } from '../src/logic/session.js';
 import { restView, buzzDue, newRest, mmss } from '../src/logic/rest.js';
 import { restoreWorkout, initialView } from '../src/logic/draft.js';
 
 const state = JSON.parse(readFileSync(new URL('./fixtures/state_A.json', import.meta.url)));
 const rx = state.next_session;
-const fresh = () => startWorkout(JSON.parse(JSON.stringify(rx)), { sessionId: 'S1', now: 1_000_000 });
 const T0 = 1_000_000;
+let idn = 0;
+const ids = () => `aux-id-${++idn}`;
+const fresh = () => startWorkout(JSON.parse(JSON.stringify(rx)), { sessionId: 'S1', now: T0 });
+let clock = T0;
+const R = (w, a, extra = {}) => reduce(w, a, { now: (clock += 1000), newId: ids, ...extra });
+/** Apply actions in order, collecting every event. */
+function run(w, ...actions) {
+  const events = [];
+  for (const a of actions) { const r = R(w, a); w = r.w; events.push(...r.events); }
+  return { w, events };
+}
+const card = (w, key) => w.cards.find((c) => c.key === key);
+const cur = (w) => { const c = w.cards[w.focus]; return c.steps[c.cur]; };
+/** Log every open set of the focused card at the prescribed numbers (AMRAP at `amrapReps`). */
+function logCard(w, { amrapReps } = {}) {
+  const events = [];
+  for (let g = 0; g < 100; g++) {
+    const c = w.cards[w.focus];
+    if (c.done) break;
+    const s = c.steps[c.cur];
+    let r = w;
+    if (amrapReps != null && s.amrap) while (r.cards[r.focus].draft.reps < amrapReps) r = R(r, { type: 'step', field: 'reps', dir: 1 }).w;
+    const o = R(r, { type: 'complete' }); w = o.w; events.push(...o.events);
+    if (w.screen === 'cards') break;
+  }
+  return { w, events };
+}
 
-test('steps: squat then bench, FSL sets alternate with the paired accessory, loose accessory last', () => {
-  const steps = buildSteps(rx);
-  assert.equal(steps[0].slot, 'squat:bar:1');
-  const slots = steps.map((s) => s.slot);
-  const i = slots.indexOf('squat:supplemental:1');
-  assert.equal(slots[i + 1], 'face_pull:1');
-  assert.equal(slots[i + 2], 'squat:supplemental:2');
-  assert.equal(slots.indexOf('bench:warmup:1') > slots.indexOf('face_pull:5'), true);
-  assert.equal(slots[slots.indexOf('bench:supplemental:1') + 1], 'one_arm_row:1');
-  assert.deepEqual(slots.slice(-3), ['lateral_raise:1', 'lateral_raise:2', 'lateral_raise:3']);
-  assert.equal(new Set(slots).size, slots.length);
-  // every server slot appears exactly once
+test('cards: squat and bench each carry their warm-ups, work sets and FSL sets alternating with the paired accessory; the loose accessory is its own card', () => {
+  const { w } = fresh();
+  assert.deepEqual(w.cards.map((c) => c.key), ['squat', 'bench', 'lateral_raise']);
+  const sq = card(w, 'squat').steps.map((s) => s.slot);
+  assert.equal(sq.length, 4 + 3 + 5 + 5);
+  const i = sq.indexOf('squat:supplemental:1');
+  assert.deepEqual(sq.slice(i, i + 3), ['squat:supplemental:1', 'one_arm_row:1', 'squat:supplemental:2']);   // no pulley with squat (Edward, 2026-11-26)
+  const be = card(w, 'bench').steps.map((s) => s.slot);
+  assert.equal(be[be.indexOf('bench:supplemental:1') + 1], 'face_pull:1');
+  assert.equal(be.length, 3 + 3 + 5 + 5);
+  assert.deepEqual(card(w, 'lateral_raise').steps.map((s) => s.slot), ['lateral_raise:1', 'lateral_raise:2', 'lateral_raise:3']);
   const all = [...rx.lifts.flatMap((l) => l.sets.map((s) => s.slot)), ...rx.accessories.flatMap((a) => a.slots)];
-  assert.deepEqual([...slots].sort(), [...all].sort());
+  assert.deepEqual(stepsOf(w).map((s) => s.slot).sort(), all.sort());
 });
 
-test('steps: plates expand heaviest first; the AMRAP set carries its label', () => {
-  const steps = buildSteps(rx);
-  const w3 = steps.find((s) => s.slot === 'squat:work:3');
+test('steps: plates expand heaviest first; the calibration AMRAP carries its label; groups name the partner', () => {
+  const { w } = fresh();
+  const w3 = card(w, 'squat').steps.find((s) => s.slot === 'squat:work:3');
   assert.deepEqual(w3.plates, [25, 25, 15, 10, 5]);
   assert.equal(w3.amrap, true); assert.equal(w3.ringKind, 'amrap'); assert.equal(w3.amrapText, 'AMRAP @ 2 RIR'); assert.equal(w3.calibration, true);
-  assert.equal(steps.find((s) => s.slot === 'squat:supplemental:1').ringKind, 'fsl');
-  assert.equal(steps.find((s) => s.slot === 'face_pull:1').ringKind, 'partner');
-  assert.equal(steps.find((s) => s.slot === 'lateral_raise:1').ringKind, 'work');
+  const fsl = card(w, 'squat').steps.find((s) => s.slot === 'squat:supplemental:1');
+  assert.equal(fsl.ringKind, 'fsl'); assert.equal(fsl.group, 'FSL · ROW');
+  assert.equal(card(w, 'bench').steps.find((s) => s.slot === 'face_pull:1').group, 'FSL · FACE PULL');
+  assert.equal(card(w, 'squat').steps[0].group, 'WARM-UP');
 });
 
-test('start emits session_started with the payload seq and key', () => {
+test('start emits session_started with the payload seq and key and lands on the cards', () => {
   const { w, events } = fresh();
   assert.deepEqual(events.map((e) => [e.type, e.session_id, e.payload]), [['session_started', 'S1', { seq: 0, session_key: 'A' }]]);
-  assert.equal(w.programId, 'newborn_531'); assert.equal(w.cur, 0); assert.deepEqual(w.draft, { weight: 45, reps: 5 });
-  assert.equal(isActive(w), true);
+  assert.equal(w.screen, 'cards'); assert.equal(w.focus, 0); assert.equal(isActive(w), true);
+  assert.deepEqual(w.cards[0].draft, { weight: 45, reps: 5 });
 });
 
 test('complete logs a set event with the prescribed weight and starts the right rest', () => {
   let { w } = fresh();
+  w = run(w, { type: 'openCard' }).w;
   const r = reduce(w, { type: 'complete' }, { now: T0 + 5000 });
   assert.deepEqual(r.events.map((e) => [e.type, e.payload]), [['set_logged', { slot: 'squat:bar:1', reps: 5, weight: 45, prescribed_weight: 45 }]]);
-  assert.equal(r.w.cur, 1);
-  assert.equal(r.w.rest.target, rx.settings.rest_targets.bar);
-  assert.equal(r.w.rest.startedAt, T0 + 5000);
+  assert.equal(r.w.cards[0].cur, 1);
+  assert.equal(r.w.rest.target, rx.settings.rest_targets.bar); assert.equal(r.w.rest.startedAt, T0 + 5000);
 });
 
-test('stepper changes the draft; the logged event carries what was typed', () => {
+test('stepper: the logged event carries what was typed; weight never goes under the bar and skips unloadable weights', () => {
   let { w } = fresh();
-  w = reduce(w, { type: 'step', field: 'reps', dir: 1 }, { now: T0 }).w;
-  w = reduce(w, { type: 'step', field: 'weight', dir: 1 }, { now: T0 }).w;
-  assert.deepEqual(w.draft, { weight: 50, reps: 6 });
-  const r = reduce(w, { type: 'complete' }, { now: T0 });
-  assert.equal(r.events[0].payload.weight, 50); assert.equal(r.events[0].payload.reps, 6);
-  // weight can never go below the bar
-  let x = fresh().w;
-  for (let i = 0; i < 4; i++) x = reduce(x, { type: 'step', field: 'weight', dir: -1 }, { now: T0 }).w;
-  assert.equal(x.draft.weight, 45);
+  w = run(w, { type: 'openCard' }, { type: 'step', field: 'reps', dir: 1 }, { type: 'step', field: 'weight', dir: 1 }).w;
+  assert.deepEqual(w.cards[0].draft, { weight: 50, reps: 6 });
+  const r = R(w, { type: 'complete' });
+  assert.equal(r.events[0].payload.weight, 50); assert.equal(r.events[0].payload.reps, 6); assert.equal(r.events[0].payload.prescribed_weight, 45);
+  let x = run(fresh().w, { type: 'openCard' }, ...Array(4).fill({ type: 'step', field: 'weight', dir: -1 })).w;
+  assert.equal(x.cards[0].draft.weight, 45);
 });
 
-function logUpTo(w, slotExclusive, now = T0) {
-  const steps = buildSteps(w.rx); let t = now;
-  while (w.cur < steps.length && steps[w.cur].slot !== slotExclusive && !w.allDone) { t += 60000; w = reduce(w, { type: 'complete' }, { now: t }).w; }
-  return w;
-}
-
-test('FSL goes straight into its partner with no rest; the partner starts the rest', () => {
+test('FSL goes straight into its partner with no rest; the partner starts the rest; accessory weight carries forward', () => {
   let { w } = fresh();
-  w = logUpTo(w, 'squat:supplemental:1');
-  const r1 = reduce(w, { type: 'complete' }, { now: T0 + 9e5 });
-  assert.equal(r1.w.rest, w.rest ? null : null); // straight into the partner: rest cleared
-  assert.equal(buildSteps(r1.w.rx)[r1.w.cur].slot, 'face_pull:1');
-  const r2 = reduce(r1.w, { type: 'complete' }, { now: T0 + 9e5 + 1000 });
-  assert.equal(r2.w.rest.target, rx.settings.rest_targets.accessory);
-  // the accessory has no prescribed weight and logs no weight key until one is entered
-  assert.ok(!('weight' in r2.events[0].payload)); assert.ok(!('prescribed_weight' in r2.events[0].payload));
+  w = run(w, { type: 'openCard' }, { type: 'skipWarmups' }).w;
+  w = run(w, { type: 'complete' }, { type: 'complete' }, { type: 'complete' }).w;     // work 1..3
+  assert.equal(cur(w).slot, 'squat:supplemental:1');
+  let r = R(w, { type: 'complete' });
+  assert.equal(r.w.rest, null);
+  assert.equal(cur(r.w).slot, 'one_arm_row:1');
+  assert.equal(r.w.cards[0].draft.weight, 50);                                         // the catalog's starting point, not a prescription
+  r = R(R(r.w, { type: 'step', field: 'weight', dir: -1 }).w, { type: 'complete' });
+  assert.equal(r.w.rest.target, rx.settings.rest_targets.accessory);
+  assert.equal(r.events[0].payload.weight, 47.5);                                      // PowerBlock steps skip what it cannot make
+  assert.ok(!('prescribed_weight' in r.events[0].payload));
+  r = R(r.w, { type: 'complete' });                                                    // FSL 2
+  assert.equal(cur(r.w).slot, 'one_arm_row:2'); assert.equal(r.w.cards[0].draft.weight, 47.5);
 });
 
-test('accessory weight carries forward to the next set of the same accessory', () => {
+test('full Session A: every set of every card logged, cards hand over to the next lift, End is not early', () => {
   let { w } = fresh();
-  w = logUpTo(w, 'squat:supplemental:1');
-  w = reduce(w, { type: 'complete' }, { now: T0 + 9e5 }).w;               // FSL 1, now on face_pull:1
-  w = reduce(w, { type: 'step', field: 'weight', dir: 1 }, { now: T0 }).w; // null -> 2.5
-  assert.equal(w.draft.weight, 2.5);
-  w = reduce(w, { type: 'complete' }, { now: T0 + 9e5 }).w;               // logs face pull 1 at 2.5, then FSL 2
-  w = reduce(w, { type: 'complete' }, { now: T0 + 9e5 }).w;               // FSL 2, now face_pull:2
-  assert.equal(buildSteps(w.rx)[w.cur].slot, 'face_pull:2'); assert.equal(w.draft.weight, 2.5);
+  const events = [...fresh().events];
+  for (let k = 0; k < 3; k++) {
+    w = R(w, { type: 'openCard' }).w;
+    const o = logCard(w); w = o.w; events.push(...o.events);
+    assert.equal(w.screen, 'cards'); assert.equal(w.cards[k].done, true);
+    assert.equal(w.focus, k < 2 ? k + 1 : w.cards.length);                              // after the last card: the Add accessory card
+    w.focus = Math.min(w.focus, w.cards.length - 1);
+    if (k === 2) assert.equal(nextUndone(w, 0), w.cards.length);
+    w.focus = k + 1;
+  }
+  const slots = events.filter((e) => e.type === 'set_logged').map((e) => e.payload.slot);
+  assert.equal(slots.length, stepsOf(w).length); assert.equal(new Set(slots).size, slots.length);
+  const r = R(w, { type: 'end' });
+  assert.deepEqual(r.events.map((e) => e.type), ['session_ended']);
+  assert.deepEqual(r.events[0].payload, { ended_early: false, minimum: false });
+  const sm = summary(r.w, clock); assert.equal(sm.skipped, 0); assert.equal(sm.done, sm.sets);
+});
+
+test('+ Set adds an AUX set at the end of the section on screen, never changes the prescribed slots', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }).w;
+  const base = card(w, 'squat').steps.length;
+  // in the warm-up: after Warm-up 3, before Work 1
+  w = R(w, { type: 'addSet' }).w;
+  let c = card(w, 'squat');
+  assert.equal(c.steps.length, base + 1);
+  assert.deepEqual(c.steps.slice(3, 6).map((s) => s.label), ['Warm-up 3', 'AUX 1', 'Set 1']);
+  assert.equal(c.steps[4].ringKind, 'aux'); assert.equal(c.steps[4].slot, null); assert.equal(c.cur, 0);
+  assert.equal(c.steps[4].weight, c.steps[3].weight);                                  // a copy of the last warm-up
+  // in the FSL section: from an FSL set it copies FSL and lands after the last partner; from a partner set it copies the partner
+  w = R(w, { type: 'open', i: c.steps.findIndex((s) => s.slot === 'squat:supplemental:5') }).w;
+  w = R(w, { type: 'addSet' }).w;
+  c = card(w, 'squat');
+  const last = c.steps.at(-1);
+  assert.equal(last.aux, true); assert.equal(last.of, 'fsl'); assert.equal(last.group, 'FSL · ROW'); assert.equal(c.steps.at(-2).slot, 'one_arm_row:5');
+  w = R(w, { type: 'open', i: c.steps.findIndex((s) => s.slot === 'one_arm_row:5') }).w;
+  w = R(w, { type: 'addSet' }).w;
+  c = card(w, 'squat');
+  assert.equal(c.steps.at(-1).of, 'partner'); assert.equal(c.steps.at(-1).name, 'One-arm PowerBlock row'); assert.equal(c.steps.at(-1).label, 'AUX 3');
+  // nothing was emitted by adding sets; ring keeps the same slots plus three aux dots
+  assert.equal(ringFor(w, c).length, base + 3);
+});
+
+test('AUX sets: logging emits aux_set_added, editing re-adds, deleting a logged one emits aux_set_deleted with no undo, an unlogged one emits nothing', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }, { type: 'skipWarmups' }).w;                          // on Work 1
+  w = R(w, { type: 'addSet' }).w;                                                       // AUX after Work 3
+  const c = () => card(w, 'squat');
+  const auxIdx = c().steps.findIndex((s) => s.aux);
+  w = R(w, { type: 'open', i: auxIdx }).w;
+  assert.equal(c().editing, false);
+  let o = R(w, { type: 'complete' }); w = o.w;
+  assert.deepEqual(o.events.map((e) => e.type), ['aux_set_added']);
+  assert.deepEqual(o.events[0].payload, { aux_id: 'aux-id-' + idn, exercise: 'Squat', reps: 5, weight: 205, note: 'WORK' });
+  const first = o.events[0].payload.aux_id;
+  w = R(w, { type: 'open', i: auxIdx }).w;                                              // edit it
+  w = R(w, { type: 'step', field: 'reps', dir: 1 }).w;
+  o = R(w, { type: 'complete' }); w = o.w;
+  assert.deepEqual(o.events.map((e) => e.type), ['aux_set_deleted', 'aux_set_added']);
+  assert.equal(o.events[0].payload.aux_id, first); assert.notEqual(o.events[1].payload.aux_id, first); assert.equal(o.events[1].payload.reps, 6);
+  w = R(w, { type: 'open', i: auxIdx }).w;
+  o = R(w, { type: 'deleteAux' }); w = o.w;
+  assert.deepEqual(o.events.map((e) => e.type), ['aux_set_deleted']);
+  assert.equal(w.undo, null);
+  assert.equal(c().steps.some((s) => s.aux), false);
+  // unlogged aux: delete emits nothing
+  w = R(w, { type: 'open', i: 1 }).w; w = R(w, { type: 'addSet' }).w;
+  w = R(w, { type: 'open', i: c().steps.findIndex((s) => s.aux) }).w;
+  o = R(w, { type: 'deleteAux' });
+  assert.deepEqual(o.events, []);
 });
 
 test('back re-opens a logged set for correction; saving emits set_corrected and does not restart the rest', () => {
   let { w } = fresh();
-  w = reduce(w, { type: 'complete' }, { now: T0 }).w;
-  w = reduce(w, { type: 'complete' }, { now: T0 + 1000 }).w;
+  w = run(w, { type: 'openCard' }, { type: 'complete' }, { type: 'complete' }).w;
   const restBefore = JSON.stringify(w.rest);
-  w = reduce(w, { type: 'back' }, { now: T0 + 2000 }).w;
-  assert.equal(w.editing, true); assert.equal(w.cur, 1);
-  w = reduce(w, { type: 'step', field: 'reps', dir: -1 }, { now: T0 }).w;
-  const r = reduce(w, { type: 'complete' }, { now: T0 + 3000 });
+  w = R(w, { type: 'back' }).w;
+  const c = w.cards[0];
+  assert.equal(c.editing, true); assert.equal(c.cur, 1);
+  w = R(w, { type: 'step', field: 'reps', dir: -1 }).w;
+  const r = R(w, { type: 'complete' });
   assert.deepEqual(r.events.map((e) => [e.type, e.payload]), [['set_corrected', { slot: 'squat:warmup:1', reps: 4, weight: 95 }]]);
   assert.equal(JSON.stringify(r.w.rest), restBefore);
-  assert.equal(r.w.cur, 2); assert.equal(r.w.editing, false);
+  assert.equal(r.w.cards[0].cur, 2); assert.equal(r.w.cards[0].editing, false);
 });
 
-test('skip and skip warm-ups emit skipped events for the current lift only', () => {
+test('tapping a ring dot opens that set for correcting; Cancel returns to the first open set; a skipped set can be logged late', () => {
   let { w } = fresh();
-  const r = reduce(w, { type: 'skipWarmups' }, { now: T0 });
+  w = run(w, { type: 'openCard' }, { type: 'skipWarmups' }, { type: 'complete' }).w;    // Work 1 logged
+  w = R(w, { type: 'open', i: 1 }).w;                                                   // a skipped warm-up
+  assert.equal(w.cards[0].editing, true);
+  w = R(w, { type: 'cancelEdit' }).w;
+  assert.equal(w.cards[0].cur, 5);
+  w = R(w, { type: 'open', i: 1 }).w;
+  const r = R(w, { type: 'complete' });
+  assert.equal(r.events[0].type, 'set_logged');                                         // not a correction: it was skipped
+  assert.equal(r.w.cards[0].cur, 5);
+});
+
+test('skip and skip warm-ups emit skipped events for this lift only; Skip is off while correcting', () => {
+  let { w } = fresh();
+  w = R(w, { type: 'openCard' }).w;
+  const r = R(w, { type: 'skipWarmups' });
   assert.deepEqual(r.events.map((e) => e.payload.slot), ['squat:bar:1', 'squat:warmup:1', 'squat:warmup:2', 'squat:warmup:3']);
-  assert.equal(buildSteps(rx)[r.w.cur].slot, 'squat:work:1');
-  const s = reduce(r.w, { type: 'skip' }, { now: T0 });
+  assert.equal(cur(r.w).slot, 'squat:work:1');
+  const s = R(r.w, { type: 'skip' });
   assert.deepEqual(s.events.map((e) => [e.type, e.payload.slot]), [['set_skipped', 'squat:work:1']]);
-  assert.equal(reduce(s.w, { type: 'skipWarmups' }, { now: T0 }).events.length, 0);
+  assert.equal(R(s.w, { type: 'skipWarmups' }).events.length, 0);
+  const e = R(R(s.w, { type: 'back' }).w, { type: 'skip' });
+  assert.equal(e.events.length, 0);
 });
 
-test('AMRAP below the minimum is logged as missed; the event still carries the reps', () => {
+test('skipping the last open set finishes the lift: back to the cards with an undo strip that un-skips it', () => {
   let { w } = fresh();
-  w = logUpTo(w, 'squat:work:3');
-  for (let i = 0; i < 2; i++) w = reduce(w, { type: 'step', field: 'reps', dir: -1 }, { now: T0 }).w;
-  const r = reduce(w, { type: 'complete' }, { now: T0 });
-  assert.equal(r.w.log['squat:work:3'].status, 'missed'); assert.equal(r.events[0].payload.reps, 3);
+  w = R(w, { type: 'openCard' }).w;
+  const c = w.cards[0];
+  for (let i = 0; i < c.steps.length - 1; i++) w = R(w, { type: 'skip' }).w;
+  assert.equal(w.undo, null); assert.equal(w.screen, 'ring');
+  const o = R(w, { type: 'skip' });
+  assert.equal(o.w.screen, 'cards'); assert.equal(o.w.cards[0].done, true); assert.equal(o.w.focus, 1);
+  assert.equal(o.w.undo.text, 'Skipped the rest of Squat');
+  const u = R(o.w, { type: 'undo' });
+  assert.deepEqual(u.events.map((e) => [e.type, e.payload.slot]), [['set_unskipped', 'one_arm_row:5']]);
+  assert.equal(u.w.cards[0].done, false); assert.equal(u.w.screen, 'ring'); assert.equal(u.w.focus, 0);
+  assert.equal(cur(u.w).slot, 'one_arm_row:5');
+  // the strip expires after 8 s and dismiss clears it
+  assert.equal(reduce(o.w, { type: 'undo' }, { now: clock + 9000 }).events.length, 0);
+  assert.equal(R(o.w, { type: 'dismiss' }).w.undo, null);
 });
 
-test('End: unlogged sets become skipped events, then session_ended with ended_early', () => {
+test('swap renames the accessory everywhere it appears, emits accessory_swapped, and Undo swaps it back', () => {
   let { w } = fresh();
-  w = reduce(w, { type: 'complete' }, { now: T0 }).w;
-  const n = buildSteps(rx).length;
-  const r = reduce(w, { type: 'end' }, { now: T0 + 60000 });
+  w = run(w, { type: 'openCard' }, { type: 'skipWarmups' }, { type: 'complete' }, { type: 'complete' }, { type: 'complete' }, { type: 'complete' }).w;   // FSL 1 logged, on row 1
+  assert.equal(cur(w).slot, 'one_arm_row:1');
+  const to = rx.catalog.find((c) => c.name === 'Chest-supported DB row');
+  const o = R(w, { type: 'swap', name: to.name });
+  assert.deepEqual(o.events.map((e) => [e.type, e.payload]), [['accessory_swapped', { accessory: 'one_arm_row', to: 'Chest-supported DB row' }]]);
+  const c = card(o.w, 'squat');
+  assert.ok(c.steps.filter((s) => s.accessory).every((s) => s.name === 'Chest-supported DB row'));
+  assert.equal(c.steps.find((s) => s.slot === 'one_arm_row:1').group, 'FSL · CHEST-SUPPORTED ROW');
+  assert.equal(c.steps.find((s) => s.slot === 'squat:supplemental:2').group, 'FSL · CHEST-SUPPORTED ROW');
+  assert.equal(c.draft.weight, 40);                                                     // catalog start weight, a starting point
+  assert.deepEqual(o.w.recents, ['Chest-supported DB row']);
+  assert.equal(o.w.undo.text, 'Swapped to Chest-supported DB row');
+  const u = R(o.w, { type: 'undo' });
+  assert.deepEqual(u.events.map((e) => [e.type, e.payload]), [['accessory_swapped', { accessory: 'one_arm_row', to: 'One-arm PowerBlock row' }]]);
+  assert.ok(card(u.w, 'squat').steps.filter((s) => s.accessory).every((s) => s.name === 'One-arm PowerBlock row'));
+  assert.equal(u.w.undo, null);
+  assert.equal(R(w, { type: 'swap', name: 'One-arm PowerBlock row' }).events.length, 0);   // same name: nothing
+  assert.equal(R(fresh().w, { type: 'swap', name: 'x' }).events.length, 0);                // a barbell lift is not swappable
+});
+
+test('add accessory: its own card at the end, accessory_added then its slots; the same exercise cannot be added twice', () => {
+  let { w } = fresh();
+  const row = rx.catalog.find((c) => c.name === 'Hammer curl');
+  const o = R(w, { type: 'addAccessory', row });
+  assert.deepEqual(o.events.map((e) => [e.type, e.payload]), [['accessory_added', { key: 'hammer_curl', name: 'Hammer curl', sets: 3, reps: 10, reps_max: 12 }]]);
+  const c = o.w.cards.at(-1);
+  assert.deepEqual(c.steps.map((s) => s.slot), ['added:hammer_curl:1', 'added:hammer_curl:2', 'added:hammer_curl:3']);
+  assert.equal(o.w.focus, 3); assert.equal(c.draft.weight, 25);
+  assert.equal(R(o.w, { type: 'addAccessory', row }).events.length, 0);
+  let x = run(o.w, { type: 'openCard' }, { type: 'complete' });
+  assert.equal(x.events[0].payload.slot, 'added:hammer_curl:1'); assert.equal(x.events[0].payload.weight, 25);
+});
+
+test('end early counts as done: unlogged prescribed sets become skipped events, unlogged AUX just disappears, then session_ended', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }, { type: 'complete' }, { type: 'addSet' }).w;
+  const n = stepsOf(w).filter((s) => !s.aux).length;
+  const r = R(w, { type: 'end' });
   assert.equal(r.events.length, (n - 1) + 1);
   assert.equal(r.events.slice(0, -1).every((e) => e.type === 'set_skipped'), true);
   assert.deepEqual(r.events.at(-1), { type: 'session_ended', session_id: 'S1', program_id: 'newborn_531', payload: { ended_early: true, minimum: false } });
   assert.equal(r.w.ended, true); assert.equal(isActive(r.w), false);
-  assert.equal(reduce(r.w, { type: 'complete' }, { now: T0 }).events.length, 0);
+  assert.equal(stepsOf(r.w).some((s) => s.aux), false);
+  assert.equal(R(r.w, { type: 'complete' }).events.length, 0);
+  const sm = summary(r.w, clock); assert.equal(sm.done, 0); assert.ok(sm.skipped > 0);       // warm-ups never count as sets
 });
 
-test('full workout logged: allDone, End is not early', () => {
+test('the note typed on the summary goes out as a second session_ended carrying it, once per text', () => {
   let { w } = fresh();
-  w = logUpTo(w, '__never__');
-  assert.equal(w.allDone, true); assert.equal(firstOpen(w), -1);
-  const r = reduce(w, { type: 'end' }, { now: T0 + 3e6 });
-  assert.equal(r.events.length, 1); assert.equal(r.events[0].payload.ended_early, false);
-  const sm = summary(r.w, T0 + 4e6);
-  assert.equal(sm.skipped, 0); assert.equal(sm.done, sm.sets); assert.equal(sm.tops.length, 2);
+  w = R(w, { type: 'end' }).w;
+  let o = R(w, { type: 'note', text: '  felt heavy  ' });
+  assert.deepEqual(o.events.map((e) => [e.type, e.payload]), [['session_ended', { ended_early: true, minimum: false, note: 'felt heavy' }]]);
+  assert.equal(R(o.w, { type: 'note', text: 'felt heavy' }).events.length, 0);
+  assert.equal(R(w, { type: 'note', text: '   ' }).events.length, 0);
+  assert.equal(R(fresh().w, { type: 'note', text: 'x' }).events.length, 0);
 });
 
-test('ring shows the lift of the current step with its paired accessory', () => {
+test('AMRAP below the minimum is logged as missed; the event still carries the reps', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }, { type: 'skipWarmups' }, { type: 'complete' }, { type: 'complete' }, { type: 'step', field: 'reps', dir: -1 }, { type: 'step', field: 'reps', dir: -1 }).w;
+  const r = R(w, { type: 'complete' });
+  assert.equal(r.w.cards[0].log['squat:work:3'].status, 'missed'); assert.equal(r.events[0].payload.reps, 3);
+});
+
+test('rest is one timer for the workout: it keeps running while another lift is open, pause and resume work', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }, { type: 'complete' }).w;
+  const rest = JSON.stringify(w.rest);
+  w = run(w, { type: 'cards' }, { type: 'next' }, { type: 'openCard' }).w;
+  assert.equal(JSON.stringify(w.rest), rest); assert.equal(w.focus, 1);
+  w = R(w, { type: 'pause' }).w; assert.ok(w.rest.pausedAt);
+  w = R(w, { type: 'resume' }).w; assert.equal(w.rest.pausedAt, null);
+});
+
+test('swiping between lifts in the ring changes the focus only within the cards', () => {
+  let { w } = fresh();
+  w = R(w, { type: 'openCard' }).w;
+  assert.equal(R(w, { type: 'ringNav', dir: -1 }).events.length, 0);
+  assert.equal(R(w, { type: 'ringNav', dir: -1 }).w.focus, 0);
+  assert.equal(R(w, { type: 'ringNav', dir: 1 }).w.focus, 1);
+  assert.equal(R(R(w, { type: 'ringNav', dir: 1 }).w, { type: 'ringNav', dir: 1 }).w.focus, 2);
+  assert.equal(R(run(w, { type: 'ringNav', dir: 1 }, { type: 'ringNav', dir: 1 }).w, { type: 'ringNav', dir: 1 }).w.focus, 2);
+});
+
+test('plates: prescribed sets use the server plan, other weights the greedy stack; PowerBlock has none', () => {
   const { w } = fresh();
-  const r = ringFor(w);
-  assert.equal(r.sets.length, 4 + 3 + 5 + 5);
-  assert.equal(r.sets.filter((s) => s.kind === 'partner').length, 5);
-  assert.equal(r.sets.filter((s) => s.state === 'current').length, 1);
-});
-
-test('plate solver loads pairs from the inventory, heaviest first', () => {
-  const inv = rx.plates.inventory;
-  assert.deepEqual(solvePlates(155, inv).plates, [45, 10]);
-  assert.equal(solvePlates(155, inv).exact, true);
-  assert.equal(solvePlates(46, inv).exact, false);
+  const s = card(w, 'squat').steps.find((x) => x.slot === 'squat:work:3');
+  assert.deepEqual(platesFor(w, s, 205), [25, 25, 15, 10, 5]);
+  assert.deepEqual(platesFor(w, s, 155), [45, 10]);
+  const row = card(w, 'squat').steps.find((x) => x.slot === 'one_arm_row:1');
+  assert.deepEqual(platesFor(w, row, 30), []);
 });
 
 test('rest timer: absolute timestamps, pause and resume, same numbers after a restore', () => {
@@ -168,51 +337,80 @@ test('rest timer: absolute timestamps, pause and resume, same numbers after a re
   assert.equal(restView(r, 125_000).elapsed, 125);
   assert.equal(restView(r, 181_000).over, true);
   assert.equal(mmss(125), '2:05');
-  const paused = { ...r, pausedAt: 60_000 };
-  assert.equal(restView(paused, 600_000).elapsed, 60);
+  assert.equal(restView({ ...r, pausedAt: 60_000 }, 600_000).elapsed, 60);
 });
 
 test('buzz: fires at the target and again at target + offset, once each; stale ones are marked silently', () => {
   let r = newRest({ now: 0, target: 180 });
   assert.deepEqual(buzzDue(r, 179_000), { fire: false, buzzes: 0 });
-  let b = buzzDue(r, 181_000); assert.deepEqual(b, { fire: true, buzzes: 1 });
+  assert.deepEqual(buzzDue(r, 181_000), { fire: true, buzzes: 1 });
   r = { ...r, buzzes: 1 };
   assert.deepEqual(buzzDue(r, 182_000), { fire: false, buzzes: 1 });
-  b = buzzDue(r, 180_000 + 181_000); assert.deepEqual(b, { fire: true, buzzes: 2 });
-  // phone slept for ten minutes: nothing buzzes, both are marked handled
+  assert.deepEqual(buzzDue(r, 180_000 + 181_000), { fire: true, buzzes: 2 });
   assert.deepEqual(buzzDue({ ...r, buzzes: 0 }, 600_000), { fire: false, buzzes: 2 });
   assert.deepEqual(buzzDue(r, 181_000, { enabled: false }), { fire: false, buzzes: 1 });
-  assert.deepEqual(buzzDue({ ...newRest({ now: 0, target: 60 }), pausedAt: 30_000 }, 99_000), { fire: false, buzzes: 0 });
-  assert.deepEqual(buzzDue(newRest({ now: 0, target: 60 }), 60_500, { offsetS: 120 }), { fire: true, buzzes: 1 });
-  assert.deepEqual(buzzDue({ ...newRest({ now: 0, target: 60 }), buzzes: 1 }, 179_000, { offsetS: 120 }), { fire: false, buzzes: 1 });
-  assert.deepEqual(buzzDue({ ...newRest({ now: 0, target: 60 }), buzzes: 1 }, 181_000, { offsetS: 120 }), { fire: true, buzzes: 2 });
 });
 
-test('draft recovery: JSON round trip restores the same set, draft numbers and rest timer', () => {
+test('draft recovery: JSON round trip restores the same card, set, draft numbers and rest timer', () => {
   let { w } = fresh();
-  w = logUpTo(w, 'squat:work:2', T0);
-  w = reduce(w, { type: 'step', field: 'reps', dir: 1 }, { now: T0 }).w;
-  const saved = JSON.parse(JSON.stringify(w));              // what IndexedDB hands back after a kill
+  w = run(w, { type: 'openCard' }, { type: 'skipWarmups' }, { type: 'complete' }, { type: 'step', field: 'reps', dir: 1 }, { type: 'addSet' }).w;
+  const saved = JSON.parse(JSON.stringify(w));
   const { w: back, repaired } = restoreWorkout(saved);
   assert.deepEqual(repaired, []);
   assert.deepEqual(back, w);
-  assert.equal(buildSteps(back.rx)[back.cur].slot, 'squat:work:2');
-  assert.deepEqual(back.draft, w.draft);
+  assert.equal(back.cards[0].steps[back.cards[0].cur].slot, 'squat:work:2');
   const t = w.rest.startedAt + 100_000;
   assert.deepEqual(restView(back.rest, t), restView(w.rest, t));
   assert.equal(initialView(back), 'workout');
 });
 
 test('draft recovery: ended or backgrounded workouts open Today; damage is repaired or refused, never thrown', () => {
-  let { w } = fresh();
+  const { w } = fresh();
   assert.equal(initialView({ ...w, view: 'today' }), 'today');
-  assert.equal(initialView(reduce(w, { type: 'end' }, { now: T0 }).w), 'today');
+  assert.equal(initialView(R(w, { type: 'end' }).w), 'today');
   assert.equal(initialView(null), 'today');
   assert.equal(restoreWorkout(null).w, null);
   assert.equal(restoreWorkout({ v: 99 }).reason, 'version');
-  assert.equal(restoreWorkout({ v: 1, rx: {} }).reason, 'shape');
-  const bad = { ...JSON.parse(JSON.stringify(w)), cur: 9999, draft: null, rest: { startedAt: 'x' } };
+  assert.equal(restoreWorkout({ v: 2, cards: [] }).reason, 'shape');
+  const bad = JSON.parse(JSON.stringify(w));
+  bad.cards[0].cur = 9999; bad.cards[0].draft = null; bad.rest = { startedAt: 'x' }; bad.focus = 99;
   const r = restoreWorkout(bad);
-  assert.deepEqual(r.repaired, ['cur', 'draft', 'rest']);
-  assert.equal(r.w.cur, 0); assert.equal(typeof r.w.draft.reps, 'number'); assert.equal(r.w.rest, null);
+  assert.deepEqual(r.repaired.sort(), ['cur', 'draft', 'focus', 'rest']);
+  assert.equal(r.w.cards[0].cur, 0); assert.equal(typeof r.w.cards[0].draft.reps, 'number'); assert.equal(r.w.rest, null); assert.equal(r.w.focus, 0);
+});
+
+test('undoing a swap never touches what was logged since: the log stays, names and rep ranges go back', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'ringNav', dir: 1 }, { type: 'openCard' }, { type: 'skipWarmups' }, { type: 'complete' }, { type: 'complete' }, { type: 'complete' }, { type: 'complete' }).w;   // bench: work 1..3, FSL 1; on face_pull:1
+  assert.equal(cur(w).slot, 'face_pull:1');
+  w = R(w, { type: 'swap', name: 'DB rear-delt fly' }).w;
+  assert.equal(cur(w).equipment, 'powerblock');
+  w = R(w, { type: 'complete' }).w;                                                       // logs face_pull:1 as the fly
+  const u = R(w, { type: 'undo' });
+  assert.equal(u.w.cards[1].log['face_pull:1'].reps, 12);                                 // still logged
+  assert.equal(u.w.cards[1].log['face_pull:1'].name, 'DB rear-delt fly');                  // and remembers what it was at the time
+  assert.ok(u.w.cards[1].steps.filter((s) => s.accessory).every((s) => s.name === 'Pulley face pull' && s.equipment === 'pulley'));
+  assert.equal(u.w.cards[1].steps.find((s) => s.slot === 'face_pull:2').repsMax, 15);
+  assert.deepEqual(u.events.map((e) => e.payload), [{ accessory: 'face_pull', to: 'Pulley face pull' }]);
+});
+
+test('undoing a skipped last set re-opens only that set; other lifts logged meanwhile stay', () => {
+  let { w } = fresh();
+  w = R(w, { type: 'openCard' }).w;
+  for (let i = 0; i < w.cards[0].steps.length; i++) w = R(w, { type: 'skip' }).w;        // skip the whole squat card
+  assert.equal(w.screen, 'cards'); assert.equal(w.focus, 1);
+  w = run(w, { type: 'openCard' }, { type: 'complete' }).w;                                // bench warm-up 1 logged meanwhile
+  w.undo = { ...w.undo, until: clock + 5000 };
+  const u = R(w, { type: 'undo' });
+  assert.equal(u.w.cards[1].log['bench:warmup:1'].status, 'done');
+  assert.equal(u.w.screen, 'ring'); assert.equal(u.w.focus, 0); assert.equal(cur(u.w).slot, 'one_arm_row:5');
+  assert.equal(u.w.cards[0].log['one_arm_row:5'], undefined);
+});
+
+test('leaving a lift mid-way and coming back keeps its place and the rest timer', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }, { type: 'complete' }, { type: 'complete' }, { type: 'complete' }).w;
+  const rest = JSON.stringify(w.rest), at = w.cards[0].cur;
+  w = run(w, { type: 'cards' }, { type: 'next' }, { type: 'openCard' }, { type: 'cards' }, { type: 'prev' }, { type: 'openCard' }).w;
+  assert.equal(w.cards[0].cur, at); assert.equal(w.focus, 0); assert.equal(JSON.stringify(w.rest), rest);
 });

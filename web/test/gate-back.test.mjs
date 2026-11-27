@@ -22,15 +22,19 @@ test('controller change reloads only an update we applied, never mid-workout, ne
   assert.equal(shouldReloadOnControllerChange({ hadController: true, workoutActive: false, appliedByUs: true }), true);
 });
 
-const base = { dialog: null, sheet: null, view: 'today', editing: false, navDepth: 0, workoutActive: false };
+const base = { dialog: null, sheet: null, sheetMore: false, view: 'today', screen: 'cards', editing: false, navDepth: 0, workoutActive: false };
 test('back: dialogs and sheets close first, whatever screen is up', () => {
   assert.equal(routeBack({ ...base, view: 'workout', dialog: 'end' }).type, 'closeDialog');
   assert.equal(routeBack({ ...base, view: 'today', dialog: 'exitApp' }).type, 'closeDialog');
   assert.equal(routeBack({ ...base, view: 'workout', sheet: 'x' }).type, 'closeSheet');
 });
-test('back: in a workout it cancels an edit, otherwise asks before leaving, never leaves silently', () => {
-  assert.equal(routeBack({ ...base, view: 'workout', editing: true }).type, 'cancelEdit');
-  assert.deepEqual(routeBack({ ...base, view: 'workout' }), { type: 'ask', dialog: 'leaveWorkout' });
+test('back: ring -> cancels a correction or asks "Back to the cards?"; cards -> asks to leave; never silent', () => {
+  assert.equal(routeBack({ ...base, view: 'workout', screen: 'ring', editing: true }).type, 'cancelEdit');
+  assert.deepEqual(routeBack({ ...base, view: 'workout', screen: 'ring' }), { type: 'ask', dialog: 'leaveRing' });
+  assert.deepEqual(routeBack({ ...base, view: 'workout', screen: 'cards' }), { type: 'ask', dialog: 'leaveWorkout' });
+  assert.equal(routeBack({ ...base, view: 'workout', screen: 'ring', sheet: 'swap', sheetMore: true }).type, 'pickBack');
+  assert.equal(routeBack({ ...base, view: 'workout', screen: 'ring', sheet: 'swap' }).type, 'closeSheet');
+  assert.equal(routeBack({ ...base, view: 'workout', screen: 'cards', sheet: 'add', sheetMore: true }).type, 'closeSheet');
   assert.deepEqual(routeBack({ ...base, view: 'complete' }), { type: 'ask', dialog: 'leaveComplete' });
 });
 test('back: sub-screens pop, other roots go to Today, only Today asks to close', () => {

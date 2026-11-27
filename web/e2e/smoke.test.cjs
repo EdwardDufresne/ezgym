@@ -79,7 +79,8 @@ let nextLabel;
 test('logging offline, then killing the tab mid-set: same set, same draft, same rest timer', async () => {
   await click(page, 'start');
   await until(async () => (await view(page)) === 'workout', 'workout view');
-  await shot(page, '02-workout-open');
+  await click(page, 'openCard');
+  await until(() => page.locator('[data-a="complete"]').count(), 'ring screen');
   for (let i = 0; i < 3; i++) { await click(page, 'complete'); await page.waitForTimeout(150); }
   await until(async () => (await outboxRows(page)).length === 4, '4 queued events');
   assert.match(await page.locator('.sync-pill').innerText(), /4 not synced/i);
@@ -168,11 +169,18 @@ test('android back never closes silently: dialogs first, then Today asks before 
   const back = async () => { await page.evaluate(() => history.back()); await page.waitForTimeout(250); };
   await page.close(); page = await newPage(); await open(page);     // a fresh tab: history is [blank, app, trap], like a PWA launch
   assert.equal(await view(page), 'workout');
-  await back();
-  assert.match(await root(page).innerText(), /Leave the workout\?/);
+  await back();                                            // on the ring: asks before going back to the cards
+  assert.match(await root(page).innerText(), /Back to the cards\?/);
   await back();                                            // closes the dialog
   assert.equal(await page.locator('.ez-dialog').count(), 0);
   assert.equal(await view(page), 'workout');
+  await back();
+  await page.locator('[data-ok="leaveRing"]').click();
+  await until(() => page.evaluate(() => document.getElementById('app').dataset.screen === 'cards'), 'cards');
+  await back();                                            // on the cards: asks before leaving the workout
+  assert.match(await root(page).innerText(), /Leave the workout\?/);
+  await back();
+  assert.equal(await page.locator('.ez-dialog').count(), 0);
   await back();
   await page.locator('[data-ok="goHome"]').click();
   await until(async () => (await view(page)) === 'today', 'Today after leaving the workout');
@@ -190,6 +198,8 @@ test('android back never closes silently: dialogs first, then Today asks before 
   if (!(await page.locator('[data-a="resumeWorkout"]').count())) assert.fail('no Resume: ' + await root(page).innerText() + ' | ' + JSON.stringify(await kvGet(page, 'workoutActive')));
   await click(page, 'resumeWorkout');
   await until(async () => (await view(page)) === 'workout', 'resumed');
+  await click(page, 'openCard');                           // the ring again, for the tests that follow
+  await until(() => page.locator('[data-a="complete"]').count(), 'ring after resume');
 });
 
 test('update waits: a new version installs mid-workout but is not applied, not even after killing the tab', async () => {
@@ -217,6 +227,7 @@ test('update waits: a new version installs mid-workout but is not applied, not e
 
 test('after End the next launch gets the new version; a waiting version at a launch with no workout is applied', async () => {
   const v1 = await version(page);
+  await click(page, 'cards');
   await click(page, 'endAsk');
   await page.locator('[data-ok="end"]').click();
   await until(async () => (await view(page)) === 'complete', 'complete screen');
@@ -252,17 +263,17 @@ test('cover screen 480x565: workout controls sit in the camera-band zone and wor
   await shot(p, '05-today-cover');
   await click(p, 'start');
   await until(async () => (await view(p)) === 'workout', 'workout cover');
+  await click(p, 'openCard');
+  await until(() => p.locator('.band [data-a="complete"]').count(), 'ring cover');
   const box = await p.locator('.band [data-a="complete"]').boundingBox();
   assert.ok(box.x >= 12 && box.x + box.width <= 206 + 1 && box.y >= 409, `Done button inside the band zone: ${JSON.stringify(box)}`);
   const n0 = (await serverEvents()).length;
   await click(p, 'complete');
   await until(async () => (await serverEvents()).length >= n0 + 1, 'the set reached the server from the cover screen').catch(async (e) => { throw new Error(e.message + ' | outbox ' + JSON.stringify((await outboxRows(p)).map((r) => [r.event.type, r.status, r.lastCode, r.lastMessage])) + ' n0=' + n0 + ' now=' + (await serverEvents()).length); });
-  await shot(p, '06-workout-cover');
+  await click(p, 'cards');
   await click(p, 'endAsk');
-  await shot(p, '08-end-dialog-cover');
   await p.locator('[data-ok="end"]').click();
   await until(async () => (await view(p)) === 'complete', 'complete (cover)');
-  await shot(p, '09-complete-cover');
   await click(p, 'finishDone');
   await until(async () => (await view(p)) === 'today', 'today (cover)');
   await p.close();
