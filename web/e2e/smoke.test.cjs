@@ -81,7 +81,7 @@ test('logging offline, then killing the tab mid-set: same set, same draft, same 
   await until(async () => (await view(page)) === 'workout', 'workout view');
   await click(page, 'openCard');
   await until(() => page.locator('[data-a="complete"]').count(), 'ring screen');
-  for (let i = 0; i < 3; i++) { await click(page, 'complete'); await page.waitForTimeout(150); }
+  for (let i = 0; i < 3; i++) { await click(page, 'complete'); await page.waitForTimeout(450); }
   await until(async () => (await outboxRows(page)).length === 4, '4 queued events');
   assert.match(await page.locator('.sync-pill').innerText(), /4 not synced/i);
   await click(page, 'reps'); // no-op area click: nothing happens outside the buttons
@@ -114,7 +114,7 @@ test('reconnect: the outbox drains in order and the server has every event once'
 
 test('login redirect: queue kept, "Sign in to sync" shown, sign-in round trip then drains', async () => {
   rig.flags.auth = false;                                  // the forward-auth session expired
-  await click(page, 'complete');
+  await page.waitForTimeout(450); await click(page, 'complete');
   await until(async () => (await outboxRows(page)).length === 1, 'event queued');
   await until(() => page.locator('.sync-pill').count(), 'sync pill');
   await until(async () => /Sign in to sync/i.test(await page.locator('.sync-pill').innerText()), 'Sign in to sync');
@@ -135,7 +135,7 @@ test('login redirect: queue kept, "Sign in to sync" shown, sign-in round trip th
 test('a login page served with 200 (HTML) also counts as not synced', async () => {
   const p = page;
   await p.route('**/api/v2/events', (r) => r.request().method() === 'POST' ? r.fulfill({ status: 200, contentType: 'text/html', body: '<html>login</html>' }) : r.continue());
-  await click(p, 'complete');
+  await p.waitForTimeout(450); await click(p, 'complete');
   await until(async () => /Sign in to sync/i.test(await p.locator('.sync-pill').innerText().catch(() => '')), 'Sign in to sync (html)');
   assert.equal(await pendingCount(p), 1);
   await p.unroute('**/api/v2/events');
@@ -268,7 +268,7 @@ test('cover screen 480x565: workout controls sit in the camera-band zone and wor
   const box = await p.locator('.band [data-a="complete"]').boundingBox();
   assert.ok(box.x >= 12 && box.x + box.width <= 206 + 1 && box.y >= 409, `Done button inside the band zone: ${JSON.stringify(box)}`);
   const n0 = (await serverEvents()).length;
-  await click(p, 'complete');
+  await p.waitForTimeout(450); await click(p, 'complete');
   await until(async () => (await serverEvents()).length >= n0 + 1, 'the set reached the server from the cover screen').catch(async (e) => { throw new Error(e.message + ' | outbox ' + JSON.stringify((await outboxRows(p)).map((r) => [r.event.type, r.status, r.lastCode, r.lastMessage])) + ' n0=' + n0 + ' now=' + (await serverEvents()).length); });
   await click(p, 'cards');
   await click(p, 'endAsk');

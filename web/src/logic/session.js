@@ -4,7 +4,7 @@
 //
 // The workout state `w` is plain JSON, saved to IndexedDB on every action and restored after the tab is killed:
 //   { v, sessionId, programId, seq, sessionKey, title, startedAt, rx, cards, focus, screen, rest, undo,
-//     accW, recents, view, ended, endedAt, endedEarly, noteSent }
+//     accW, recents, view, ended, endedAt, endedEarly, noteSent, lastCompleteAt }
 //   rx    the prescription payload (next_session) frozen at Start: the workout never changes under you
 //   cards one per main lift (its warm-ups, work sets and FSL sets alternating with the paired accessory), one per
 //         loose accessory, one per accessory added today. Each card is one ring screen:
@@ -19,6 +19,7 @@ import { addKey } from './catalog.js';
 export const STATE_VERSION = 2;
 const WARM = new Set(['bar', 'warmup']);
 const UNDO_MS = 8000;
+export const DOUBLE_TAP_MS = 400;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 /* ------------------------------------------------------------------ building the cards from the prescription */
@@ -219,6 +220,9 @@ export function reduce(state, a, ctx = {}) {
     /* ---- the ring ---- */
     case 'complete': {
       if (!card || card.done) return noop();
+      // a double tap: the second tap within DOUBLE_TAP_MS of the last one is ignored, or it would log the NEXT set at its prescribed numbers
+      if (w.lastCompleteAt != null && now - w.lastCompleteAt < DOUBLE_TAP_MS && now >= w.lastCompleteAt) return noop();
+      w.lastCompleteAt = now;
       const prev = card.log[step.id];
       const reps = card.draft.reps, weight = card.draft.weight;
       const miss = step.amrap && reps < step.reps;

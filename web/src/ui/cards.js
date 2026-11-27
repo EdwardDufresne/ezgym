@@ -7,7 +7,7 @@ import { restView, mmss } from '../logic/rest.js';
 
 const EZ = () => window.EZ;
 const warm = (x) => x.kind === 'bar' || x.kind === 'warmup';
-const isDone = (x) => x.state === 'done' || x.state === 'skipped' || x.state === 'missed';
+const isLifted = (x) => x.state === 'done' || x.state === 'missed';   // skipped sets are not progress
 
 /** Top set text and the "last time" line for a card. `last` maps lift key -> { weight, reps } from History. */
 export function cardFacts(card, last) {
@@ -48,7 +48,7 @@ export function nextLine(card) {
 
 function cardHtml(w, card, cover, last) {
   const p = cardProps(w, card, last), cls = 'ez-card' + (p.done ? ' is-done' : '');
-  const doneN = p.sets.filter((x) => !warm(x) && isDone(x)).length, total = p.sets.filter((x) => !warm(x)).length;
+  const doneN = p.sets.filter((x) => !warm(x) && isLifted(x)).length, total = p.sets.filter((x) => !warm(x)).length;
   const head = `<header class="ez-card__head"><h3 class="title">${esc(card.name)}</h3>` + (p.done ? `<span class="ez-card__done">${EZ().icon('check', 22)}Done</span>` : `<span class="meta ez-card__count">${doneN} / ${total}</span>`) + '</header>';
   const nl = nextLine(card);
   const nextLab = nl ? nl.label.split(' · ')[0] : '';
@@ -78,7 +78,7 @@ export function renderCards(app, cover, now) {
   let h = '';
   if (!cover) {
     h += `<header class="abs" style="left:16px;right:16px;top:16px;display:flex;align-items:center;gap:12px"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><h1 class="title" style="margin:0">${esc(w.title)}</h1>` +
-      `<span class="meta muted">${esc(block)} · ${sm.done + sm.skipped} of ${sm.sets} sets</span>${restLine}</div>${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</header>`;
+      `<span class="meta muted">${esc(block)} · ${sm.done} of ${sm.sets} sets${sm.skipped ? ` · ${sm.skipped} skipped` : ''}</span>${restLine}</div>${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</header>`;
     h += syncPill(app.syncView).replace('class="sync-pill', 'class="sync-pill cards-pill');
     h += `<div class="abs deck" data-swipe="deck" style="top:100px;left:0;right:0;height:540px"><div class="track" data-swipe-track data-x="${x}" style="transform:translateX(${x}px)">${cards}</div></div>`;
     h += `<nav class="abs" style="left:16px;right:16px;top:656px;display:flex;align-items:center;justify-content:space-between">${A('prev', EZ().Button({ label: '', icon: 'back', variant: 'secondary' }), w.focus === 0 ? ' class="dis"' : '')}${dots}${A('next', EZ().Button({ label: '', icon: 'next', variant: 'secondary' }), w.focus === n ? ' class="dis"' : '')}</nav>`;
@@ -88,7 +88,7 @@ export function renderCards(app, cover, now) {
     h += `<div class="abs" style="left:16px;right:16px;bottom:24px">${A('openCard', EZ().Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', size: 'lg', block: true }))}</div>`;
   } else {
     h += `<header class="abs" style="left:12px;right:16px;top:8px;display:flex;align-items:center;gap:12px"><div class="endc">${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</div>` +
-      `<div style="flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="heading">${esc(w.title)} · ${sm.done + sm.skipped}/${sm.sets}</span>${dots}</div></header>`;
+      `<div style="flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="heading">${esc(w.title)} · ${sm.done}/${sm.sets}</span>${dots}</div></header>`;
     h += syncPill(app.syncView).replace('class="sync-pill', 'class="sync-pill cards-pill');
     h += `<div class="abs deck" data-swipe="deck" style="top:88px;left:0;right:0;height:240px"><div class="track" data-swipe-track data-x="${x}" style="transform:translateX(${x}px)">${cards}</div>` +
       `<div class="abs arrow" style="left:2px;top:60px">${A('prev', EZ().Button({ label: '', icon: 'back', variant: 'secondary' }), w.focus === 0 ? ' class="dis"' : '')}</div>` +

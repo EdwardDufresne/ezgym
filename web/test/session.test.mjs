@@ -414,3 +414,23 @@ test('leaving a lift mid-way and coming back keeps its place and the rest timer'
   w = run(w, { type: 'cards' }, { type: 'next' }, { type: 'openCard' }, { type: 'cards' }, { type: 'prev' }, { type: 'openCard' }).w;
   assert.equal(w.cards[0].cur, at); assert.equal(w.focus, 0); assert.equal(JSON.stringify(w.rest), rest);
 });
+
+test('a double tap on Complete set logs one set, not the next one at its prescribed numbers', () => {
+  const w0 = fresh().w;
+  const a = reduce(w0, { type: 'complete' }, { now: T0 + 10_000, newId: ids });
+  assert.equal(a.events.length, 1);
+  const b = reduce(a.w, { type: 'complete' }, { now: T0 + 10_050, newId: ids });          // 50 ms later: the same tap again
+  assert.equal(b.events.length, 0); assert.equal(b.w, a.w);
+  const c = reduce(a.w, { type: 'complete' }, { now: T0 + 10_000 + 600, newId: ids });    // a real second set, 600 ms later
+  assert.equal(c.events.length, 1);
+  assert.notEqual(c.events[0].payload.slot, a.events[0].payload.slot);
+  const d = reduce(a.w, { type: 'complete' }, { now: T0 + 5_000, newId: ids });           // the clock stepping back never locks the button
+  assert.equal(d.events.length, 1);
+});
+
+test('summary: only lifted working sets count as done; skipped sets are counted apart', () => {
+  let w = fresh().w;
+  w = run(w, { type: 'complete' }, { type: 'skipWarmups' }, { type: 'skip' }).w;
+  const sm = summary(w, clock);
+  assert.equal(sm.done, 0); assert.equal(sm.skipped, 1);
+});

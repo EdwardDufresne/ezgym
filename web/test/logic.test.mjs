@@ -28,7 +28,8 @@ test('swipe: a drag past 30% or a flick commits; edges and cancels snap back; ru
 
 test('complete screen: AMRAP vs beat, e1RM, PR against the history best, skipped sets, proposals line', () => {
   let w = mk();
-  const R = (a) => { w = reduce(w, a, { now: 2e6 }).w; };
+  let t = 2e6;                                                        // the clock moves between taps (a 2nd Complete within 400 ms is a double tap)
+  const R = (a) => { w = reduce(w, a, { now: (t += 1000) }).w; };
   R({ type: 'openCard' }); R({ type: 'skipWarmups' }); R({ type: 'complete' }); R({ type: 'complete' });
   for (let i = 0; i < 4; i++) R({ type: 'step', field: 'reps', dir: 1 });
   R({ type: 'complete' });                                            // squat AMRAP 205 x 9

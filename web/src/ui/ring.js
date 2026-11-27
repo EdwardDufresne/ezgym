@@ -14,8 +14,9 @@ function centre(w, card, step, cover, now) {
   if (card.done) return `<span class="caps muted">All sets logged</span><span class="label">Tap a dot to correct a set</span>`;
   const amrapLbl = step.amrap ? (step.amrapText || 'AMRAP') : '';
   if (rv && !card.editing) {
+    const nextLine = `<span class="caps muted">Next · ${esc(step.label)}</span><span class="ez-num ${cover ? 'num-sm' : 'num-md'}">${weightText(step, d.weight)} × ${d.reps}${step.amrap && d.reps === step.reps ? '+' : ''}</span>`;
     return EZ().TimerDisplay({ elapsed: mmss(rv.elapsed), target: mmss(rv.target), over: mmss(Math.max(0, rv.elapsed - rv.target)), state: rv.paused ? 'paused' : rv.over ? 'over' : 'resting' }) +
-      `<span class="caps muted">Next · ${esc(step.label)}</span><span class="ez-num ${cover ? 'num-sm' : 'num-md'}">${weightText(step, d.weight)} × ${d.reps}${step.amrap && d.reps === step.reps ? '+' : ''}</span>` +
+      (cover ? `<span class="wt-btn is-next" data-a="toggleWeight" role="button" aria-label="Change the next set's weight or reps" data-weight>${nextLine}<span class="wt-hint caps">${EZ().icon('plus', 14)} change</span></span>` : nextLine) +
       (amrapLbl ? `<span class="caps" style="color:var(--amrap)">${esc(amrapLbl)}</span>` : '');
   }
   const lbl = ((card.editing ? 'Editing ' : cover && !step.accessory ? step.name + ' · ' : '') + (step.amrap ? `${step.label} · ${amrapLbl}` : step.label)).toUpperCase();
@@ -24,7 +25,7 @@ function centre(w, card, step, cover, now) {
   const rc = missed ? 'var(--red)' : step.amrap ? 'var(--amrap)' : 'var(--ink)';
   const rt = card.editing && rv ? `<span class="meta rest-tick muted">Rest <b class="ez-num" style="color:var(--ink-2)">${mmss(rv.elapsed)}</b>${rv.paused ? ' · paused' : ''}</span>` : '';
   return `<span class="caps" style="color:${card.editing ? 'var(--ink)' : step.amrap ? 'var(--amrap)' : 'var(--ink-3)'}">${esc(lbl)}</span>` +
-    `<span class="ez-num ${cover ? 'num-xl' : 'num-hero'}" data-a="${cover ? 'toggleWeight' : 'none'}" data-weight>${weightText(step, d.weight)}</span>` +
+    (cover ? `<span class="wt-btn" data-a="toggleWeight" role="button" aria-label="Change the weight" data-weight><span class="ez-num num-xl">${weightText(step, d.weight)}</span><span class="wt-hint caps">lb ±</span></span>` : `<span class="ez-num num-hero" data-weight>${weightText(step, d.weight)}</span>`) +
     `<span style="display:flex;align-items:baseline;gap:6px"><span class="meta muted">${step.equipment === 'bodyweight' ? '' : unitOf(step) + ' '}×</span><span class="ez-num ${cover ? 'num-md' : 'num-lg'}" style="color:${rc}">${reps}</span></span>` +
     (step.amrap && !cover ? `<span class="caps" style="color:${missed ? 'var(--red)' : 'var(--amrap)'}">${missed ? 'missed' : 'beat ' + step.reps}</span>` : '') + rt;
 }
@@ -56,7 +57,7 @@ function platePanel(w, card, step, cover) {
   }
   const plates = platesFor(w, step, d.weight);
   const cap = eq === 'pulley' ? 'Pulley · per side' : 'On the bar · per side';
-  if (cover) return `<span class="caps muted">${eq === 'pulley' ? 'Pulley · per side' : 'Per side'}</span>${EZ().PlateList({ plates, size: 'lg', empty: eq === 'pulley' ? 'No plates' : 'Empty bar' })}`;
+  if (cover) return `<span class="caps muted">${eq === 'pulley' ? 'Pulley · per side' : 'Per side'}</span><span class="${plates.length > 2 ? 'cv-plates' : ''}">${EZ().PlateList({ plates, size: plates.length > 2 ? null : 'lg', empty: eq === 'pulley' ? 'No plates' : 'Empty bar' })}</span>`;   // 3+ plates: compact chips, so all of them fit the 156 x 96 panel
   return `<div style="display:flex;flex-direction:column;gap:2px;width:100%"><span class="caps muted">${cap}</span>` +
     EZ().HalfBar({ plates, fitTo: fitPlates(card, step), variant: eq === 'pulley' ? 'pulley' : 'bar', width: 379, height: 152, caption: false }) + '</div>';
 }

@@ -55,3 +55,8 @@ Today (Start / Resume / Done for today with the next session; pending TM proposa
 
 ## Not in this chunk
 History detail / correct / delete, Program timeline and TM history chart, Settings > plates / program / rest targets / increments / default accessories, swipe on the review rows, accessory double-progression and rest-target suggestions (the server does not derive them yet), HA hooks. Deploy (compose service, Traefik, forward-auth exemptions for manifest/icons) is chunk 5.
+
+## Chunk 4 review fixes
+- Double taps: Start is guarded by an in-flight flag set before the first await; a second Complete within 400 ms of the last one (`DOUBLE_TAP_MS`, `w.lastCompleteAt`) is ignored. Automation that taps Complete faster must wait 450 ms.
+- One set-count definition: working sets lifted (warm-ups and AUX never count; skipped sets are shown apart, never as progress). History shows the server's `sets_logged`, which includes warm-ups, and says so.
+- Cover: weight is a visible "lb ±" button (also on the rest line), 3+ plates per side use compact chips, Today collapses proposals to "Review N proposals" with Start above, Complete lists the server's proposals once synced and shows skipped sets as one line.

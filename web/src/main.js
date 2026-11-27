@@ -25,7 +25,7 @@ import { renderSettings } from './ui/settings.js';
 const root = document.getElementById('app');
 const EZ = window.EZ;
 const app = {
-  view: 'today', nav: [], dialog: null, toast: null, adjustWeight: false, pick: null, reviewMore: false, note: '',
+  view: 'today', nav: [], dialog: null, toast: null, adjustWeight: false, pick: null, reviewMore: false, reviewOpen: false, note: '',
   w: null, cache: null, history: [], historyLoaded: false, lastTop: {}, decided: {}, doneToday: null, lastStartedSeq: null, store: null,
   syncView: { kind: 'idle', pending: 0, rejected: 0, text: '', entries: [] }, bannerOn: false,
   version: '', updateWaiting: false,
@@ -96,10 +96,16 @@ function lastTops(list) {
 /* ---------- actions ---------- */
 function toast(text) { app.toast = { text, until: now() + 4000 }; render(); }
 function signIn() { window.location.assign(new URL('./?signin=' + now(), window.location.href).href); }
+let starting = false;   // set before the first await: a second tap on Start while the first is saving must not create a second session
 async function start() {
   const rx = app.cache && app.cache.next_session;
-  if (!rx || app.w) return;
+  if (!rx || app.w || starting) return;
+  starting = true;
+  try { await doStart(rx); } finally { starting = false; }
+}
+async function doStart(rx) {
   const accW = (await app.store.get('accW')) || {}, recents = (await app.store.get('recents')) || [];
+  if (app.w) return;
   const { w, events } = startWorkout(JSON.parse(JSON.stringify(rx)), { sessionId: randomId(), now: now(), accW, recents });
   app.doneToday = null; app.note = '';
   await persist({ w, events, set: { lastStartedSeq: rx.seq }, del: ['doneToday'] });
@@ -143,6 +149,7 @@ const ACTIONS = {
   reviewYes: (el) => guard(decide(el.dataset.id, true)),
   reviewNo: (el) => guard(decide(el.dataset.id, false)),
   reviewMore: () => { app.reviewMore = !app.reviewMore; render(); },
+  reviewOpen: () => { app.reviewOpen = !app.reviewOpen; render(); },
   endAsk: () => { app.dialog = 'end'; render(); },
   closeDialog: () => { app.dialog = null; render(); },
   toggleWeight: () => { app.adjustWeight = !app.adjustWeight; render(); },
@@ -227,7 +234,7 @@ function onBack() {
 /* ---------- render ---------- */
 const DIALOGS = {
   leaveRing: (sm) => ['Back to the cards?', `${app.w ? app.w.cards[app.w.focus].name : 'The lift'} is saved where you left it${app.w && app.w.rest ? ' and the rest timer keeps running' : ''}.`, 'leaveRing', 'Back to cards', 'Stay here', false],
-  leaveWorkout: (sm) => ['Leave the workout?', `It stays in progress (${sm.done + sm.skipped} of ${sm.sets} sets). Today shows Resume.`, 'goHome', 'Go to Today', 'Keep going', false],
+  leaveWorkout: (sm) => ['Leave the workout?', `It stays in progress (${sm.done} of ${sm.sets} sets done${sm.skipped ? `, ${sm.skipped} skipped` : ''}). Today shows Resume.`, 'goHome', 'Go to Today', 'Keep going', false],
   end: (sm) => ['End the workout?', sm.sets - sm.done - sm.skipped > 0 ? `${sm.sets - sm.done - sm.skipped} sets not done will be marked skipped. The session still counts.` : 'All sets are logged.', 'end', 'End workout', 'Keep going', false],
   leaveComplete: () => ['Leave the summary?', 'Everything is saved on this phone. Done takes you to Today.', 'finishDone', 'Done', 'Stay on the summary', false],
   exitApp: () => ['Close ezgym?', isActive(app.w) ? 'Your workout stays in progress and resumes next time.' : 'Nothing is in progress.', 'exitApp', 'Close', 'Stay', false],

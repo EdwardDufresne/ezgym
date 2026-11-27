@@ -54,13 +54,27 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
     const curSlot = async () => { const w = await kvGet(page, 'workout'); const c = w.cards[w.focus]; return c.steps[c.cur].slot || c.steps[c.cur].id; };
     const logged = async () => { const w = await kvGet(page, 'workout'); return Object.values(w.cards.map((c) => Object.keys(c.log).length)).reduce((a, b) => a + b, 0); };
     const open = async () => { await page.goto(rig.url); await page.waitForFunction(() => document.documentElement.dataset.ready === '1'); };
-    const tap = async (a) => { const n = await logged(); const s = await curSlot().catch(() => null); await click(a); await until(async () => (await logged()) !== n || (await curSlot().catch(() => null)) !== s || (await screen()) === 'cards', 'persisted ' + a); };
+    const tap = async (a) => { if (a === 'complete') await page.waitForTimeout(450);   // a second Complete inside 400 ms is a double tap and is ignored
+      const n = await logged(); const s = await curSlot().catch(() => null); await click(a); await until(async () => (await logged()) !== n || (await curSlot().catch(() => null)) !== s || (await screen()) === 'cards', 'persisted ' + a); };
+    /** On the cover the plate chips are the only loading shown: every plate must be on screen and add up to the set's weight. */
+    const platesAddUp = async (slot) => {
+      if (vp.height >= 700 || !/^(squat|bench):/.test(slot)) return;
+      const w = await kvGet(page, 'workout'), c = w.cards[w.focus], weight = c.draft.weight;
+      const panel = page.locator('[data-a="none"] .ez-plates, .abs .ez-plates').first();
+      const chips = await page.evaluate(() => [...document.querySelectorAll('.ez-plates .ez-pp')].map((e) => { const r = e.getBoundingClientRect(); return { t: parseFloat(e.textContent), l: r.left, r: r.right, top: r.top, b: r.bottom }; }));
+      void panel;
+      if (!chips.length) { assert.ok(weight <= 45, `no plates for ${weight}`); return; }
+      const sum = chips.reduce((a, x) => a + x.t, 0) * 2 + 45;
+      assert.equal(sum, weight, `${slot}: plate chips add up to ${weight}`);
+      for (const x of chips) assert.ok(x.l >= 314 && x.r <= 473 && x.b <= 405 && x.top >= 306, `${slot}: plate ${x.t} fully inside the plate panel [${chips.map((y) => y.t).join(" ")} for ${weight}] (${Math.round(x.l)}-${Math.round(x.r)} x ${Math.round(x.top)}-${Math.round(x.b)})`);
+    };
     /** Log the card on screen to its end; the AMRAP set gets +7 reps. */
     async function logCard(stopAt) {
       for (let g = 0; g < 60; g++) {
         if ((await screen()) !== 'ring') return;
         const slot = await curSlot();
         if (slot === stopAt) return;
+        await platesAddUp(slot);
         if (/^(squat|bench):work:3$/.test(slot)) for (let i = 0; i < 7; i++) await page.locator('[data-a="reps"] .ez-step__btn').nth(1).click();
         await tap('complete');
       }
@@ -237,7 +251,15 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await page.waitForTimeout(400);
       await shot('22-today-done-review');
       const today = await page.locator('#app').innerText();
-      assert.match(today, /done for today/i); assert.match(today, /training max/i); assert.match(today, /Session B/);
+      assert.match(today, /done for today/i); assert.match(today, /Session B/);
+      assert.ok(await page.locator('[data-a="start"]').first().isVisible(), 'Start stays visible');
+      if (size === 'cover') {
+        assert.match(today, /Review 2 proposals/); assert.equal(await page.locator('[data-review]').count(), 0, 'collapsed on the cover');
+        const sb = await page.locator('[data-a="start"]').first().boundingBox(); assert.ok(sb.y + sb.height <= 337, 'Start above the tab strip');
+        await click('reviewOpen'); await page.waitForTimeout(200); await shot('22b-today-review-open');
+      } else assert.match(today, /training max/i);
+      const lab = await page.locator('[data-review]').first().innerText();
+      assert.match(lab, /Accept/); assert.match(lab, /Hold/);
 
       // ---- review: Accept squat, Hold bench; they reach the server and the rows go ----
       await page.locator('[data-a="reviewYes"]').first().click();
@@ -279,7 +301,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await until(() => page.locator('[data-a="start"]').count(), 'Start');
       await ctx.setOffline(true);
       await click('start'); await click('openCard');
-      for (let i = 0; i < 3; i++) { await click('complete'); await page.waitForTimeout(120); }
+      for (let i = 0; i < 3; i++) { await click('complete'); await page.waitForTimeout(450); }
       await click('cards'); await click('endAsk');
       await page.waitForTimeout(300); await shot('1-end-dialog');
       assert.match(await page.locator('.ez-dialog').innerText(), /marked skipped/);
@@ -304,6 +326,36 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       assert.equal((await outboxRows(page)).length, 0);
       await page.waitForTimeout(300); await shot('3-today');
       assert.match(await page.locator('#app').innerText(), /done for today/i);
+    } finally { await browser.close(); await rig.stop(); }
+  });
+}
+
+for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { width: 480, height: 565 }]]) {
+  test(`double taps: Start makes one session, Complete set logs one set, ${size} screen`, async () => {
+    const rig = await harness.start({ webDir: WEB });
+    const browser = await chromium.launch();
+    const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+    const page = await ctx.newPage(); await page.addInitScript(INIT);
+    const serverEvents = async () => (await (await fetch(rig.apiUrl + 'events?limit=500')).json()).events || [];
+    try {
+      await page.goto(rig.url); await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+      await until(() => page.locator('[data-a="start"]').count(), 'Start');
+      // two taps on Start inside the same task: one session
+      await page.evaluate(() => { const b = document.querySelector('[data-a="start"]'); b.click(); b.click(); });
+      await until(() => page.evaluate(() => document.getElementById('app').dataset.screen === 'cards'), 'cards');
+      await page.waitForTimeout(600);
+      await page.locator('[data-a="start"]').count();
+      await page.locator('[data-a="openCard"]').first().click();
+      await until(() => page.evaluate(() => document.getElementById('app').dataset.screen === 'ring'), 'ring');
+      // two taps on Complete set inside the same task: one set_logged
+      await page.evaluate(() => { const b = document.querySelector('[data-a="complete"]'); b.click(); b.click(); });
+      await page.waitForTimeout(800);
+      const w = await kvGet(page, 'workout');
+      assert.equal(Object.keys(w.cards[0].log).length, 1, 'only the first set is logged');
+      await until(async () => (await outboxRows(page)).length === 0, 'drained');
+      const ev = await serverEvents();
+      assert.equal(ev.filter((e) => e.type === 'session_started').length, 1);
+      assert.equal(ev.filter((e) => e.type === 'set_logged').length, 1);
     } finally { await browser.close(); await rig.stop(); }
   });
 }
