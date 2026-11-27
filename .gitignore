@@ -8,3 +8,6 @@ __pycache__/
 .env
 .pytest_cache/
 web/test/shots/
+data/
+data-test/
+.env.test
