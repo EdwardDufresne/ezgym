@@ -1,7 +1,7 @@
 #!/bin/bash
 # Deploy ezgym from this checkout: snapshot the DB, rebuild, wait for the API to be healthy.
-#   deploy/deploy.sh            production (lift.dufresne.fun, project ezgym, .env)
-#   deploy/deploy.sh test       practice copy (lift-test.dufresne.fun, project ezgym-test, .env.test)
+#   deploy/deploy.sh            production (project ezgym, .env)
+#   deploy/deploy.sh test       practice copy (project ezgym-test, .env.test)
 # The web container serves ./web read-only, so a web-only change is live as soon as the files change;
 # run `node web/tools/stamp.mjs` first so phones pick up the new service worker (it waits until no workout runs).
 set -euo pipefail

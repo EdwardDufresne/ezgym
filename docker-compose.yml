@@ -1,4 +1,4 @@
-# ezgym v2. Production: project "ezgym", host lift.dufresne.fun. Practice copy: project "ezgym-test", host lift-test.
+# ezgym v2. Production: project "ezgym", host from TRAEFIK_HOST. Practice copy: project "ezgym-test" with .env.test.
 # Settings come from a .env next to this file (never committed): TRAEFIK_HOST, ROUTER, DATA_DIR.
 #   docker compose -p ezgym --env-file .env up -d --build
 # LAN/WireGuard only (no VPS router). PocketID forward-auth on everything except the install assets.
