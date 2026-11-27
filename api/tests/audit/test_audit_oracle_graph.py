@@ -20,6 +20,8 @@ from app.program.prescription import prescribe_session
 BAR = F(45)
 PAIRS = [(F(45), 3), (F(35), 1), (F(25), 2), (F(10), 2), (F(5), 2), (F(5, 2), 2), (F(5, 4), 1)]  # per side
 AVOID = F(35)
+# Planner-behaviour fixture on the PRE-15s inventory (Edward before 2026-11-26); the shipped inventory is covered in test_plates.py,
+# test_review_plates_fix_r1.py and the audit brute-force tests.
 INV = PlateInventory(45.0, ((45.0, 6), (35.0, 2), (25.0, 4), (10.0, 4), (5.0, 4), (2.5, 4), (1.25, 2)),
                      frozenset({35.0}))
 

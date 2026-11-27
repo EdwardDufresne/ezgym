@@ -1,0 +1,509 @@
+<script>
+/* ===================================================================================
+   SessionLogic: the workout around the ring screens. Pure, like RingLogic.
+   One RingLogic state per lift; the session holds which screen is up and which card is centred.
+   =================================================================================== */
+var SessionLogic = (function () {
+  var R = RingLogic;
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function isWarm(x) { return x.kind === 'bar' || x.kind === 'warmup'; }
+  // AMRAP @ 2 RIR: the week-1 calibration set and the Anchor's 5/3/1 set (stop with 2 reps in reserve)
+  function rirNow(app) {
+    var T = app.today, bl = app.program.blocks.filter(function (x) { return x.name === T.block; })[0];
+    return (T.block === app.program.blocks[0].name && T.week === 1) || !!(bl && bl.kind === 'anchor');
+  }
+  function flagRir(s) { var f = rirNow(s.app); s.lifts.forEach(function (L) { L.ring.rir = f; }); R.setPlates(s.app.settings.plates); return s; }
+  function initial(lifts, now) {
+    return flagRir({ view: 'cards', started: true, nav: [], scr: {}, app: Screens.seed(), focus: 0, startedAt: now, dialog: null, sheet: null, toast: null, last: 'Workout started.',
+      lifts: lifts.map(function (l) { return { key: l.key, name: l.name, accessory: !!l.accessory, last: l.last, top: l.top, topWeight: l.topWeight, amrap: !!l.amrap, ring: R.initial(l) }; }) });
+  }
+  function nextUndone(s, from) {
+    for (var k = 1; k <= s.lifts.length; k++) { var i = (from + k) % s.lifts.length; if (!s.lifts[i].ring.liftDone) return i; }
+    return s.lifts.length; // the Add accessory card
+  }
+  function reduce(state, a, now) {
+    var s = clone(state), prev = state;
+    if (s.toast && now > s.toast.until) s.toast = null;
+    switch (a.type) {
+      case 'focus': s.focus = Math.max(0, Math.min(s.lifts.length, a.i)); return s;
+      case 'ringNav': { var nf = s.focus + a.dir; if (nf < 0 || nf >= s.lifts.length) return s; s.focus = nf; s.toast = null; s.last = 'Swiped to ' + s.lifts[nf].name + '.'; return s; }
+      case 'prev': s.focus = Math.max(0, s.focus - 1); return s;
+      case 'next': s.focus = Math.min(s.lifts.length, s.focus + 1); return s;
+      case 'open': if (s.focus < s.lifts.length) { s.view = 'ring'; s.last = 'Opened ' + s.lifts[s.focus].name + '.'; } else { s.sheet = 'add'; s.pick = Pickers.open(s, 'add'); } return s;
+      case 'cards': s.view = 'cards'; s.last = 'Back to the cards. ' + s.lifts[s.focus].name + ' keeps its place.'; return s;
+      case 'ring': {
+        var L = s.lifts[s.focus], was = L.ring.liftDone;
+        L.ring = R.reduce(L.ring, a.action, now);
+        s.last = L.ring.last;
+        if (L.ring.sheet === 'swap') { if (!s.pick) s.pick = { more: false, tab: null }; } else s.pick = null;
+        if (a.action.type === 'swap' && a.action.name) Pickers.recent(s.app, a.action.name);
+        if (L.ring.toast) { s.toast = { text: L.ring.toast.text, until: L.ring.toast.until, lift: s.focus }; }
+        if (!was && L.ring.liftDone) {
+          // last set completed or skipped: back to the cards, this card marked done, the next one centred
+          s.view = 'cards'; var nx = nextUndone(s, s.focus); s.focus = nx;
+          s.last = L.name + ' done. Back on the cards with ' + (nx < s.lifts.length ? s.lifts[nx].name : 'Add accessory') + ' centred.';
+        }
+        return s;
+      }
+      case 'undo': {
+        if (!s.toast) return s;
+        var Lu = s.lifts[s.toast.lift]; var wasSkip = /^Skipped the rest/.test(s.toast.text); Lu.ring = R.reduce(Lu.ring, { type: 'undo' }, now); if (wasSkip && s.view === 'cards') { s.view = 'ring'; s.focus = s.toast.lift; } s.toast = null; s.pick = null; s.last = Lu.ring.last; return s;
+      }
+      case 'dismiss': if (s.toast) { var Ld = s.lifts[s.toast.lift]; Ld.ring = R.reduce(Ld.ring, { type: 'dismiss' }, now); } s.toast = null; return s;
+      case 'endAsk': s.dialog = 'end'; return s;
+      case 'ask': s.dialog = a.dialog; return s;
+      case 'leaveRing': s.dialog = null; s.view = 'cards'; s.last = 'Back to the cards; ' + s.lifts[s.focus].name + ' saved where you left it.'; return s;
+      case 'goHome': s.dialog = null; s.nav = []; s.view = Screens.get('today') ? 'today' : 'home'; if (Screens.get(s.view) && !s.scr[s.view]) s.scr[s.view] = Screens.get(s.view).init(s.app); s.last = 'On Today. The workout stays in progress.'; return s;
+      case 'resumeWorkout': s.view = 'cards'; s.last = 'Resumed the workout.'; return s;
+      case 'closeDialog': s.dialog = null; s.sheet = null; s.pick = null; return s;
+      case 'pickMore': if (s.pick) { s.pick.more = true; s.pick.tab = Pickers.firstTab(s, 'swap'); } return s;
+      case 'pickTab': if (s.pick) s.pick.tab = a.slot; return s;
+      case 'pickBack': if (s.pick) s.pick.more = false; return s;
+      case 'finishDone': {
+        var smd = summary(s, now), doneT = s.app.today.title + ' · ' + s.app.today.lifts, doneDate = s.app.today.date;
+        Complete.commit(s, now);
+        var r1 = initial(a.lifts, now); r1.app = s.app; r1.started = false; r1.finished = false; r1.doneToday = { title: doneT, date: doneDate, sets: smd.sets, done: smd.done, skipped: smd.skipped, minutes: smd.minutes };
+        r1.view = Screens.get('today') ? 'today' : 'home'; if (Screens.get(r1.view)) r1.scr[r1.view] = Screens.get(r1.view).init(r1.app);
+        r1.last = 'Workout saved to History. Today moves on to ' + r1.app.today.title + '.'; return flagRir(r1);
+      }
+      case 'endConfirm': {
+        s.lifts.forEach(function (L) { L.ring.sets.forEach(function (x) { if (!L.ring.log[x.id]) L.ring.log[x.id] = { weight: x.weight, reps: x.reps, status: 'skipped' }; }); L.ring.liftDone = true; });
+        s.dialog = null; s.view = 'complete'; s.endedAt = now; s.finished = true; s.last = 'Workout ended; sets not done are marked skipped.'; return s;
+      }
+      case 'addAccessory': {
+        var acc = { key: 'acc' + now, name: a.name, accessory: true, equipment: a.eq, last: 'new', top: '3 × ' + a.reps + '–' + a.repsMax, topWeight: a.weight,
+          sets: [1, 2, 3].map(function (n) { return { kind: 'work', label: 'Set ' + n, group: a.name.toUpperCase(), weight: a.weight, reps: a.reps, repsMax: a.repsMax, plates: a.eq === 'pulley' ? R.solve(a.weight, true).plates : [] }; }) };
+        s.lifts.push({ key: acc.key, name: acc.name, accessory: true, last: '—', top: acc.top, topWeight: a.weight, amrap: false, ring: R.initial(acc) });
+        Pickers.recent(s.app, a.name); s.pick = null;
+        s.focus = s.lifts.length - 1; s.sheet = null; s.last = 'Added ' + a.name + ' as a card before Add accessory.'; return s;
+      }
+      case 'restart': { var keep = s.app, r0 = initial(a.lifts, now); r0.app = keep; return flagRir(r0); }
+      /* ---------- screens (src/screens/*.js) ---------- */
+      case 'tab': if (!Screens.get(a.to)) return s; s.nav = []; s.dialog = null; s.sheet = null; s.view = a.to; if (!s.scr[a.to]) s.scr[a.to] = Screens.get(a.to).init(s.app); s.last = 'Tab: ' + a.to + '.'; return s;
+      case 'go': if (!Screens.get(a.to)) return s; s.nav.push(s.view); s.view = a.to; s.scr[a.to] = Screens.get(a.to).init(s.app, a.arg); s.last = 'Opened ' + a.to + (a.arg ? ' (' + a.arg + ')' : '') + '.'; return s;
+      case 'pop': s.dialog = null; s.view = s.nav.pop() || (Screens.get('today') ? 'today' : 'home'); if (Screens.get(s.view) && !s.scr[s.view]) s.scr[s.view] = Screens.get(s.view).init(s.app); s.last = 'Back to ' + s.view + '.'; return s;
+      case 'scr': { var nm = a.screen || s.view, def = Screens.get(nm); if (!def) return s; if (!s.scr[nm]) s.scr[nm] = def.init(s.app); s.dialog = null;
+        def.reduce(s.scr[nm], s.app, a.a, { now: now, ses: s }); if (nm === 'settings') R.setPlates(s.app.settings.plates); return s; }
+      case 'askS': s.dialog = 'S:' + a.dialog; s.dialogArg = a.arg; return s;
+      case 'startWorkout': R.setRest(s.app.settings.rest); R.setPlates(s.app.settings.plates); s.doneToday = null; s.started = true; s.startedAt = now; s.nav = []; s.view = 'cards'; s.last = 'Workout started.'; return s;
+      default: return s;
+    }
+  }
+  function summary(s, now) {
+    var sets = 0, done = 0, skipped = 0;
+    s.lifts.forEach(function (L) { L.ring.sets.forEach(function (x) { if (isWarm(x)) return; sets++; var lg = L.ring.log[x.id]; if (lg) { if (lg.status === 'skipped') skipped++; else done++; } }); });
+    return { sets: sets, done: done, skipped: skipped, minutes: Math.max(1, Math.round(((s.endedAt || now) - s.startedAt) / 60000)) };
+  }
+  return { initial: initial, reduce: reduce, summary: summary };
+})();
+</script>
+
+<script>
+/* ===================================================================================
+   Throwaway page: cards + ring screens rendered with the ezgym design-system components.
+   =================================================================================== */
+(function () {
+  var EZ = window.EZ, R = RingLogic, S = SessionLogic, app = document.getElementById('app');
+  var opt = { layout: 'auto', weight: true, band: !matchMedia('(pointer: coarse)').matches };
+  var ses;
+  function now() { return Date.now(); }
+  function mmss(t) { return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
+  function fmtW(w) { return String(Math.round(w * 100) / 100); }
+  function lifts() { return JSON.parse(JSON.stringify(window.LIFTS)); }
+  var bootAt = (location.search.match(/at=(\w+)/) || [])[1];
+  function reset() {
+    ses = S.initial(lifts(), now());
+    var first = bootAt || (Screens.get('today') ? 'today' : 'cards');
+    if (first !== 'cards' && first !== 'ring' && Screens.get(first)) { ses.started = false; ses.view = first; ses.scr[first] = Screens.get(first).init(ses.app); }
+    render();
+  }
+  function act(a) { ses = S.reduce(ses, a, now()); render(); }
+  function ring(a) { act({ type: 'ring', action: a }); }
+  function layout() { return opt.layout !== 'auto' ? opt.layout : (window.innerHeight < 700 ? 'cover' : 'open'); }
+  function A(name, inner, extra) { return '<div data-a="' + name + '"' + (extra || '') + '>' + inner + '</div>'; }
+  function L() { return ses.lifts[Math.min(ses.focus, ses.lifts.length - 1)]; }
+
+
+  /* ---------- ring screen (from the ring prototype) ---------- */
+  function actions(st, v, cover) {
+    var sz = cover ? 'cover' : null, ed = st.editing;
+    function slot(name, btn, on) { return A(name, btn, on ? '' : ' class="dis"'); }
+    var paused = st.rest && st.rest.pausedAt;
+    var out = [
+      paused ? slot('resume', EZ.IconButton({ icon: 'play', label: 'Resume', active: true, size: sz }), true) : slot('pause', EZ.IconButton({ icon: 'pause', label: 'Pause', size: sz }), !!st.rest),
+      slot('skip', EZ.IconButton({ icon: 'skip', label: 'Skip', size: sz }), v.set.kind !== 'aux'),
+      slot('skipWarmups', EZ.IconButton({ icon: 'skip', label: 'Skip warm-ups', size: sz }), !ed && v.warmupsLeft),
+      slot('addSet', EZ.IconButton({ icon: 'plus', label: '+ Set', size: sz }), !ed),
+      slot('deleteAux', EZ.IconButton({ icon: 'close', label: 'Delete set', tone: 'red', size: sz }), v.set.kind === 'aux'),
+      slot('openSwap', EZ.IconButton({ icon: 'swap', label: 'Swap', size: sz }), !!v.set.swappable)
+    ];
+    return out.filter(Boolean);
+  }
+  function centre(st, v, cover) {
+    var s = v.set, d = v.draft;
+    if (v.rest && !st.editing) {
+      return EZ.TimerDisplay({ elapsed: mmss(v.rest.elapsed), target: mmss(v.rest.target), over: mmss(Math.max(0, v.rest.elapsed - v.rest.target)), state: v.rest.paused ? 'paused' : v.rest.over ? 'over' : 'resting' }) +
+        '<span class="caps" style="color:var(--ink-3)">Next · ' + s.label + '</span><span class="ez-num ' + (cover ? 'num-sm' : 'num-md') + '" style="color:var(--ink)">' + (s.bodyweight ? 'BW' : fmtW(d.weight)) + ' × ' + d.reps + (v.amrap && d.reps === s.reps ? '+' : '') + '</span>' + (v.amrap && st.rir ? '<span class="caps" style="color:var(--amrap)">AMRAP @ 2 RIR</span>' : '');
+    }
+    var rir = v.amrap && st.rir ? ' @ 2 RIR' : '';
+    var lbl = ((st.editing ? 'Editing ' : cover && !rir ? st.lift + ' · ' : '') + (v.amrap ? s.label + ' · AMRAP' + rir : s.label)).toUpperCase();
+    var restTick = st.editing && v.rest ? '<span class="meta rest-tick" style="color:var(--ink-3)">Rest <b class="ez-num" style="color:var(--ink-2)">' + mmss(v.rest.elapsed) + '</b>' + (v.rest.paused ? ' · paused' : '') + '</span>' : '';
+    var reps = v.amrap ? (d.reps === s.reps ? d.reps + '+' : d.reps) : s.repsMax ? d.reps + '<span style="font-size:.5em;color:var(--ink-3)"> /' + s.reps + '–' + s.repsMax + '</span>' : d.reps;
+    var rc = v.missed ? 'var(--red)' : v.amrap ? 'var(--amrap)' : 'var(--ink)';
+    return '<span class="caps" style="color:' + (st.editing ? 'var(--ink)' : v.amrap ? 'var(--amrap)' : 'var(--ink-3)') + '">' + lbl + '</span>' +
+      '<span class="ez-num ' + (cover ? 'num-xl' : 'num-hero') + '">' + (s.bodyweight ? 'BW' : fmtW(d.weight)) + '</span>' +
+      '<span style="display:flex;align-items:baseline;gap:6px"><span class="meta" style="color:var(--ink-3)">' + (s.bodyweight ? '' : 'lb ') + '×</span><span class="ez-num ' + (cover ? 'num-md' : 'num-lg') + '" style="color:' + rc + '">' + reps + '</span></span>' +
+      (v.amrap && !cover ? '<span class="caps" style="color:' + (v.missed ? 'var(--red)' : 'var(--amrap)') + '">' + (v.missed ? 'missed' : 'beat ' + s.beat) + '</span>' : '') + restTick;
+  }
+  function repsStepper(v, size) {
+    var s = v.set;
+    return A('reps', EZ.Stepper({ kind: v.amrap ? 'amrap' : 'reps', size: size, value: v.draft.reps, min: s.reps, target: s.beat, unit: s.repsMax ? 'reps · ' + s.reps + '–' + s.repsMax : 'reps', step: 1, label: 'Reps' }), ' data-field="reps"');
+  }
+  function weightStepper(st, v) { return A('weight', EZ.Stepper({ kind: 'weight', size: 'compact', value: fmtW(v.draft.weight), unit: v.set.dumbbell ? 'lb / hand' : 'lb', step: v.set.swappable ? 2.5 : st.step, label: 'Weight' }), ' data-field="weight"'); }
+  function platePanel(v, cover) {
+    var s = v.set;
+    if (s.bodyweight) return '<span class="caps" style="color:var(--ink-3)">Bodyweight</span><span class="label">' + s.name + '</span>';
+    if (s.dumbbell) return '<div style="--ez-pb-scale:' + (cover ? .7 : 1) + '">' + EZ.PowerBlock({ weight: v.draft.weight, caption: !cover }) + '</div>' +
+      (cover ? '<span class="meta" style="color:var(--ink-2)">' + pbWords(v.draft.weight) + '</span>' : '');
+    if (cover) {
+      return '<span class="caps" style="color:var(--ink-3)">' + (s.pulley ? 'Pulley · per side' : 'Per side') + '</span>' + EZ.PlateList({ plates: v.plates, size: 'lg', empty: 'Empty bar' });
+    }
+    var fit = fitPlates(s), cap = s.pulley ? 'Pulley · per side' : 'On the bar · per side';
+    var hb = EZ.HalfBar({ plates: v.plates, fitTo: fit, variant: s.pulley ? 'pulley' : 'bar', width: 379, height: 152, caption: false });
+    return '<div style="display:flex;flex-direction:column;gap:2px;width:100%"><span class="caps" style="color:var(--ink-3)">' + cap + '</span>' + hb + '</div>';
+  }
+  /* the heaviest per-side load among this lift's sets of the same kind, so plate scale stays put between sets */
+  function fitPlates(s) {
+    var best = [], sum = function (l) { return l.reduce(function (a, b) { return a + b; }, 0); };
+    L().ring.sets.forEach(function (x) { if (x.plates && !x.dumbbell && !x.bodyweight && !!x.pulley === !!s.pulley && sum(x.plates) > sum(best)) best = x.plates; });
+    return best;
+  }
+  function pbWords(w) { var sp = EZ.pbSplit(w); var n = ['Handle only', 'Black pin', 'White pin', 'Purple pin', 'Green pin', 'Yellow pin', 'Blue pin', 'Red pin', 'Black pin'][sp.band]; return n + (sp.adders ? ' + ' + sp.adders + ' adder' + (sp.adders > 1 ? 's' : '') : ''); }
+
+  function renderRing(cover) {
+    var Lf = L(), st = Lf.ring, v = R.view(st, now()), s = v.set, h = '';
+    var sub = st.editing ? 'Correcting a logged set' : st.rest ? 'Resting · next ' + s.label : s.label;
+    var rg = EZ.SetRing({ sets: v.ring, id: 'p', label: st.lift });
+    h += '<div class="abs" data-swipe="ring" style="inset:0"><div class="abs" data-swipe-track data-x="0" style="inset:0">';
+    if (!cover) {
+      h += '<header class="abs" style="left:16px;right:16px;top:12px;height:56px;display:flex;align-items:center;gap:12px">' + A('cards', EZ.Button({ label: 'Cards', icon: 'back', variant: 'secondary' })) +
+        '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="heading">' + st.lift + '</span><span class="meta" style="color:var(--ink-3)">' + sub + '</span></div>' +
+        (st.editing ? A('cancelEdit', EZ.Button({ label: 'Cancel', variant: 'ghost' })) : '<span class="ez-num num-sm" style="color:var(--ink-2)">' + v.count + '</span>') + '</header>';
+      h += '<div class="abs" style="left:16px;top:76px;width:379px;height:379px">' + rg + '<div class="abs" style="inset:21%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center">' + centre(st, v, false) + '</div></div>';
+      var showW = opt.weight || st.editing;
+      h += '<div class="abs" style="left:16px;right:16px;top:467px;display:flex;flex-direction:column;gap:8px">' + (showW ? weightStepper(st, v) : '') + repsStepper(v, 'compact') + '</div>';
+      h += '<div class="abs" style="left:16px;right:16px;top:' + (showW ? 600 : 536) + 'px;height:160px;display:flex;align-items:center">' + platePanel(v, false) + '</div>';
+      h += '<div class="abs acts" style="left:8px;right:8px;top:766px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;align-items:start">' + actions(st, v, false).join('') + '</div>';
+      h += '<div class="abs" style="left:16px;right:16px;bottom:24px;display:flex;gap:12px">' + A('back', EZ.Button({ label: 'Back', icon: 'back', variant: 'secondary', size: 'lg' }), st.cur === 0 ? ' class="dis"' : '') +
+        A('complete', EZ.Button({ label: st.editing ? 'Save set' : 'Complete set', icon: 'check', variant: 'primary', size: 'lg', block: true }), ' style="flex:1;display:flex"') + '</div>';
+      h += '</div></div>';
+    } else {
+      h += '<div class="abs" style="left:6px;top:6px;width:300px;height:300px">' + rg + '<div class="abs" style="inset:22%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center">' + centre(st, v, true) + '</div></div>';
+      h += '<div class="abs acts" style="left:312px;right:6px;top:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:4px;column-gap:6px">' + actions(st, v, true).join('') + '</div>';
+      if (st.editing) {
+        h += '<div class="abs edit2" style="left:8px;right:8px;top:318px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">' + weightStepper(st, v) + repsStepper(v, 'compact') + '</div>';
+      } else {
+        h += '<div class="abs" style="left:12px;width:216px;top:318px">' + repsStepper(v, 'cover') + '</div>';
+        h += '<div class="abs acts" style="left:236px;width:72px;top:312px">' + A('cards', EZ.IconButton({ icon: 'back', label: 'Cards', size: 'cover' })) + '</div>';
+        h += '<div class="abs" style="left:316px;right:8px;top:308px;display:flex;flex-direction:column;gap:4px">' + platePanel(v, true) + '</div>';
+      }
+      h += '</div></div>';
+      h += '<div class="abs band' + (ses.dialog || st.sheet ? ' dis' : '') + '" style="left:12px;top:421px;width:194px;height:132px;display:flex;gap:8px">' + A('complete', EZ.Button({ label: st.editing ? 'Save' : 'Done', icon: 'check', variant: 'primary', size: 'cover' }), ' style="flex:1"') +
+        (st.editing ? A('cancelEdit', EZ.Button({ label: 'Cancel', icon: 'close', variant: 'secondary', size: 'cover' }), ' style="width:72px"') : A('back', EZ.Button({ label: 'Back', icon: 'back', variant: 'secondary', size: 'cover' }), ' style="width:72px"' + (st.cur === 0 ? ' class="dis"' : ''))) + '</div>';
+    }
+    if (st.sheet === 'swap') h += Pickers.render(ses, 'swap', cover);
+    return h;
+  }
+
+  /* ---------- cards screen ---------- */
+  function cardProps(Lf) {
+    var v = R.view(Lf.ring, now()), st = Lf.ring;
+    var sets = v.ring.map(function (x, i) { var y = Object.assign({}, x); if (y.state === 'current' && !st.log[st.sets[i].id]) y.state = st.cur === i && Object.keys(st.log).length ? 'current' : 'todo'; return y; });
+    var p = { name: Lf.name, sets: sets, topWeight: Lf.topWeight, top: Lf.top, topAmrap: Lf.amrap, last: Lf.last };
+    if (st.liftDone) {
+      p.done = true; var am = st.sets.filter(function (x) { return x.kind === 'amrap'; })[0], lg = am && st.log[am.id];
+      if (lg && lg.status !== 'skipped') { p.result = fmtW(lg.weight) + ' × ' + lg.reps; p.resultTone = lg.reps > am.beat ? 'green' : lg.status === 'missed' ? 'red' : null; }
+      else { var wk = st.sets.filter(function (x) { return x.kind !== 'bar' && x.kind !== 'warmup'; }), n = wk.filter(function (x) { return st.log[x.id] && st.log[x.id].status !== 'skipped'; }).length; p.result = n + ' of ' + wk.length + ' sets'; }
+    }
+    return p;
+  }
+  /* ---------- card designs ---------- */
+  function cardHead(Lf, p) {
+    return '<header class="ez-card__head"><h3 class="title">' + Lf.name + '</h3>' + (p.done ? '<span class="ez-card__done">' + EZ.icon('check', 22) + 'Done</span>' : '<span class="meta ez-card__count">' + p.sets.filter(function (x) { return !warm(x) && isDone(x); }).length + ' / ' + p.sets.filter(function (x) { return !warm(x); }).length + '</span>') + '</header>';
+  }
+  function facts(p, small, last) {
+    var td = p.done && !last;
+    var cls = small ? 'num-sm' : 'num-md';
+    return '<dl class="ez-card__facts"><div><dt class="caps">Top set</dt><dd class="ez-num ' + cls + (p.topAmrap ? ' is-amrap' : '') + '">' + p.top + '</dd></div><div><dt class="caps">' + (td ? 'Today' : 'Last time') + '</dt><dd class="ez-num ' + cls + (td && p.resultTone ? ' is-' + p.resultTone : '') + '">' + (td ? p.result : p.last) + '</dd></div></dl>';
+  }
+  function nextText(Lf, cover) { var nl = nextLine(Lf); if (!nl) return '—'; return cover ? nl.text.replace(' lb / hand', ' lb').replace('Bodyweight', 'BW') : nl.text; }
+  function warm(x) { return x.kind === 'bar' || x.kind === 'warmup'; }
+  function isDone(x) { return x.state === 'done' || x.state === 'skipped' || x.state === 'missed'; }
+  function cardHtml(Lf, cover) {
+    var p = cardProps(Lf), cls = 'ez-card' + (p.done ? ' is-done' : '');
+    var resClr = p.done && p.resultTone === 'green' ? 'var(--green)' : 'var(--ink)';
+    var nl = nextLine(Lf), nextLab = nl ? nl.label.split(' · ')[0] : '';
+    {
+      var big = '<div class="caps" style="color:var(--ink-3)">' + (p.done ? 'Today' : nextLab) + '</div><div class="ez-num ' + (cover ? 'num-md' : 'num-lg') + '" style="color:' + resClr + ';white-space:nowrap">' + (p.done ? p.result : nextText(Lf, cover)) + '</div>';
+      if (cover) {
+        return '<article class="' + cls + '">' + cardHead(Lf, p) +
+          '<div style="display:flex;align-items:center;gap:12px;flex:1;min-height:0"><div style="width:172px;flex:none">' + EZ.SetRing({ sets: p.sets, id: 'c' + Lf.key, labels: false }) + '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div>' + big + '</div><div style="display:flex;flex-direction:column;gap:6px"><div><div class="caps" style="color:var(--ink-3);white-space:nowrap">Top set</div><div class="ez-num num-sm' + (p.topAmrap ? ' is-amrap' : '') + '" style="color:' + (p.topAmrap ? 'var(--amrap)' : 'var(--ink-2)') + '">' + p.top + '</div></div><div><div class="caps" style="color:var(--ink-3)">Last</div><div class="ez-num num-sm" style="color:var(--ink-2);white-space:nowrap">' + p.last + '</div></div></div></div></div></article>';
+      }
+      return '<article class="' + cls + '">' + cardHead(Lf, p) +
+        '<div class="ring-wrap">' + EZ.SetRing({ sets: p.sets, id: 'c' + Lf.key, labels: false, centre: '<div style="display:flex;flex-direction:column;align-items:center;gap:4px">' + big + '</div>' }) + '</div>' + facts(p, false, true) + '</article>';
+    }
+  }
+  function nextLine(Lf) {
+    var st = Lf.ring; if (st.liftDone) return null;
+    var s = st.sets[st.cur], started = Object.keys(st.log).length > 0;
+    return { label: (started ? 'Next set · ' : 'First set · ') + s.label, text: (s.bodyweight ? 'Bodyweight' : fmtW(s.weight) + (s.dumbbell ? ' lb / hand' : '')) + ' × ' + s.reps + (s.kind === 'amrap' ? '+' : ''), plates: s.dumbbell || s.bodyweight ? null : s.plates, pb: s.dumbbell ? pbWords(s.weight) : null };
+  }
+  function renderCards(cover) {
+    var sm = S.summary(ses, now()), h = '', n = ses.lifts.length, W = cover ? 348 : 323, G = cover ? 10 : 12;
+    var cards = ses.lifts.map(function (Lf, i) { return '<div class="dcard" data-i="' + i + '" style="width:' + W + 'px">' + cardHtml(Lf, cover) + '</div>'; }).join('') +
+      '<div class="dcard" data-i="' + n + '" style="width:' + W + 'px">' + EZ.LiftCard({ kind: 'add' }) + '</div>';
+    var left = cover ? 66 : 44, x = left - ses.focus * (W + G);
+    var dots = '<div style="display:flex;gap:10px;justify-content:center" aria-hidden="true">' + ses.lifts.concat([0]).map(function (_, i) { return '<span style="width:' + (i === ses.focus ? 24 : 8) + 'px;height:8px;border-radius:999px;background:' + (i === ses.focus ? 'var(--ink)' : 'var(--line-strong)') + '"></span>'; }).join('') + '</div>';
+    var F = ses.focus < n ? ses.lifts[ses.focus] : null, nl = F ? nextLine(F) : null;
+    var primary = !F ? 'Add accessory' : F.ring.liftDone ? 'Open ' + F.name : Object.keys(F.ring.log).length ? 'Continue ' + F.name : 'Start ' + F.name;
+    if (!cover) {
+      h += '<header class="abs" style="left:16px;right:16px;top:16px;display:flex;align-items:center;gap:12px"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><h1 class="title" style="margin:0">Session A</h1>' +
+        '<span class="meta" style="color:var(--ink-3)">Leader 1, week 1 · ' + (sm.done + sm.skipped) + ' of ' + sm.sets + ' sets</span></div>' + A('endAsk', EZ.Button({ label: 'End workout', variant: 'ghost' })) + '</header>';
+      h += '<div class="abs deck" data-swipe="deck" style="top:100px;left:0;right:0;height:540px"><div class="track" data-swipe-track data-x="' + x + '" style="transform:translateX(' + x + 'px)">' + cards + '</div></div>';
+      h += '<nav class="abs" style="left:16px;right:16px;top:656px;display:flex;align-items:center;justify-content:space-between">' + A('prev', EZ.Button({ label: '', icon: 'back', variant: 'secondary' }), ses.focus === 0 ? ' class="dis"' : '') + dots + A('next', EZ.Button({ label: '', icon: 'next', variant: 'secondary' }), ses.focus === n ? ' class="dis"' : '') + '</nav>';
+      if (nl) h += '<section class="abs" style="left:16px;right:16px;top:732px;display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:var(--radius-l);box-shadow:inset 0 0 0 1px var(--line)"><span class="caps" style="color:var(--ink-3)">' + nl.label + '</span>' +
+        '<span style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="ez-num num-md">' + nl.text + '</span>' + (nl.plates ? EZ.PlateList({ plates: nl.plates }) : nl.pb ? '<span class="meta" style="color:var(--ink-2)">' + nl.pb + '</span>' : '') + '</span></section>';
+      else if (F) h += '<section class="abs" style="left:16px;right:16px;top:732px"><span class="label" style="color:var(--green)">' + F.name + ' is done.</span></section>';
+      else h += '<section class="abs" style="left:16px;right:16px;top:732px;display:flex;flex-direction:column;gap:4px"><span class="caps" style="color:var(--ink-3)">Not trained today</span><span class="label">' + Pickers.untrained(ses).join(' · ') + '</span></section>';
+      h += '<div class="abs" style="left:16px;right:16px;bottom:24px">' + A(F ? 'open' : 'open', EZ.Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', size: 'lg', block: true })) + '</div>';
+    } else {
+      h += '<header class="abs" style="left:12px;right:16px;top:8px;display:flex;align-items:center;gap:12px"><div class="endc">' + A('endAsk', EZ.Button({ label: 'End workout', variant: 'ghost' })) + '</div>' +
+        '<div style="flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="heading">Session A · ' + (sm.done + sm.skipped) + '/' + sm.sets + '</span>' + dots + '</div></header>';
+      h += '<div class="abs deck" data-swipe="deck" style="top:88px;left:0;right:0;height:240px"><div class="track" data-swipe-track data-x="' + x + '" style="transform:translateX(' + x + 'px)">' + cards + '</div>' +
+        '<div class="abs arrow" style="left:2px;top:60px">' + A('prev', EZ.Button({ label: '', icon: 'back', variant: 'secondary' }), ses.focus === 0 ? ' class="dis"' : '') + '</div>' +
+        '<div class="abs arrow" style="right:2px;top:60px">' + A('next', EZ.Button({ label: '', icon: 'next', variant: 'secondary' }), ses.focus === n ? ' class="dis"' : '') + '</div></div>';
+      h += '<div class="abs cvbtn" style="left:86px;width:308px;top:334px">' + A('open', EZ.Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', block: true })) + '</div>';
+      if (opt.band) h += EZ.CoverBand({ zone: false });
+    }
+    if (ses.sheet === 'add') h += Pickers.render(ses, 'add', cover);
+    return h;
+  }
+
+  var DIALOGS = {
+    end: function (sm) { return ['End workout?', (sm.sets - sm.done - sm.skipped) + ' sets not done yet are marked skipped. The summary comes next.', 'endConfirm', 'End workout', 'Keep going']; },
+    leaveRing: function () { var F = ses.lifts[ses.focus], n = Object.keys(F.ring.log).length; return ['Back to the cards?', F.name + ' is saved where you left it (' + n + ' of ' + F.ring.sets.length + ' sets)' + (F.ring.rest ? ' and the rest timer keeps running.' : '.'), 'leaveRing', 'Back to cards', 'Stay on ' + F.name]; },
+    leaveWorkout: function (sm) { return ['Leave the workout?', 'It stays in progress (' + (sm.done + sm.skipped) + ' of ' + sm.sets + ' sets). Today shows Resume.', 'goHome', 'Go to Today', 'Keep going']; },
+    leaveComplete: function () { return ['Save the workout?', 'Done saves it to History and moves Today on to the next session.', 'finishDone', 'Done', 'Stay on the summary']; },
+    exitApp: function () { return ['Close ezgym?', (ses.finished || !ses.started) ? 'Nothing is in progress.' : 'Your workout stays in progress and resumes next time.', 'exitApp', 'Close', 'Stay']; }
+  };
+  function renderDialog(cover) {
+    if (ses.dialog && ses.dialog.indexOf('S:') === 0) {
+      var fn = Screens.getDialog(ses.dialog.slice(2)); if (!fn) return '';
+      var sd = fn(ses.app, ses, ses.dialogArg);
+      return '<div class="abs" style="inset:0;z-index:60' + (cover ? ';bottom:156px' : '') + '">' + A('closeDialog', '<div class="ez-scrim"></div>') +
+        '<section class="ez-dialog" role="alertdialog"><h2 class="heading">' + sd.title + '</h2><p class="body">' + sd.body + '</p><div class="ez-dialog__acts">' +
+        '<div data-ok="1">' + EZ.Button({ label: sd.okLabel, variant: sd.danger ? 'destructive' : 'primary', block: true }) + '</div>' + A('closeDialog', EZ.Button({ label: sd.cancelLabel || 'Cancel', variant: 'secondary', block: true })) + '</div></section></div>';
+    }
+    if (!ses.dialog || !DIALOGS[ses.dialog]) return '';
+    var d = DIALOGS[ses.dialog](S.summary(ses, now()));
+    return '<div class="abs" style="inset:0;z-index:60' + (cover ? ';bottom:156px' : '') + '">' + A('closeDialog', '<div class="ez-scrim"></div>') +
+      '<section class="ez-dialog" role="alertdialog"><h2 class="heading">' + d[0] + '</h2><p class="body">' + d[1] + '</p><div class="ez-dialog__acts">' +
+      A(d[2], EZ.Button({ label: d[3], variant: 'primary', block: true })) + A('closeDialog', EZ.Button({ label: d[4], variant: 'secondary', block: true })) + '</div></section></div>';
+  }
+  function renderHome(cover) {
+    var sm = S.summary(ses, now()), live = ses.started && !ses.finished;
+    return '<div class="abs" style="left:16px;right:16px;top:' + (cover ? 10 : 24) + 'px;display:flex;flex-direction:column;gap:16px"><h1 class="title" style="margin:0">Today</h1>' +
+      '<section style="display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--radius-l);background:var(--surface-1)"><span class="caps" style="color:' + (live ? 'var(--ink)' : 'var(--ink-3)') + '">' + (live ? 'In progress · ' + (sm.done + sm.skipped) + ' of ' + sm.sets + ' sets' : 'Done for today') + '</span>' +
+      '<span class="title">Session A</span><span class="meta" style="color:var(--ink-2)">Squat + Bench · Leader 1, week 1</span>' +
+      (live ? '<div class="' + (cover ? 'cvbtn' : '') + '">' + A('resumeWorkout', EZ.Button({ label: 'Resume workout', icon: 'play', variant: 'primary', size: cover ? null : 'lg', block: true })) + '</div>' : '') + '</section>' +
+      '<p class="meta" style="margin:0;color:var(--ink-3)">The rest of Today, History and Program come in the next prototype. This is the root screen: Android back here asks before closing.</p></div>' + (cover && opt.band ? EZ.CoverBand({ zone: false }) : '');
+  }
+  function renderToast(cover) {
+    if (!ses.toast || now() > ses.toast.until) return '';
+    return '<div class="abs" style="z-index:45;' + (cover ? 'left:6px;width:300px;top:6px' : 'left:12px;right:12px;top:10px') + '">' + A('toast', EZ.Toast({ text: ses.toast.text, action: 'Undo', size: 'slim', left: Math.max(0, (ses.toast.until - now()) / 8000) })) + '</div>';
+  }
+
+  function ctx(cover) { return { ses: ses, now: now(), cover: cover, EZ: EZ, A: A, fmtW: fmtW, mmss: mmss, summary: S.summary(ses, now()), band: opt.band }; }
+  function tabBar(active, cover) {
+    var order = ['today', 'history', 'program'], k = 0;
+    var tb = EZ.TabBar({ active: active }).replace(/<button type="button" class="ez-tab/g, function () { return '<button type="button" data-tab="' + order[k++] + '" class="ez-tab'; });
+    return '<div class="abs" style="left:0;right:0;z-index:20;' + (cover ? 'top:337px' : 'bottom:0') + '">' + tb + '</div>';
+  }
+  function renderScreen(def, cover) {
+    var nm = ses.view; if (!ses.scr[nm]) ses.scr[nm] = def.init(ses.app);
+    var h = def.render(ses.scr[nm], ses.app, cover, ctx(cover));
+    if (def.tab && !ses.nav.length) h += tabBar(def.tab, cover);
+    if (cover && opt.band) h += EZ.CoverBand({ zone: false });
+    return h;
+  }
+  function render() {
+    var cover = layout() === 'cover', h;
+    app.className = cover ? 'cover' : 'open';
+    var sdef = Screens.get(ses.view);
+    h = sdef ? renderScreen(sdef, cover) : ses.view === 'ring' ? renderRing(cover) : ses.view === 'home' ? renderHome(cover) : renderCards(cover);
+    if (cover && ses.view === 'ring' && opt.band) h += EZ.CoverBand({ zone: false });
+    if (ses.started && !ses.finished && (ses.view === 'ring' || ses.view === 'cards')) keepAwake();
+    var ks = app.querySelector('[data-keep-scroll]'), kt = ks ? ks.scrollTop : 0;   // screens may mark one scroller to keep its place across renders
+    app.innerHTML = h + renderToast(cover) + renderDialog(cover);
+    ks = app.querySelector('[data-keep-scroll]'); if (ks && kt) ks.scrollTop = kt;
+    Pickers.after(app);
+    renderDrawer();
+  }
+
+  /* ---------- input ---------- */
+  var RING_ACTS = ['complete', 'back', 'skip', 'skipWarmups', 'addSet', 'deleteAux', 'pause', 'resume', 'openSwap', 'cancelEdit'];
+  app.addEventListener('click', function (e) {
+    var hk = e.target.closest('[data-tab],[data-go],[data-s],[data-ask],[data-ok]');
+    if (hk) {
+      var d = hk.dataset;
+      if (d.ok) { var fn = Screens.getDialog(ses.dialog.slice(2)), okA = fn(ses.app, ses, ses.dialogArg).ok; return act(okA.type ? okA : { type: 'closeDialog' }); }
+      if (d.tab) return act({ type: 'tab', to: d.tab });
+      if (d.go) return act({ type: 'go', to: d.go, arg: d.arg });
+      if (d.ask) return act({ type: 'askS', dialog: d.ask, arg: d.arg });
+      var sa = {}; Object.keys(d).forEach(function (k) { if (k !== 's') sa[k] = d[k]; }); sa.type = d.s;
+      var sb = e.target.closest('.ez-step__btn'); if (sb && hk.contains(sb)) sa.dir = sb === hk.querySelectorAll('.ez-step__btn')[0] ? -1 : 1; else if (hk.querySelector('.ez-step__btn')) return;
+      return act({ type: 'scr', a: sa });
+    }
+    var el = e.target.closest('[data-a]');
+    if (el && el.getAttribute('data-a') === 'toast') { return e.target.closest('.ez-toast__x') ? act({ type: 'dismiss' }) : e.target.closest('.ez-toast__act') ? act({ type: 'undo' }) : null; }
+    if (ses.view === 'ring') {
+      var ringEl = e.target.closest('.ez-ring');
+      if (ringEl && !el && !L().ring.sheet) {
+        var g = e.target.closest('.ez-ring-set'), best = null, bd = 1e9;
+        if (!g) ringEl.querySelectorAll('.ez-ring-set').forEach(function (x) { var r = x.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY); if (d < bd) { bd = d; best = x; } });
+        g = g || (bd < 44 ? best : null); if (g) return ring({ type: 'open', i: +g.getAttribute('data-i') });
+      }
+      if (L().ring.sheet && (e.target.classList.contains('ez-scrim') || e.target.closest('.ez-sheet__head .ez-ibtn'))) return ring({ type: 'closeSwap' });
+    }
+    if (ses.dialog && e.target.classList.contains('ez-scrim')) return act({ type: 'closeDialog' });
+    if (ses.view === 'cards' && ses.sheet && (e.target.classList.contains('ez-scrim') || e.target.closest('.ez-sheet__head .ez-ibtn'))) return act({ type: 'closeDialog' });
+    if (ses.view === 'cards' && !el) { var c = e.target.closest('.dcard'); if (c) { var i = +c.dataset.i; return i === ses.focus ? act({ type: 'open' }) : act({ type: 'focus', i: i }); } }
+    if (!el) return;
+    var a = el.getAttribute('data-a');
+    if (a === 'weight' || a === 'reps') { var b = e.target.closest('.ez-step__btn'); if (!b) return; return ring({ type: 'step', field: a, dir: b === el.querySelectorAll('.ez-step__btn')[0] ? -1 : 1 }); }
+    if (a === 'swap') return ring({ type: 'swap', name: el.dataset.name, weight: +el.dataset.w, eq: el.dataset.eq, reps: +el.dataset.r, repsMax: +el.dataset.rm });
+    if (a === 'pickTab') return act({ type: 'pickTab', slot: el.dataset.slot });
+    if (a === 'finishDone') return act({ type: 'finishDone', lifts: lifts() });
+    if (a === 'add') return act({ type: 'addAccessory', name: el.dataset.name, weight: +el.dataset.w, eq: el.dataset.eq, reps: +el.dataset.r, repsMax: +el.dataset.rm });
+    if (a === 'exitApp') { leaving = true; return history.go(-2); }
+    if (RING_ACTS.indexOf(a) >= 0) return ring({ type: a });
+    act({ type: a });
+  });
+  // swipes (src/screens/_swipe.js): the card deck and the ring screen's lift-to-lift swipe
+  Swipe.attach(app, {
+    deck: { enabled: function () { return ses.view === 'cards' && !ses.dialog && !ses.sheet; }, index: function () { return ses.focus; }, count: function () { return ses.lifts.length + 1; },
+            step: function () { return (app.classList.contains('cover') ? 348 : 323) + (app.classList.contains('cover') ? 10 : 12); }, commit: function (dir) { act({ type: dir > 0 ? 'next' : 'prev' }); } },
+    ring: { enabled: function () { return ses.view === 'ring' && !ses.dialog && !L().ring.sheet; }, exclude: '.ez-step,.band,.acts', index: function () { return ses.focus; }, count: function () { return ses.lifts.length; },
+            step: function (el) { return el.clientWidth; }, commit: function (dir) { act({ type: 'ringNav', dir: dir }); } }
+  });
+
+  /* ---------- demo drawer (prototype chrome) ---------- */
+  var drawer = document.getElementById('drawer'), tab = document.getElementById('tab');
+  tab.onclick = function () { drawer.hidden = !drawer.hidden; tab.textContent = drawer.hidden ? 'PROTOTYPE ▾' : 'CLOSE ▴'; renderDrawer(true); };
+  function fastLift(i, upTo) { var t = now(); ses = JSON.parse(JSON.stringify(ses)); var Lf = ses.lifts[i]; while (!Lf.ring.liftDone && R.firstOpen(Lf.ring) >= 0 && R.firstOpen(Lf.ring) < upTo) { Lf.ring = R.reduce(Lf.ring, { type: 'complete' }, t); } if (R.firstOpen(Lf.ring) < 0) Lf.ring.liftDone = true; }
+  var WALKS = [
+    { name: 'Squat to bench', desc: 'Open Squat, finish it, and land back on the cards with Squat ✓ and Bench centred. (Steps 2 logs the first 16 squat sets for you.)',
+      steps: [['Open Squat', function () { act({ type: 'open' }); }], ['Log 16 sets fast', function () { fastLift(0, 16); render(); }], ['✓ Last set', function () { ring({ type: 'complete' }); }], ['Swipe back to Squat', function () { act({ type: 'prev' }); }]] },
+    { name: '+ Set at section end', desc: 'On Squat, + Set adds an AUX set at the end of the section on screen: after Warm-up 3 (before Work 1), then after the last FSL / Face pull pair, then an extra Face pull from the partner set. See the Ring line under State.',
+      steps: [['Open Squat', function () { act({ type: 'open' }); }], ['+ Set in warm-up', function () { ring({ type: 'addSet' }); }], ['Log to FSL 1', function () { fastLift(0, 8); render(); }], ['Tap FSL 5', function () { ring({ type: 'open', i: 16 }); }], ['+ Set in FSL', function () { ring({ type: 'addSet' }); }], ['Tap Face pull 5', function () { ring({ type: 'open', i: 17 }); }], ['+ Set on the partner', function () { ring({ type: 'addSet' }); }]] },
+    { name: 'Leave mid-lift', desc: 'Leave Squat halfway (Cards), look at Bench, come back: Squat keeps its place and its rest timer.',
+      steps: [['Open Squat', function () { act({ type: 'open' }); }], ['✓ ✓ ✓', function () { ring({ type: 'complete' }); ring({ type: 'complete' }); ring({ type: 'complete' }); }], ['‹ Cards', function () { act({ type: 'cards' }); }], ['Next card (Bench)', function () { act({ type: 'next' }); }], ['Back to Squat', function () { act({ type: 'prev' }); }], ['Continue Squat', function () { act({ type: 'open' }); }]] },
+    { name: 'Add accessory', desc: 'Go to the last card, pick an accessory from the untrained slots; it becomes its own card with its own ring.',
+      steps: [['Go to Add accessory', function () { act({ type: 'focus', i: ses.lifts.length }); }], ['Tap it', function () { act({ type: 'open' }); }], ['Pick DB curl', function () { act({ type: 'addAccessory', name: 'DB curl', weight: 25, eq: 'powerblock', reps: 10, repsMax: 12 }); }], ['Start DB curl', function () { act({ type: 'open' }); }]] },
+    { name: 'Swap + undo bar', desc: 'On the squat superset the pulley is off limits, so Swap offers PowerBlock and pull-up bar options. The undo bar is a slim strip at the top with ✕.',
+      steps: [['Open Squat', function () { act({ type: 'open' }); }], ['Log to the first row', function () { fastLift(0, 8); render(); }], ['Swap', function () { ring({ type: 'openSwap' }); }], ['Pick DB rear-delt fly', function () { ring({ type: 'swap', name: 'DB rear-delt fly', weight: 20, eq: 'powerblock' }); }], ['✕ Dismiss', function () { act({ type: 'dismiss' }); }]] },
+    { name: 'End early', desc: 'End workout asks first, marks what is left as skipped and shows the summary.',
+      steps: [['End workout', function () { act({ type: 'endAsk' }); }], ['Keep going', function () { act({ type: 'closeDialog' }); }], ['End workout', function () { act({ type: 'endAsk' }); }], ['Confirm', function () { act({ type: 'endConfirm' }); }]] }
+  ];
+  Screens.walks.forEach(function (w) { WALKS.push({ name: w.name, desc: w.desc, steps: w.steps.map(function (st) { return [st[0], function () { st[1]({ act: act, ring: ring, ses: function () { return ses; } }); }]; }) }); });
+  var walk = null;
+  function renderDrawer(force) {
+    if (drawer.hidden && !force) return;
+    var sm = S.summary(ses, now()), F = ses.lifts[Math.min(ses.focus, ses.lifts.length - 1)];
+    var h = '<p><b>Question:</b> do the cards and the ring screen work together? Cards: swipe, the arrows or tap a side card to move; tap the centred card or the big button to open its ring. In the ring, Cards goes back; finishing a lift returns here with the card ✓ and the next one centred. Nothing is saved.</p>';
+    h += '<p class="chg"><b>Just now:</b> ' + (ses.last || '') + '</p>';
+    h += '<h2>Walkthroughs</h2><div>' + WALKS.map(function (w, i) { return '<button data-w="' + i + '" class="' + (walk && walk.i === i ? 'on' : '') + '">' + w.name + '</button>'; }).join('') + '</div>';
+    if (walk) h += '<p>' + WALKS[walk.i].desc + '</p><div>' + WALKS[walk.i].steps.map(function (st, i) { return '<button data-st="' + i + '" class="' + (i < walk.at ? 'done' : i === walk.at ? 'nextstep' : '') + '">' + (i + 1) + '. ' + st[0] + '</button>'; }).join('') + '</div>';
+    h += '<h2>State</h2><dl><dt>Screen</dt><dd>' + (Screens.get(ses.view) ? ses.view + (ses.nav.length ? ' (stack: ' + ses.nav.join(' › ') + ')' : '') : ses.view === 'ring' ? 'Ring · ' + F.name : ses.view === 'complete' ? 'Workout complete' : 'Cards · ' + (ses.focus < ses.lifts.length ? F.name : 'Add accessory') + ' centred') + '</dd>' +
+      '<dt>Lifts</dt><dd>' + ses.lifts.map(function (Lf) { var n = Object.keys(Lf.ring.log).length; return Lf.name + ' ' + (Lf.ring.liftDone ? '✓' : n + '/' + Lf.ring.sets.length); }).join(' · ') + '</dd>' +
+      '<dt>Ring</dt><dd>' + F.ring.sets.map(function (x, i) { return (i === F.ring.cur && !F.ring.liftDone ? '[' + x.label + ']' : x.label); }).join(', ') + '</dd>' +
+      '<dt>Sets</dt><dd>' + sm.done + ' logged · ' + sm.skipped + ' skipped · ' + sm.sets + ' total</dd></dl>';
+    h += '<h2>Settings</h2><div><button data-o="weight" class="' + (opt.weight ? 'on' : '') + '">Weight stepper ' + (opt.weight ? 'shown' : 'hidden') + '</button>' +
+      ['auto', 'open', 'cover'].map(function (l) { return '<button data-l="' + l + '" class="' + (opt.layout === l ? 'on' : '') + '">' + (l === 'auto' ? 'Screen: auto' : l === 'open' ? 'Open 411×964' : 'Cover 480×565') + '</button>'; }).join('') +
+      '<button data-o="band" class="' + (opt.band ? 'on' : '') + '">Camera outline</button><button data-x="ff">+30 s rest</button><button data-x="back">Android back</button><button data-x="reset">Reset</button></div>' +
+'';
+    drawer.innerHTML = h;
+  }
+  drawer.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.w) { reset(); walk = { i: +b.dataset.w, at: 0 }; return renderDrawer(true); }
+    if (b.dataset.st) { WALKS[walk.i].steps[+b.dataset.st][1](); walk.at = +b.dataset.st + 1; return renderDrawer(true); }
+    if (b.dataset.o) { opt[b.dataset.o] = !opt[b.dataset.o]; return render(); }
+    if (b.dataset.l) { opt.layout = b.dataset.l; return render(); }
+    if (b.dataset.x === 'ff') return ring({ type: 'fastForward', sec: 30 });
+    if (b.dataset.x === 'back') return onAndroidBack();
+    if (b.dataset.x === 'reset') { walk = null; return reset(); }
+  });
+  setInterval(function () {
+    if (ses.view === 'ring') {
+      var v = R.view(L().ring, now()), t = app.querySelector('.ez-timer');
+      var rt = app.querySelector('.rest-tick b'); if (v.rest && rt) rt.textContent = mmss(v.rest.elapsed);
+      if (v.rest && !v.rest.paused) {   // a buzz at the target and a later one (target + 3:00); no-ops where vibration is unavailable
+        var bk = ses.focus + ':' + L().ring.rest.startedAt + ':' + (v.rest.elapsed >= v.rest.target + 180 ? 2 : v.rest.elapsed >= v.rest.target ? 1 : 0);
+        if (bk !== buzzKey) { if (buzzKey && !/:0$/.test(bk)) { try { navigator.vibrate && navigator.vibrate(bk.slice(-1) === '2' ? [300, 120, 300] : 400); } catch (e) {} } buzzKey = bk; }
+      }
+      if (v.rest && t) { var want = v.rest.paused ? 'paused' : v.rest.over ? 'over' : 'resting'; if (!t.classList.contains('is-' + want)) return render(); t.querySelector('.ez-timer__t').textContent = mmss(v.rest.elapsed); t.querySelector('.ez-timer__target').textContent = v.rest.over ? 'target ' + mmss(v.rest.target) + ' · +' + mmss(v.rest.elapsed - v.rest.target) : '/ ' + mmss(v.rest.target); }
+    }
+    if (ses.toast) { if (now() > ses.toast.until) { ses.toast = null; render(); } else { var bar = app.querySelector('.ez-toast__time'); if (bar) bar.style.setProperty('--ez-left', Math.max(0, (ses.toast.until - now()) / 8000)); } }
+  }, 1000);
+  var leaving = false, buzzKey = '', wake = null;
+  function keepAwake() { try { if (!wake && navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { wake = w; w.addEventListener('release', function () { wake = null; }); }, function () {}); } catch (e) {} }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && ses.started && !ses.finished) keepAwake(); });
+  function onAndroidBack() {
+    if (!drawer.hidden) { tab.click(); return; }
+    var F = ses.lifts[Math.min(ses.focus, ses.lifts.length - 1)];
+    if (ses.dialog) return act({ type: 'closeDialog' });
+    if (ses.sheet) return act({ type: 'closeDialog' });
+    if (ses.view === 'ring' && F.ring.sheet && ses.pick && ses.pick.more) return act({ type: 'pickBack' });
+    if (ses.view === 'ring' && F.ring.sheet) return ring({ type: 'closeSwap' });
+    if (ses.view === 'ring' && F.ring.editing) return ring({ type: 'cancelEdit' });
+    if (ses.view === 'ring') return act({ type: 'ask', dialog: 'leaveRing' });
+    if (ses.view === 'cards') return act({ type: 'ask', dialog: 'leaveWorkout' });
+    if (ses.view === 'complete') return act({ type: 'ask', dialog: 'leaveComplete' });
+    var bdef = Screens.get(ses.view);
+    if (bdef) {
+      var ba = bdef.back ? bdef.back(ses.scr[ses.view], ses.app, ctx(layout() === 'cover')) : null;
+      if (ba) return act({ type: 'scr', a: ba });
+      if (ses.nav.length) return act({ type: 'pop' });
+      if (ses.view !== 'today' && Screens.get('today')) return act({ type: 'tab', to: 'today' });
+    }
+    return act({ type: 'ask', dialog: 'exitApp' });   // home is the root: only here can back close the app, and it asks first
+  }
+  history.replaceState({ ez: 'root' }, ''); history.pushState({ ez: 'trap' }, '');
+  window.addEventListener('popstate', function () { if (leaving) return; history.pushState({ ez: 'trap' }, ''); onAndroidBack(); });
+  window.addEventListener('resize', render);
+  reset();
+})();
+</script>
+<style>
+.deck{overflow:hidden;touch-action:pan-y}
+.deck .track{display:flex;gap:var(--g,12px);height:100%;transition:transform var(--ez-dur-slow) var(--ez-ease)}
+.deck .dcard{flex:none;height:100%}
+.deck .dcard .ez-card{height:100%;box-sizing:border-box;cursor:pointer}
+.deck .ez-card__strip{flex:1;display:flex;align-items:center}
+.cover .cover .cover .ring-wrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.ring-wrap .ez-ring{max-width:299px}
+.ring-wrap .ez-ring__centre{inset:20%}
+.cover .deck .ez-card{padding:12px;gap:8px}
+.cover .deck .title{font-size:22px;line-height:26px}
+.arrow{z-index:5}
+.arrow .ez-btn{width:52px;height:120px;padding:0}
+.endc .ez-btn,.cvbtn .ez-btn{min-height:72px}
+.ez-dialog .ez-btn{min-height:56px}
+.cover .ez-dialog .ez-btn{min-height:72px}
+@media (prefers-reduced-motion: reduce){.deck .track{transition:none}}
+.cover .deck .track{gap:10px}
+</style>
+</body>
+</html>

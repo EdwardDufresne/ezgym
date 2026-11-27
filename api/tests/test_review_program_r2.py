@@ -294,7 +294,7 @@ def test_missing_tm_for_a_session_lift_raises():
 
 # --- plate loadability: brute force subset-sum with the real inventory (pairs), independent of app.plates
 
-PAIRS = {45.0: 3, 35.0: 1, 25.0: 2, 10.0: 2, 5.0: 2, 2.5: 2, 1.25: 1}
+PAIRS = {45.0: 3, 35.0: 1, 25.0: 2, 15.0: 1, 10.0: 2, 5.0: 2, 2.5: 2, 1.25: 1}     # 45x6 35x2 25x4 15x2 10x4 5x4 2.5x4 1.25x2
 
 
 def loadable(total: float) -> bool:

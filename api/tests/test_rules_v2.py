@@ -225,7 +225,7 @@ def test_omitted_seq_with_a_session_that_is_not_due_is_409_session_not_due(clien
     d = r.json()["detail"]
     assert (d["code"], d["expected_seq"], d["expected_session_key"]) == ("session_not_due", 0, "A")
     assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 0
-    assert db.execute("SELECT COUNT(*) FROM client_writes").fetchone()[0] == 0              # the uuid is not burnt
+    assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0                    # nothing stored: the uuid is not burnt
     assert post(client, "/sessions", build_body(p)).status_code == 201
     r = post(client, "/sessions", early)                                                    # same body, same uuid
     assert r.status_code == 201 and r.json()["session"]["seq"] == 1

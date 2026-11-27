@@ -1,0 +1,466 @@
+// The workout around the sets. Pure: every function takes state and returns new state plus the event drafts
+// the action produced. No DOM, no clock (`now` and `newId` come in through the context), no stamping (the store
+// gives events their uuid and their strictly increasing `at`).
+//
+// The workout state `w` is plain JSON, saved to IndexedDB on every action and restored after the tab is killed:
+//   { v, sessionId, programId, seq, sessionKey, title, startedAt, rx, cards, focus, screen, rest, undo,
+//     accW, recents, view, ended, endedAt, endedEarly, noteSent, lastCompleteAt }
+//   rx    the prescription payload (next_session) frozen at Start: the workout never changes under you
+//   cards one per main lift (its warm-ups, work sets and FSL sets alternating with the paired accessory), one per
+//         loose accessory, one per accessory added today. Each card is one ring screen:
+//         { key, name, accessory, main, steps, log, cur, draft, editing, done }
+//   steps the sets in order. A prescribed set has a server `slot`; an AUX set (+ Set) has none and an `auxId`.
+//   log   { stepId: { status: 'done'|'missed'|'skipped', weight, reps } }
+//   rest  ONE rest timer for the workout (timestamps only); it keeps running while you look at another lift
+import { newRest, pauseRest, resumeRest } from './rest.js';
+import { stepWeight, solvePlates, BAR } from './plates.js';
+import { addKey } from './catalog.js';
+
+export const STATE_VERSION = 2;
+const WARM = new Set(['bar', 'warmup']);
+const UNDO_MS = 8000;
+export const DOUBLE_TAP_MS = 400;
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+/* ------------------------------------------------------------------ building the cards from the prescription */
+
+function expandPlates(perSide) {
+  const out = [];
+  for (const p of (perSide || []).slice().sort((a, b) => b.plate - a.plate)) for (let i = 0; i < p.count; i++) out.push(p.plate);
+  return out;
+}
+
+/** "Pulley face pull" -> "FACE PULL", "One-arm PowerBlock row" -> "ROW": the short name on the ring's group label. */
+export function shortName(name) {
+  let n = String(name).replace(/\b(pulley|powerblock|one-arm|barbell|db)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  if (!n) n = String(name);
+  return n.toUpperCase();
+}
+
+const catalogRow = (catalog, name) => (catalog || []).find((o) => o.name === name) || null;
+const equipmentOf = (acc, catalog) => acc.equipment || (catalogRow(catalog, acc.name) || {}).equipment || 'bodyweight';
+
+function liftStep(lift, set) {
+  const kind = set.kind;
+  const amrap = !!(set.amrap || (set.label && set.label.kind === 'amrap'));   // week-1 calibration sets are AMRAP @ 2 RIR with amrap=false
+  const ringKind = kind === 'supplemental' ? 'fsl' : kind === 'work' && amrap ? 'amrap' : kind;
+  return {
+    id: set.slot, slot: set.slot, aux: false, auxId: null, accessory: false, accKey: null,
+    kind, ringKind, sec: kind === 'bar' || kind === 'warmup' ? 'warm' : kind === 'work' ? 'work' : 'supp', n: set.n,
+    lift: lift.lift, liftName: lift.name, name: lift.name,
+    weight: set.weight, reps: set.reps, repsMax: set.reps_max || null, amrap,
+    amrapText: set.label && set.label.text ? set.label.text : (amrap ? 'AMRAP' : ''),
+    amrapLong: set.label && set.label.long_text ? set.label.long_text : '',
+    calibration: !!set.calibration, main: !!set.main,
+    plates: expandPlates(set.plates && set.plates.per_side), flags: (set.plates && set.plates.flags) || [],
+    stepW: lift.step || 5, equipment: 'barbell', perSide: false, partnerOf: null, startWeight: null,
+  };
+}
+
+function accStep(acc, i, catalog, partnerOf, accW) {
+  const row = catalogRow(catalog, acc.name);
+  const start = accW && accW[acc.name] != null ? accW[acc.name] : row && row.start_weight ? row.start_weight : null;
+  return {
+    id: acc.slots[i], slot: acc.slots[i], aux: false, auxId: null, accessory: true, accKey: acc.key,
+    kind: 'accessory', ringKind: partnerOf ? 'partner' : 'work', sec: partnerOf ? 'supp' : 'acc', n: i + 1,
+    lift: acc.key, liftName: acc.name, name: acc.name,
+    weight: null, reps: acc.reps, repsMax: acc.reps_max || null, amrap: false, amrapText: '', amrapLong: '', calibration: false, main: false,
+    plates: [], flags: [], stepW: 2.5, equipment: equipmentOf(acc, catalog), perSide: !!acc.per_side, partnerOf: partnerOf || null, startWeight: start,
+  };
+}
+
+function relabel(card) {
+  let auxN = 0;
+  const partner = card.steps.find((s) => s.accessory && s.partnerOf);
+  const groupOf = (s) => (s.sec === 'warm' ? 'WARM-UP' : s.sec === 'work' ? 'WORK' : s.sec === 'supp' ? (partner ? 'FSL · ' + shortName(partner.name) : 'FSL') : shortName(card.name));
+  for (const s of card.steps) {
+    s.group = groupOf(s);
+    if (s.aux) { s.label = `AUX ${++auxN}`; continue; }
+    s.label = s.kind === 'bar' ? 'Empty bar' : s.kind === 'warmup' ? `Warm-up ${s.n}` : s.kind === 'work' ? `Set ${s.n}` : s.kind === 'supplemental' ? `FSL ${s.n}` : s.partnerOf ? `${s.name} ${s.n}` : `Set ${s.n}`;
+  }
+  return card;
+}
+
+/** The ordered cards of a session: each lift with its sets (FSL alternating with the paired accessory), then loose accessories. */
+export function buildCards(rx, { catalog = [], accW = {} } = {}) {
+  const cards = [];
+  const used = new Set();
+  for (const lift of rx.lifts || []) {
+    const partners = (rx.accessories || []).filter((a) => a.pairs_with && a.pairs_with.lift === lift.lift);
+    partners.forEach((a) => used.add(a.key));
+    const steps = [], supp = [];
+    for (const set of lift.sets) (set.kind === 'supplemental' ? supp : steps).push(liftStep(lift, set));
+    const longest = Math.max(supp.length, ...partners.map((a) => a.slots.length), 0);
+    for (let k = 0; k < longest; k++) {
+      if (supp[k]) steps.push(supp[k]);
+      for (const a of partners) if (a.slots[k]) steps.push(accStep(a, k, catalog, supp[k] ? 'supplemental' : null, accW));
+    }
+    cards.push(newCard({ key: lift.lift, name: lift.name, accessory: false, main: true, steps }));
+  }
+  for (const a of rx.accessories || []) {
+    if (used.has(a.key)) continue;
+    cards.push(newCard({ key: a.key, name: a.name, accessory: true, main: false, added: !!a.added, steps: a.slots.map((_, i) => accStep(a, i, catalog, null, accW)) }));
+  }
+  return cards;
+}
+
+function newCard(c) {
+  c.steps.forEach((s, i) => { s.i = i; });
+  const card = { ...c, log: {}, cur: 0, draft: null, editing: false, done: false };
+  relabel(card);
+  return goTo({ accW: {} }, card, 0);
+}
+
+/* ------------------------------------------------------------------ small helpers */
+
+export const isWarm = (s) => WARM.has(s.kind);
+export const isActive = (w) => !!w && !w.ended;
+export const stepsOf = (w) => w.cards.flatMap((c) => c.steps);
+export const cardOf = (w, key) => w.cards.find((c) => c.key === key) || null;
+export const inventoryOf = (w) => (w.rx.plates && w.rx.plates.inventory) || [];
+
+export function firstOpen(card) {
+  for (let i = 0; i < card.steps.length; i++) if (!card.log[card.steps[i].id]) return i;
+  return -1;
+}
+
+function draftFor(w, card, i) {
+  const s = card.steps[i], lg = card.log[s.id];
+  if (lg && lg.status !== 'skipped') return { weight: lg.weight, reps: lg.reps };
+  if (s.accessory && !s.aux) {
+    // carry the last logged weight of this exercise forward; the app never prescribes one
+    for (let k = i - 1; k >= 0; k--) {
+      const p = card.steps[k], pl = card.log[p.id];
+      if (p.accessory && (pl && pl.name || p.name) === s.name && pl && pl.status !== 'skipped') return { weight: pl.weight ?? null, reps: s.reps };
+    }
+    const mem = w.accW && w.accW[s.name];
+    return { weight: mem != null ? mem : s.startWeight, reps: s.reps };
+  }
+  return { weight: s.weight, reps: s.reps };
+}
+
+function goTo(w, card, i) {
+  if (i < 0) { card.cur = Math.max(0, card.steps.length - 1); card.editing = false; card.done = true; card.draft = draftFor(w, card, card.cur); return card; }
+  card.done = false; card.cur = i; card.draft = draftFor(w, card, i); card.editing = !!card.log[card.steps[i].id];
+  return card;
+}
+
+const ev = (w, type, payload) => ({ type, session_id: w.sessionId, program_id: w.programId, payload });
+
+function restKindOf(step) {
+  if (step.aux) return step.restOf || 'work';
+  if (step.kind === 'bar') return 'bar';
+  if (step.kind === 'warmup') return 'warmup';
+  if (step.kind === 'work') return step.amrap ? 'amrap' : 'work';
+  if (step.kind === 'supplemental') return 'supplemental';
+  return 'accessory';
+}
+
+function targetFor(w, step, settings) {
+  const t = (settings || {}).rest_targets || (w.rx.settings || {}).rest_targets || {};
+  return t[restKindOf(step)] || 90;
+}
+
+export function startWorkout(rx, { sessionId, now, catalog, accW = {}, recents = [] }) {
+  const cat = catalog || rx.catalog || [];
+  const w = {
+    v: STATE_VERSION, sessionId, programId: rx.program_id, seq: rx.seq, sessionKey: rx.session_key, title: rx.title,
+    startedAt: now, rx, catalog: cat, rule: rx.rack_rule || null, accW: { ...accW }, recents: recents.slice(0, 8),
+    cards: [], focus: 0, screen: 'cards', rest: null, undo: null, view: 'workout',
+    ended: false, endedAt: null, endedEarly: false, noteSent: '',
+  };
+  w.cards = buildCards(rx, { catalog: cat, accW: w.accW });
+  for (const c of w.cards) goTo(w, c, 0);
+  const events = [{ type: 'session_started', session_id: sessionId, program_id: rx.program_id, payload: { seq: rx.seq, session_key: rx.session_key } }];
+  return { w, events };
+}
+
+/** The next card (cyclic) that is not done; cards.length (the Add accessory card) when everything is. */
+export function nextUndone(w, from) {
+  const n = w.cards.length;
+  for (let k = 1; k <= n; k++) { const i = (from + k) % n; if (!w.cards[i].done) return i; }
+  return n;
+}
+
+/** Plates shown for a weight in the draft: the server's plan for the prescribed weight, the greedy stack otherwise. */
+export function platesFor(w, step, weight) {
+  if (step.equipment === 'bodyweight' || step.equipment === 'powerblock' || weight == null) return [];
+  if (!step.accessory && weight === step.weight) return step.plates;
+  const base = step.equipment === 'pulley' ? 0 : BAR;
+  return solvePlates(weight, inventoryOf(w), { base }).plates;
+}
+
+/* ------------------------------------------------------------------ the reducer */
+
+/**
+ * @returns {{w, events: Array}} new state and the event drafts to append to the outbox in the same commit
+ * ctx: { now, settings, newId }
+ */
+export function reduce(state, a, ctx = {}) {
+  const now = ctx.now, newId = ctx.newId || (() => 'aux-' + Math.random().toString(16).slice(2));
+  if (state.ended && a.type !== 'view' && a.type !== 'note') return { w: state, events: [] };
+  const w = clone(state);
+  if (w.undo && now > w.undo.until) w.undo = null;
+  const events = [];
+  const idx = a.card != null ? w.cards.findIndex((c) => c.key === a.card) : w.focus;
+  const card = w.cards[idx];
+  const noop = () => ({ w: state, events: [] });
+  const step = card && card.steps[card.cur];
+
+  switch (a.type) {
+    /* ---- navigation ---- */
+    case 'focus': { w.focus = Math.max(0, Math.min(w.cards.length, a.i)); return { w, events }; }
+    case 'next': w.focus = Math.min(w.cards.length, w.focus + 1); return { w, events };
+    case 'prev': w.focus = Math.max(0, w.focus - 1); return { w, events };
+    case 'ringNav': { const nf = w.focus + a.dir; if (nf < 0 || nf >= w.cards.length) return noop(); w.focus = nf; return { w, events }; }
+    case 'openCard': if (w.focus >= w.cards.length) return noop(); w.screen = 'ring'; w.view = 'workout'; return { w, events };
+    case 'cards': w.screen = 'cards'; w.view = 'workout'; return { w, events };
+    case 'view': w.view = a.view; return { w, events };
+
+    /* ---- the ring ---- */
+    case 'complete': {
+      if (!card || card.done) return noop();
+      // a double tap: the second tap within DOUBLE_TAP_MS of the last one is ignored, or it would log the NEXT set at its prescribed numbers
+      if (w.lastCompleteAt != null && now - w.lastCompleteAt < DOUBLE_TAP_MS && now >= w.lastCompleteAt) return noop();
+      w.lastCompleteAt = now;
+      const prev = card.log[step.id];
+      const reps = card.draft.reps, weight = card.draft.weight;
+      const miss = step.amrap && reps < step.reps;
+      if (step.aux) {
+        const exercise = step.name, note = step.group;
+        if (prev && prev.status !== 'skipped' && step.auxId) events.push(ev(w, 'aux_set_deleted', { aux_id: step.auxId }));
+        step.auxId = newId();
+        events.push(ev(w, 'aux_set_added', { aux_id: step.auxId, exercise, reps, ...(weight != null ? { weight } : {}), note }));
+      } else {
+        const payload = { slot: step.slot, reps };
+        if (prev && prev.status !== 'skipped') {
+          payload.weight = weight == null ? null : weight;
+          events.push(ev(w, 'set_corrected', payload));
+        } else {
+          if (weight != null) payload.weight = weight;
+          if (!step.accessory && step.weight != null) payload.prescribed_weight = step.weight;
+          events.push(ev(w, 'set_logged', payload));
+        }
+      }
+      card.log[step.id] = { status: miss ? 'missed' : 'done', weight: weight ?? null, reps, ...(step.accessory ? { name: step.name } : {}) };
+      if (step.accessory && weight != null) w.accW[step.name] = weight;
+      if (!card.editing || !prev) {
+        const nxt = card.steps[card.cur + 1];
+        const straightIntoPartner = step.kind === 'supplemental' && nxt && nxt.accessory && nxt.partnerOf === 'supplemental';
+        w.rest = straightIntoPartner ? null : newRest({ now, target: targetFor(w, step, ctx.settings), after: step.label });
+      }
+      finishCard(w, card, idx);
+      return { w, events };
+    }
+    case 'back': {
+      if (!card) return noop();
+      if (card.done) return { w: (goTo(w, card, card.steps.length - 1), w), events };
+      if (card.cur === 0) return noop();
+      goTo(w, card, card.cur - 1);
+      return { w, events };
+    }
+    case 'open': {
+      if (!card || a.i < 0 || a.i >= card.steps.length || (a.i === card.cur && !card.done)) return noop();
+      goTo(w, card, a.i);
+      return { w, events };
+    }
+    case 'cancelEdit': { if (!card) return noop(); goTo(w, card, firstOpen(card)); return { w, events }; }
+    case 'skip': {
+      if (!card || card.done || step.aux || card.editing) return noop();
+      events.push(ev(w, 'set_skipped', { slot: step.slot }));
+      card.log[step.id] = { status: 'skipped', weight: step.weight, reps: step.reps };
+      const done = finishCard(w, card, idx);
+      if (done) w.undo = { kind: 'skip', text: `Skipped the rest of ${card.name}`, until: now + UNDO_MS, card: card.key, step: step.id, inverse: [ev(w, 'set_unskipped', { slot: step.slot })] };
+      return { w, events };
+    }
+    case 'skipWarmups': {
+      if (!card || card.done || card.editing) return noop();
+      for (const s of card.steps) {
+        if (isWarm(s) && !s.aux && !card.log[s.id]) { events.push(ev(w, 'set_skipped', { slot: s.slot })); card.log[s.id] = { status: 'skipped', weight: s.weight, reps: s.reps }; }
+      }
+      if (!events.length) return noop();
+      finishCard(w, card, idx);
+      return { w, events };
+    }
+    case 'addSet': {
+      if (!card || card.editing) return noop();
+      addAux(w, card, newId());
+      return { w, events };
+    }
+    case 'deleteAux': {
+      if (!card || card.done || !step.aux) return noop();
+      const lg = card.log[step.id];
+      if (lg && lg.status !== 'skipped' && step.auxId) events.push(ev(w, 'aux_set_deleted', { aux_id: step.auxId }));
+      delete card.log[step.id];
+      card.steps.splice(card.cur, 1);
+      card.steps.forEach((s, i) => { s.i = i; });
+      relabel(card);
+      goTo(w, card, firstOpen(card));
+      return { w, events };
+    }
+    case 'step': {
+      if (!card || card.done || !step) return noop();
+      if (a.field === 'reps') card.draft.reps = Math.max(0, Math.min(200, card.draft.reps + a.dir));
+      else card.draft.weight = stepWeight(step.equipment, card.draft.weight, a.dir, step.stepW, inventoryOf(w));
+      return { w, events };
+    }
+    case 'pause': w.rest = pauseRest(w.rest, now); return { w, events };
+    case 'resume': w.rest = resumeRest(w.rest, now); return { w, events };
+    case 'buzzed': if (w.rest) w.rest.buzzes = a.buzzes; return { w, events };
+
+    /* ---- swap, add accessory, undo ---- */
+    case 'swap': {
+      if (!card || !step || !step.accessory) return noop();
+      const key = step.accKey, old = step.name, to = a.name;
+      if (!to || to === old) return noop();
+      renameAccessory(w, key, to);
+      remember(w, to);
+      events.push(ev(w, 'accessory_swapped', { accessory: key, to }));
+      w.undo = { kind: 'swap', text: `Swapped to ${to}`, until: now + UNDO_MS, card: card.key, inverse: [ev(w, 'accessory_swapped', { accessory: key, to: old })] };
+      return { w, events };
+    }
+    case 'addAccessory': {
+      const row = a.row;
+      if (!row || w.cards.some((c) => c.accessory && c.name === row.name)) return noop();
+      const taken = new Set(w.cards.map((c) => c.key));
+      const key = addKey(row.name, taken);
+      const sets = a.sets || 3;
+      const acc = { key, name: row.name, sets, reps: row.reps, reps_max: row.reps_max || null, per_side: !!row.per_side, equipment: row.equipment, added: true, slots: Array.from({ length: sets }, (_, i) => `added:${key}:${i + 1}`) };
+      const c = newCard({ key, name: row.name, accessory: true, main: false, added: true, steps: acc.slots.map((_, i) => accStep(acc, i, w.catalog, null, w.accW)) });
+      goTo(w, c, 0);
+      w.cards.push(c);
+      w.focus = w.cards.length - 1;
+      remember(w, row.name);
+      events.push(ev(w, 'accessory_added', { key, name: row.name, sets, reps: row.reps, ...(row.reps_max ? { reps_max: row.reps_max } : {}), ...(row.per_side ? { per_side: true } : {}) }));
+      return { w, events };
+    }
+    case 'undo': {
+      const u = w.undo;
+      if (!u || now > u.until) { w.undo = null; return { w, events }; }
+      if (u.kind === 'swap') renameAccessory(w, u.inverse[0].payload.accessory, u.inverse[0].payload.to);
+      else {
+        const i = w.cards.findIndex((c) => c.key === u.card);
+        if (i >= 0) {
+          const c = w.cards[i], si = c.steps.findIndex((x) => x.id === u.step);
+          delete c.log[u.step];
+          goTo(w, c, si >= 0 ? si : firstOpen(c));
+          w.focus = i; w.screen = 'ring';
+        }
+      }
+      events.push(...u.inverse);
+      w.undo = null;
+      return { w, events };
+    }
+    case 'dismiss': w.undo = null; return { w, events };
+
+    /* ---- the end ---- */
+    case 'end': {
+      let skipped = 0;
+      for (const c of w.cards) {
+        c.steps = c.steps.filter((s) => !(s.aux && !c.log[s.id]));   // an AUX set never done just disappears
+        for (const s of c.steps) {
+          if (!c.log[s.id]) { events.push(ev(w, 'set_skipped', { slot: s.slot })); c.log[s.id] = { status: 'skipped', weight: s.weight, reps: s.reps }; skipped++; }
+        }
+        c.done = true;
+      }
+      const early = skipped > 0;
+      events.push(ev(w, 'session_ended', { ended_early: early, minimum: false }));
+      w.ended = true; w.endedAt = now; w.endedEarly = early; w.rest = null; w.view = 'complete'; w.undo = null;
+      return { w, events };
+    }
+    case 'note': {
+      // the note is typed on the summary, after the session ended: a second session_ended carries it (the projection keeps the last)
+      const text = String(a.text || '').trim();
+      if (!w.ended || !text || text === w.noteSent) return noop();
+      w.noteSent = text;
+      events.push(ev(w, 'session_ended', { ended_early: w.endedEarly, minimum: false, note: text }));
+      return { w, events };
+    }
+    default: return noop();
+  }
+}
+
+function remember(w, name) { w.recents = [name].concat((w.recents || []).filter((x) => x !== name)).slice(0, 8); }
+
+/** Swap an accessory's exercise everywhere it appears (its own card or a lift's FSL partner), AUX sets included. Logged numbers stay. */
+function renameAccessory(w, key, to) {
+  const conf = (w.rx.accessories || []).find((a) => a.key === key);
+  const row = conf && conf.configured_name === to ? { equipment: conf.equipment, reps: conf.reps, reps_max: conf.reps_max, per_side: conf.per_side, start_weight: null } : catalogRow(w.catalog, to);
+  for (const c of w.cards) {
+    let touched = false;
+    for (const s of c.steps) {
+      if (!s.accessory || s.accKey !== key) continue;
+      s.name = to; s.liftName = to;
+      if (row) { s.equipment = row.equipment || s.equipment; s.perSide = !!row.per_side; }
+      if (!s.aux && !c.log[s.id] && row) { s.reps = row.reps; s.repsMax = row.reps_max || null; }
+      if (!s.aux) { const mem = w.accW[to]; s.startWeight = mem != null ? mem : row && row.start_weight ? row.start_weight : null; }
+      touched = true;
+    }
+    if (!touched) continue;
+    if (c.accessory) c.name = to;
+    relabel(c);
+    if (!c.done && !c.editing) c.draft = draftFor(w, c, c.cur);
+  }
+}
+
+/** Move to the first open set; when the card is finished go back to the cards with the next lift centred. Returns whether it finished. */
+function finishCard(w, card, idx) {
+  const wasDone = card.done;
+  goTo(w, card, firstOpen(card));
+  if (card.done && !wasDone) { w.screen = 'cards'; w.focus = nextUndone(w, idx); return true; }
+  return false;
+}
+
+/** + Set: an AUX set at the end of the section on screen, copying its last real set. */
+function addAux(w, card, auxId) {
+  const cur = card.steps[card.cur], sec = cur.sec;
+  const wantPartner = cur.aux ? cur.of === 'partner' : cur.accessory && !!cur.partnerOf;
+  const isPartner = (s) => (s.aux ? s.of === 'partner' : s.accessory && !!s.partnerOf);
+  let end = -1, src = -1;
+  card.steps.forEach((s, i) => { if (s.sec === sec) { end = i; if (isPartner(s) === wantPartner) src = i; } });
+  if (src < 0) src = end;
+  const base = card.steps[src], lg = card.log[base.id] && card.log[base.id].status !== 'skipped' ? card.log[base.id] : null;
+  const weight = lg ? lg.weight : base.weight != null ? base.weight : (base.accessory ? (card.draft && cur === base ? card.draft.weight : base.startWeight) : null);
+  const aux = {
+    id: 'aux-' + auxId, slot: null, aux: true, auxId: null, pendingId: auxId, accessory: base.accessory, accKey: base.accKey, kind: 'aux', ringKind: 'aux',
+    of: base.aux ? base.of : base.ringKind, sec, restOf: restKindOf(base), n: 0,
+    lift: base.lift, liftName: base.liftName, name: base.name, weight, reps: lg ? lg.reps : base.reps, repsMax: null,
+    amrap: false, amrapText: '', amrapLong: '', calibration: false, main: false,
+    plates: !base.accessory && weight === base.weight ? base.plates.slice() : [], flags: [], stepW: base.stepW, equipment: base.equipment, perSide: base.perSide, partnerOf: null, startWeight: weight,
+  };
+  const at = end + 1;
+  card.steps.splice(at, 0, aux);
+  if (at <= card.cur) card.cur++;
+  card.steps.forEach((s, i) => { s.i = i; });
+  relabel(card);
+  if (card.done) goTo(w, card, at);        // adding to a finished lift reopens it on the new set
+  return aux;
+}
+
+/* ------------------------------------------------------------------ read-only views */
+
+export function summary(w, now) {
+  let sets = 0, done = 0, skipped = 0;
+  const tops = [];
+  for (const c of w.cards) {
+    for (const s of c.steps) {
+      if (isWarm(s) || s.aux) continue;
+      sets++;
+      const lg = c.log[s.id];
+      if (lg) { if (lg.status === 'skipped') skipped++; else done++; }
+    }
+  }
+  const end = w.endedAt || now;
+  return { sets, done, skipped, minutes: Math.max(1, Math.round((end - w.startedAt) / 60000)), tops };
+}
+
+/** Ring dots for one card. */
+export function ringFor(w, card) {
+  return card.steps.map((s, i) => {
+    const lg = card.log[s.id];
+    const state = i === card.cur && !card.done ? 'current' : lg ? (lg.status === 'skipped' ? 'skipped' : lg.status === 'missed' ? 'missed' : 'done') : 'todo';
+    return { kind: s.ringKind, group: s.group, weight: s.weight || 45, state };
+  });
+}
+
+export const epley = (weight, reps) => weight * (1 + reps / 30);

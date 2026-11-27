@@ -1,0 +1,17 @@
+<!-- @dsCard group="Today" height=290 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ProposalCard — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var h='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">'+EZ.ProposalCard({kind:'Training max',subject:'Squat TM',from:'240',to:'250',reason:'Anchor AMRAP 205 × 9 beat 8. Next block uses 250.'})+
+EZ.ProposalCard({kind:'Rest target',subject:'Squat work rest',from:'3:30',to:'4:00',reason:'You average 4:10 between squat work sets.'})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

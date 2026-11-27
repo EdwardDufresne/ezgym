@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings · open</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+.cell .ez-step{grid-template-columns:48px 1fr 48px;gap:4px}
+.cell .ez-step__btn{width:48px;height:48px}
+.cell .ez-step__val{min-height:48px;padding:6px 4px}
+</style>
+</helmet>
+<div style="position: relative; width: 411px; height: 964px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans)">
+  <div style="position: absolute; left: 16px; right: 16px; top: 12px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <x-import component-from-global-scope="EZ.X.Button" label="Today" icon="back" variant="secondary"></x-import>
+      <h1 class="title" style="margin: 0">Settings</h1>
+    </div>
+
+    <span class="caps" style="color: var(--ink-3)">Plate inventory · plates in total</span>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{ plates }}" as="p" hint-placeholder-count="8">
+        <div class="cell" style="display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: var(--radius-m); background: var(--surface-1)">
+          <x-import component-from-global-scope="EZ.X.PlateList" plates="{{ p.one }}"></x-import>
+          <div style="flex: 1"><x-import component-from-global-scope="EZ.X.Stepper" kind="reps" size="compact" value="{{ p.count }}" label="{{ p.label }}"></x-import></div>
+        </div>
+      </sc-for>
+    </div>
+
+    <span class="caps" style="color: var(--ink-3); margin-top: 6px">Rest targets · work and FSL</span>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{ rests }}" as="r" hint-placeholder-count="5">
+        <div class="cell" style="display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px">
+          <span class="label">{{ r.name }}</span>
+          <x-import component-from-global-scope="EZ.X.Stepper" kind="reps" size="compact" value="{{ r.a }}" label="{{ r.name }} work rest"></x-import>
+          <sc-if value="{{ r.hasB }}" hint-placeholder-val="{{ true }}">
+            <x-import component-from-global-scope="EZ.X.Stepper" kind="reps" size="compact" value="{{ r.b }}" label="{{ r.name }} FSL rest"></x-import>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+
+    <span class="caps" style="color: var(--ink-3); margin-top: 6px">Weight increments</span>
+    <div class="ez-group">
+      <x-import component-from-global-scope="EZ.X.ListRow" title="Squat, deadlift" trail="&lt;span class=&quot;ez-num num-sm&quot;&gt;5 lb&lt;/span&gt;"></x-import>
+      <x-import component-from-global-scope="EZ.X.ListRow" title="Bench, press, accessories" trail="&lt;span class=&quot;ez-num num-sm&quot;&gt;2.5 lb&lt;/span&gt;"></x-import>
+    </div>
+    <span class="caps" style="color: var(--ink-3); margin-top: 6px">Default accessory per slot</span>
+    <div class="ez-group">
+      <x-import component-from-global-scope="EZ.X.ListRow" title="Upper back" meta="Face pull"></x-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":411,"height":964}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var D = window.EZDATA;
+    return {
+      plates: D.inventory.map(function (e) { return { one: [e[0]], count: e[1], label: e[0] + ' lb plates' }; }),
+      rests: [
+        { name: 'Squat', a: '3:30', b: '2:00', hasB: true },
+        { name: 'Bench', a: '3:00', b: '2:00', hasB: true },
+        { name: 'Deadlift', a: '3:30', b: '2:00', hasB: true },
+        { name: 'Press', a: '3:00', b: '2:00', hasB: true },
+        { name: 'Warm-up', a: '1:00', hasB: false },
+        { name: 'Accessory', a: '1:15', hasB: false }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

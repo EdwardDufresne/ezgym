@@ -50,17 +50,17 @@ Squat 240, Bench 180, Deadlift 315, Press 105.
 - After a TM test where a lift got fewer than 3 reps at 100%: propose -10% for that lift (rounded).
 
 ## Accessories
-- Defined per session type in config. Each has a name, sets, a rep target or range, an equipment note and optional alternatives. The app never prescribes accessory weight.
+- Defined per session type in config. Each has a name, sets, a rep target or range, an equipment note and optional alternatives. The app never prescribes accessory weight. The config also holds the approved accessory list by slot (`[[catalog]]`: name, slot, equipment, a starting point for the stepper, rep range); any catalog name is a valid swap target and the pickers read the list from the next-session payload.
 - Logging stores reps (and an optional weight) per set.
 - Starting config:
-  - Session A: pulley face pull 5x12-15 (superset with Squat FSL); one-arm PowerBlock row 5x10-12/arm (with Bench FSL); PowerBlock lateral raise 3x15-20.
+  - Session A: one-arm PowerBlock row 5x10-12/arm (superset with Squat FSL); pulley face pull 5x12-15 (with Bench FSL); PowerBlock lateral raise 3x15-20. The pairing was flipped on 2026-11-26: the pulley shares the rack with squat and overhead press, so no pulley exercise runs while one of those lifts is still to do (config `[rack_rule]`; the swap and add pickers apply it too).
   - Session B: PowerBlock curl 5x10-12 (with Deadlift FSL); chin-ups 5x5-10 (with Press FSL; alternative: one-arm pulley pulldown); pulley triceps pushdown 3x15-20.
   - PowerBlocks are Elite USA 90 stage 1: 5-50 lb per hand. Note this in config so later logic can suggest pauses when maxed.
 
 ## Logging
 - A main-lift top set logged without a weight uses the prescribed weight for derivation.
-- A manually entered TM must be >= 45 (the bar). A value more than 25% from the current TM needs an explicit confirm flag, otherwise 422.
-- An offline replay whose session is not yet due gets a retryable 409, never a permanent 422.
+- A manually entered TM must be >= 45 (the bar). A value more than 25% from the current TM needs an explicit confirm flag, otherwise it is rejected (`tm_needs_confirm`).
+- An offline replay whose session is not yet due gets the retryable result `retry` (`seq_gap`), never a permanent rejection.
 - On a minimum session, extra non-main sets are stored but don't count toward progress.
 - Reps per set. AMRAP reps on "+" sets. No RPE. One optional free-text note per session.
 - "Minimum session" flag: on a bad day only the main work sets count, but the session still counts as done.
@@ -77,16 +77,21 @@ Cost of a transition per side = (plates removed) + (plates added) under that las
 
 The planner searches all loadable plate multisets per weight to minimise total moves (as defined above) across the session's ordered sets for each lift. Ties break by: fewer sets using a 35, then smaller warm-up deviation, then fewer plates on the bar, then biggest-first. This replaces the old "biggest plates first" rule.
 
-- Bar 45 lb. Inventory: 45x6, 35x2, 25x4, 10x4, 5x4, 2.5x4, 1.25x2 (counts are plates total; loading uses pairs).
+- Bar 45 lb. Inventory: 45x6, 35x2, 25x4, 15x2, 10x4, 5x4, 2.5x4, 1.25x2 (counts are plates total; loading uses pairs; the 15s were added 2026-11-26; heaviest loadable weight 587.5 lb; 35s still avoided by default).
 - For each set the app shows the per-side stack and the delta from the previous set (add/remove per side).
 - If a weight can't be loaded exactly with the inventory, choose the nearest loadable weight and flag it.
 
 ## Data and sync
-- SQLite with a per-request connection.
-- Every client write carries a client-generated UUID, so sync is idempotent (replays don't duplicate).
-- A session's prescription is fetched as one JSON payload (all sets with weights and plate plans) for offline use.
-- Completed logs are posted back and may arrive late or more than once.
-- The server derives program position, TM proposals and history from the logs and the TM history.
+Record of truth: an append-only event log ([ADR 0002](decisions/0002-append-only-event-log.md), endpoints and event schemas in [api-v2.md](api-v2.md)). SQLite with a per-request connection.
+- Every client write is an event with a client UUID, so sync is idempotent (replays are `duplicate`, never double-counted). Events carry the device time and the server stores its own receive time; events are never updated or deleted (SQLite triggers refuse).
+- One write path, `POST /events` (batches). Per event the answer is `accepted`, `duplicate`, `rejected` (permanent, with a reason) or `retry`. A session that is not yet due, or an event whose session has not arrived, is `retry`, never a permanent reject; the phone keeps it queued.
+- Current state (sessions, set logs, TMs and TM history, settings, program position, proposals) is a deterministic projection of the log, cached in tables and rebuildable from the log alone. Event types: session started / ended (with ended-early and note) / deleted / restored; set logged / corrected / skipped / unskipped; aux set added / deleted; accessory swapped / added; TM proposal decided (accept or hold); suggestion decided; settings changed.
+- A session's prescription is fetched as one JSON payload (all sets with weights and plate plans, accessories, settings) for offline use. `GET /state` returns everything the client needs after a sync in one snapshot, with a server event cursor.
+- Completed logs may arrive late or more than once. The server derives program position, TM proposals and history from the log. Proposals are never sent by the client: a decision event carries only Accept/Hold and the TM applied.
+- A correction re-derives the proposals of its session; a delete removes the session's proposals and any TM change they caused, a restore brings them back.
+- Settings changes (plate inventory, equipment, increments) re-plan future sessions only: each session freezes the TMs and settings it started with, and history keeps the weights as lifted.
+- Export: `GET /export` (JSON with the raw events and the projected tables) and `GET /export.csv`.
+- Not built yet: accessory double-progression and rest-target suggestions (the event type exists, the derivation does not), program switching.
 
 ## App decisions (grill, Edward, chat 2026-11-26)
 Prototype: `prototypes/workout` on branch `prototype/workout-session`. These apply to the app chunks that follow sprint 1.

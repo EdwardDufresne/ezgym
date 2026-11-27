@@ -1,0 +1,19 @@
+<!-- @dsCard group="Plates" height=210 subtitle="Per-side list, full palette, a change, empty bar" -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>PlateList — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var h='<div class="pv-row">'+EZ.PlateList({plates:[25,25,15,2.5],caption:'per side',size:'lg'})+'</div>'+
+'<div class="pv-row">'+EZ.PlateList({plates:[45,35,25,15,10,5,2.5,1.25]})+'</div>'+
+'<div class="pv-row">'+EZ.PlateList({remove:[2.5],add:[10,5],size:'lg'})+'</div>'+
+'<div class="pv-row">'+EZ.PlateList({plates:[]})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

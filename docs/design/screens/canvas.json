@@ -1,0 +1,570 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-26T00:10:00Z"
+ },
+ "title": "ezgym Screens",
+ "launch": {
+  "view": "canvas",
+  "page": "workout"
+ },
+ "pages": [
+  {
+   "id": "home",
+   "name": "Home"
+  },
+  {
+   "id": "workout",
+   "name": "Workout"
+  },
+  {
+   "id": "sheets",
+   "name": "Pickers & settings"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 411,
+   "h": 964,
+   "title": "Today · open",
+   "page": "home"
+  },
+  "TodayCover.dc.html": {
+   "x": 491,
+   "y": 0,
+   "w": 480,
+   "h": 565,
+   "title": "Today · cover",
+   "page": "home"
+  },
+  "TodayResume.dc.html": {
+   "x": 1051,
+   "y": 0,
+   "w": 411,
+   "h": 964,
+   "title": "Today, workout in progress · open",
+   "page": "home"
+  },
+  "TodayResumeCover.dc.html": {
+   "x": 1542,
+   "y": 0,
+   "w": 480,
+   "h": 565,
+   "title": "Today, workout in progress · cover",
+   "page": "home"
+  },
+  "History.dc.html": {
+   "x": 0,
+   "y": 1344,
+   "w": 411,
+   "h": 964,
+   "title": "History · open",
+   "page": "home"
+  },
+  "HistoryCover.dc.html": {
+   "x": 491,
+   "y": 1344,
+   "w": 480,
+   "h": 565,
+   "title": "History · cover",
+   "page": "home"
+  },
+  "HistoryDetail.dc.html": {
+   "x": 1051,
+   "y": 1344,
+   "w": 411,
+   "h": 964,
+   "title": "Session detail, correcting a set · open",
+   "page": "home"
+  },
+  "HistoryDetailCover.dc.html": {
+   "x": 1542,
+   "y": 1344,
+   "w": 480,
+   "h": 565,
+   "title": "Session detail · cover",
+   "page": "home"
+  },
+  "HistoryDelete.dc.html": {
+   "x": 2102,
+   "y": 1344,
+   "w": 411,
+   "h": 964,
+   "title": "Delete session · open",
+   "page": "home"
+  },
+  "HistoryDeleteCover.dc.html": {
+   "x": 2593,
+   "y": 1344,
+   "w": 480,
+   "h": 565,
+   "title": "Delete session · cover",
+   "page": "home"
+  },
+  "Program.dc.html": {
+   "x": 0,
+   "y": 2688,
+   "w": 411,
+   "h": 964,
+   "title": "Program · open",
+   "page": "home"
+  },
+  "ProgramCover.dc.html": {
+   "x": 491,
+   "y": 2688,
+   "w": 480,
+   "h": 565,
+   "title": "Program · cover",
+   "page": "home"
+  },
+  "ProgramBlock.dc.html": {
+   "x": 1051,
+   "y": 2688,
+   "w": 411,
+   "h": 964,
+   "title": "Block detail · open",
+   "page": "home"
+  },
+  "ProgramBlockCover.dc.html": {
+   "x": 1542,
+   "y": 2688,
+   "w": 480,
+   "h": 565,
+   "title": "Block detail · cover",
+   "page": "home"
+  },
+  "Cards.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 411,
+   "h": 964,
+   "title": "Cards, start of workout · open",
+   "page": "workout"
+  },
+  "CardsCover.dc.html": {
+   "x": 491,
+   "y": 0,
+   "w": 480,
+   "h": 565,
+   "title": "Cards, start · cover",
+   "page": "workout"
+  },
+  "CardsMid.dc.html": {
+   "x": 1051,
+   "y": 0,
+   "w": 411,
+   "h": 964,
+   "title": "Cards, mid-workout · open",
+   "page": "workout"
+  },
+  "CardsMidCover.dc.html": {
+   "x": 1542,
+   "y": 0,
+   "w": 480,
+   "h": 565,
+   "title": "Cards, mid-workout · cover",
+   "page": "workout"
+  },
+  "CardsAdd.dc.html": {
+   "x": 2102,
+   "y": 0,
+   "w": 411,
+   "h": 964,
+   "title": "Add accessory card · open",
+   "page": "workout"
+  },
+  "CardsAddCover.dc.html": {
+   "x": 2593,
+   "y": 0,
+   "w": 480,
+   "h": 565,
+   "title": "Add accessory card · cover",
+   "page": "workout"
+  },
+  "CardsEnd.dc.html": {
+   "x": 3153,
+   "y": 0,
+   "w": 411,
+   "h": 964,
+   "title": "End workout · open",
+   "page": "workout"
+  },
+  "CardsEndCover.dc.html": {
+   "x": 3644,
+   "y": 0,
+   "w": 480,
+   "h": 565,
+   "title": "End workout · cover",
+   "page": "workout"
+  },
+  "Ring.dc.html": {
+   "x": 0,
+   "y": 1344,
+   "w": 411,
+   "h": 964,
+   "title": "First set · open",
+   "page": "workout"
+  },
+  "RingCover.dc.html": {
+   "x": 491,
+   "y": 1344,
+   "w": 480,
+   "h": 565,
+   "title": "First set · cover",
+   "page": "workout"
+  },
+  "RingWarmup.dc.html": {
+   "x": 1051,
+   "y": 1344,
+   "w": 411,
+   "h": 964,
+   "title": "Mid-warm-up · open",
+   "page": "workout"
+  },
+  "RingWarmupCover.dc.html": {
+   "x": 1542,
+   "y": 1344,
+   "w": 480,
+   "h": 565,
+   "title": "Mid-warm-up · cover",
+   "page": "workout"
+  },
+  "RingWork.dc.html": {
+   "x": 2102,
+   "y": 1344,
+   "w": 411,
+   "h": 964,
+   "title": "Work set · open",
+   "page": "workout"
+  },
+  "RingWorkCover.dc.html": {
+   "x": 2593,
+   "y": 1344,
+   "w": 480,
+   "h": 565,
+   "title": "Work set · cover",
+   "page": "workout"
+  },
+  "RingAmrap.dc.html": {
+   "x": 3153,
+   "y": 1344,
+   "w": 411,
+   "h": 964,
+   "title": "AMRAP · open",
+   "page": "workout"
+  },
+  "RingAmrapCover.dc.html": {
+   "x": 3644,
+   "y": 1344,
+   "w": 480,
+   "h": 565,
+   "title": "AMRAP · cover",
+   "page": "workout"
+  },
+  "RingRest.dc.html": {
+   "x": 0,
+   "y": 2688,
+   "w": 411,
+   "h": 964,
+   "title": "Rest · open",
+   "page": "workout"
+  },
+  "RingRestCover.dc.html": {
+   "x": 491,
+   "y": 2688,
+   "w": 480,
+   "h": 565,
+   "title": "Rest · cover",
+   "page": "workout"
+  },
+  "RingPaused.dc.html": {
+   "x": 1051,
+   "y": 2688,
+   "w": 411,
+   "h": 964,
+   "title": "Paused · open",
+   "page": "workout"
+  },
+  "RingPausedCover.dc.html": {
+   "x": 1542,
+   "y": 2688,
+   "w": 480,
+   "h": 565,
+   "title": "Paused · cover",
+   "page": "workout"
+  },
+  "RingFsl.dc.html": {
+   "x": 2102,
+   "y": 2688,
+   "w": 411,
+   "h": 964,
+   "title": "FSL + Face pull · open",
+   "page": "workout"
+  },
+  "RingFslCover.dc.html": {
+   "x": 2593,
+   "y": 2688,
+   "w": 480,
+   "h": 565,
+   "title": "FSL + Face pull · cover",
+   "page": "workout"
+  },
+  "RingAux.dc.html": {
+   "x": 3153,
+   "y": 2688,
+   "w": 411,
+   "h": 964,
+   "title": "AUX set · open",
+   "page": "workout"
+  },
+  "RingAuxCover.dc.html": {
+   "x": 3644,
+   "y": 2688,
+   "w": 480,
+   "h": 565,
+   "title": "AUX set · cover",
+   "page": "workout"
+  },
+  "RingSkipped.dc.html": {
+   "x": 4204,
+   "y": 2688,
+   "w": 411,
+   "h": 964,
+   "title": "Skipped set · open",
+   "page": "workout"
+  },
+  "RingSkippedCover.dc.html": {
+   "x": 4695,
+   "y": 2688,
+   "w": 480,
+   "h": 565,
+   "title": "Skipped set · cover",
+   "page": "workout"
+  },
+  "Complete.dc.html": {
+   "x": 0,
+   "y": 4032,
+   "w": 411,
+   "h": 964,
+   "title": "Workout complete · open",
+   "page": "workout"
+  },
+  "CompleteCover.dc.html": {
+   "x": 491,
+   "y": 4032,
+   "w": 480,
+   "h": 565,
+   "title": "Workout complete · cover",
+   "page": "workout"
+  },
+  "Swap.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 411,
+   "h": 964,
+   "title": "Swap, 3 best · open",
+   "page": "sheets"
+  },
+  "SwapCover.dc.html": {
+   "x": 491,
+   "y": 0,
+   "w": 480,
+   "h": 565,
+   "title": "Swap · cover",
+   "page": "sheets"
+  },
+  "More.dc.html": {
+   "x": 1051,
+   "y": 0,
+   "w": 411,
+   "h": 964,
+   "title": "More…, full list · open",
+   "page": "sheets"
+  },
+  "MoreCover.dc.html": {
+   "x": 1542,
+   "y": 0,
+   "w": 480,
+   "h": 565,
+   "title": "More… · cover",
+   "page": "sheets"
+  },
+  "AddAccessory.dc.html": {
+   "x": 2102,
+   "y": 0,
+   "w": 411,
+   "h": 964,
+   "title": "Add accessory · open",
+   "page": "sheets"
+  },
+  "AddAccessoryCover.dc.html": {
+   "x": 2593,
+   "y": 0,
+   "w": 480,
+   "h": 565,
+   "title": "Add accessory · cover",
+   "page": "sheets"
+  },
+  "Settings.dc.html": {
+   "x": 0,
+   "y": 1344,
+   "w": 411,
+   "h": 964,
+   "title": "Settings · open",
+   "page": "sheets"
+  },
+  "SettingsCover.dc.html": {
+   "x": 491,
+   "y": 1344,
+   "w": 480,
+   "h": 565,
+   "title": "Settings · cover",
+   "page": "sheets"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "TodayCover.dc.html",
+  "TodayResume.dc.html",
+  "TodayResumeCover.dc.html",
+  "History.dc.html",
+  "HistoryCover.dc.html",
+  "HistoryDetail.dc.html",
+  "HistoryDetailCover.dc.html",
+  "HistoryDelete.dc.html",
+  "HistoryDeleteCover.dc.html",
+  "Program.dc.html",
+  "ProgramCover.dc.html",
+  "ProgramBlock.dc.html",
+  "ProgramBlockCover.dc.html",
+  "Cards.dc.html",
+  "CardsCover.dc.html",
+  "CardsMid.dc.html",
+  "CardsMidCover.dc.html",
+  "CardsAdd.dc.html",
+  "CardsAddCover.dc.html",
+  "CardsEnd.dc.html",
+  "CardsEndCover.dc.html",
+  "Ring.dc.html",
+  "RingCover.dc.html",
+  "RingWarmup.dc.html",
+  "RingWarmupCover.dc.html",
+  "RingWork.dc.html",
+  "RingWorkCover.dc.html",
+  "RingAmrap.dc.html",
+  "RingAmrapCover.dc.html",
+  "RingRest.dc.html",
+  "RingRestCover.dc.html",
+  "RingPaused.dc.html",
+  "RingPausedCover.dc.html",
+  "RingFsl.dc.html",
+  "RingFslCover.dc.html",
+  "RingAux.dc.html",
+  "RingAuxCover.dc.html",
+  "RingSkipped.dc.html",
+  "RingSkippedCover.dc.html",
+  "Complete.dc.html",
+  "CompleteCover.dc.html",
+  "Swap.dc.html",
+  "SwapCover.dc.html",
+  "More.dc.html",
+  "MoreCover.dc.html",
+  "AddAccessory.dc.html",
+  "AddAccessoryCover.dc.html",
+  "Settings.dc.html",
+  "SettingsCover.dc.html"
+ ],
+ "notes": {
+  "home0": {
+   "x": 0,
+   "y": -240,
+   "text": "Today",
+   "kind": "title1",
+   "maxW": 2022,
+   "page": "home"
+  },
+  "home1": {
+   "x": 0,
+   "y": 1104,
+   "text": "History",
+   "kind": "title1",
+   "maxW": 3073,
+   "page": "home"
+  },
+  "home2": {
+   "x": 0,
+   "y": 2448,
+   "text": "Program",
+   "kind": "title1",
+   "maxW": 2022,
+   "page": "home"
+  },
+  "workout0": {
+   "x": 0,
+   "y": -240,
+   "text": "Lift cards",
+   "kind": "title1",
+   "maxW": 4124,
+   "page": "workout"
+  },
+  "workout1": {
+   "x": 0,
+   "y": 1104,
+   "text": "Ring screen · lifting",
+   "kind": "title1",
+   "maxW": 4124,
+   "page": "workout"
+  },
+  "workout2": {
+   "x": 0,
+   "y": 2448,
+   "text": "Ring screen · rest, supersets, extras",
+   "kind": "title1",
+   "maxW": 5175,
+   "page": "workout"
+  },
+  "workout3": {
+   "x": 0,
+   "y": 3792,
+   "text": "Workout complete",
+   "kind": "title1",
+   "maxW": 971,
+   "page": "workout"
+  },
+  "sheets0": {
+   "x": 0,
+   "y": -240,
+   "text": "Swap and add accessory",
+   "kind": "title1",
+   "maxW": 3073,
+   "page": "sheets"
+  },
+  "sheets1": {
+   "x": 0,
+   "y": 1104,
+   "text": "Settings",
+   "kind": "title1",
+   "maxW": 971,
+   "page": "sheets"
+  },
+  "bandnote": {
+   "x": -560,
+   "y": 0,
+   "text": "Cover artboards show the camera band (y 409–565) as a faint overlay: two 104 px lenses, the 34 px flash, and the only usable zone (x 12–206), which holds just ✓ and ‹ Back on the ring screen.",
+   "w": 440,
+   "page": "workout"
+  }
+ },
+ "designSystems": [
+  {
+   "title": "ezgym",
+   "namespace": "ezgym",
+   "artifact": "https://claude.ai/artifact/2aHUh8WiRDv4rZW7cqpRxt",
+   "version": "1795675020-100f",
+   "copiedAt": "2026-11-26T00:10:00Z"
+  }
+ ]
+}

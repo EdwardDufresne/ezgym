@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>PROTOTYPE · ezgym workout</title>
+<style>/*@@TOKENS@@*/</style>
+<style>/*@@BUNDLECSS@@*/</style>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#app{position:relative;margin:0 auto;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--font-sans)}
+#app.open{width:411px;height:964px}
+#app.cover{width:480px;height:565px}
+.abs{position:absolute}
+.band .ez-btn{width:100%;height:100%;flex-direction:column;gap:4px;padding:0}
+.acts .ez-ibtn{width:100%}
+.dis{opacity:.3;pointer-events:none}
+.ez-toast--slim .ez-toast__act{min-height:48px}
+.cover .ez-tab{min-height:72px}
+.cover .ez-sheet__head .ez-ibtn{min-width:72px;min-height:72px}
+.ez-prop .ez-btn{min-height:56px}
+.edit2 .ez-step{grid-template-columns:72px 1fr 72px;gap:4px}
+.edit2 .ez-step__btn{width:72px;height:72px}
+.edit2 .ez-step__val{min-height:72px;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:4px 2px}
+.acts .ez-ibtn__lbl{text-align:center;line-height:14px}
+.ovl{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.card{width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;padding:20px 16px 16px;border-radius:var(--radius-l);background:var(--surface-2);box-shadow:var(--edge-raised)}
+.card p{margin:0}
+/* prototype chrome: the demo drawer. Not part of the app. */
+#tab{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:50;height:22px;padding:0 12px;border:0;border-radius:0 0 10px 10px;background:#3b2a00;color:#ffcf66;font:700 11px/22px system-ui,sans-serif;letter-spacing:.06em}
+#drawer{position:fixed;inset:0 0 auto 0;max-height:88%;overflow:auto;z-index:49;background:#0b0b0c;border-bottom:2px solid #ffcf66;color:#ddd;font:14px/1.4 system-ui,sans-serif;padding:30px 14px 16px;box-sizing:border-box}
+#drawer h2{font-size:15px;margin:14px 0 6px;color:#ffcf66}
+#drawer p{margin:4px 0}
+#drawer button{font:600 13px system-ui,sans-serif;color:#eee;background:#222;border:1px solid #444;border-radius:8px;padding:8px 10px;margin:0 6px 6px 0}
+#drawer button.on{background:#ffcf66;color:#000;border-color:#ffcf66}
+#drawer button.done{opacity:.45}
+#drawer button.nextstep{outline:2px solid #ffcf66}
+#drawer dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0}
+#drawer dt{color:#999}
+#drawer dd{margin:0;color:#fff}
+#drawer .chg{color:#ffcf66}
+#drawer .log{font:12px/1.5 ui-monospace,Menlo,monospace;color:#bbb;white-space:pre-wrap}
+.pk .ez-sheet{max-height:86%}
+.pk .ez-sheet__body{flex:1 1 auto;min-height:0;overflow:hidden}
+.pk-tabs{display:flex;gap:8px;overflow-x:auto;flex:none;margin:0 -16px;padding:0 16px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 20px,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 20px,#000 calc(100% - 28px),transparent 100%)}
+.pk-tabs::-webkit-scrollbar{display:none}.pk-tabs>div{flex:none}
+.pk-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:8px;scrollbar-width:none}
+.pk-list>div{flex:none}
+.pk-off{opacity:.45;pointer-events:none}
+.cover .pk .ez-sheet{max-height:100%;gap:6px;padding-top:2px;padding-bottom:6px}
+.cover .pk .ez-sheet__grab,.cover .pk .ez-sheet__meta{display:none}
+.cover .pk .pk-tabs .ez-chip--tap{min-height:72px;font-size:18px}
+.cover .pk .pk-tabs{margin:0 -16px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<button id="tab" type="button">PROTOTYPE ▾</button>
+<div id="drawer" hidden></div>
+<script>/*@@BUNDLEJS@@*/</script>
+<script>window.LIFTS = /*@@LIFTS@@*/;</script>
+
+<script>
+/* ===================================================================================
+   RingLogic: the ring screen's state model. Pure: no DOM, no timers, `now` is passed in.
+   This is the part worth keeping; the page below is a throwaway shell over it.
+   =================================================================================== */
+var RingLogic = (function () {
+  var INV = { 45: 6, 35: 2, 25: 4, 15: 2, 10: 4, 5: 4, 2.5: 4, 1.25: 2 }, BAR = 45;
+  var REST = { warmup: 60, work: 210, fsl: 120, accessory: 75 };          // seconds, squat targets from the brief
+  var RESTBY = {};   // per-lift overrides from Settings: { squat: { work: s, fsl: s } }, applied when a workout starts
+  function setPlates(p) { if (!p) return; Object.keys(INV).forEach(function (k) { delete INV[k]; }); p.forEach(function (x) { INV[x[0]] = x[1]; }); }
+  function setRest(r) { RESTBY = {}; ['squat', 'bench', 'deadlift', 'press'].forEach(function (k) { if (r && r[k]) RESTBY[k] = r[k]; }); if (r) { REST.warmup = r.warmup || REST.warmup; REST.accessory = r.accessory || REST.accessory; } }
+  function restFor(s, kind) { var o = RESTBY[String(s.lift).toLowerCase()]; return (o && o[kind]) || REST[kind]; }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  // Plates per side for a weight the lifter typed in with the stepper (prescribed sets use the engine's plan).
+  function solve(weight, pulley) {
+    var left = (weight - (pulley ? 0 : BAR)) / 2, out = [];
+    [45, 35, 25, 15, 10, 5, 2.5, 1.25].forEach(function (p) {
+      var pairs = Math.floor(INV[p] / 2);
+      while (pairs > 0 && left >= p - 1e-9) { out.push(p); left -= p; pairs--; }
+    });
+    return { plates: out, exact: Math.abs(left) < 1e-9 };
+  }
+  // Can this equipment make this weight? Bar and pulley: with the plate pairs on hand. PowerBlock: handle 5, shells of 10, adders of 2.5.
+  function loadable(set, w) {
+    if (set.bodyweight) return true;
+    if (set.dumbbell) { if (w < 5 || w > 50) return false; var band = w < 15 ? 0 : Math.floor((w - 15) / 10) + 1, base = band ? 15 + (band - 1) * 10 : 5, ad = (w - base) / 2.5; return ad === 0 || ad === 1 || ad === 2; }
+    return solve(w, set.pulley).exact;
+  }
+  // Bar change as a stack: remove from the outside in down to the shared base, then add.
+  function change(from, to) {
+    var i = 0; while (i < from.length && i < to.length && from[i] === to[i]) i++;
+    return { remove: from.slice(i), add: to.slice(i) };
+  }
+  function restKind(set) {
+    if (set.kind === 'bar' || set.kind === 'warmup') return 'warmup';
+    if (set.kind === 'work' || set.kind === 'amrap') return 'work';
+    if (set.kind === 'partner' || set.kind === 'fsl') return 'fsl';
+    if (set.accessory) return 'accessory';
+    if (set.kind === 'aux') return set.restKind || 'work';
+    return 'accessory';
+  }
+  function isPartner(x) { return x.kind === 'partner' || x.of === 'partner'; }
+  function firstOpen(s) { for (var i = 0; i < s.sets.length; i++) if (!s.log[s.sets[i].id]) return i; return -1; }
+  function draftFor(s, i) {
+    var set = s.sets[i], lg = s.log[set.id];
+    return lg && lg.status !== 'skipped' ? { weight: lg.weight, reps: lg.reps } : { weight: set.weight, reps: set.reps };
+  }
+  function goTo(s, i) {
+    if (i < 0) { s.liftDone = true; s.cur = s.sets.length - 1; return s; }
+    s.cur = i; s.draft = draftFor(s, i); s.editing = !!s.log[s.sets[i].id]; s.liftDone = false; return s;
+  }
+  function withToast(s, prev, text, now) { s.toast = { text: text, until: now + 8000, undo: prev }; return s; }
+
+  function initial(lift) {
+    var s = { lift: lift.name, step: lift.step, sets: [], log: {}, cur: 0, draft: null, editing: false,
+      rest: null, liftDone: false, toast: null, sheet: null, auxCount: 0, last: 'Start of the lift' };
+    lift.sets.forEach(function (x, i) {
+      var p = x.kind === 'partner' || !!lift.accessory, eq = x.equipment || (lift.accessory ? lift.equipment : null);
+      s.sets.push({ id: 's' + i, kind: x.kind, label: x.label, group: x.group, weight: x.weight, reps: x.reps,
+        repsMax: x.repsMax || null, beat: x.beat || null, plates: (x.plates || []).slice(), pulley: p && eq === 'pulley', dumbbell: p && eq === 'powerblock',
+        bodyweight: p && eq === 'bodyweight', accessory: !!lift.accessory, swappable: p,
+        name: x.kind === 'partner' ? x.label.replace(/ \d+$/, '') : lift.name });
+    });
+    return goTo(s, 0);
+  }
+
+  function reduce(state, a, now) {
+    var s = clone(state), prev = state, set = s.sets[s.cur];
+    if (s.toast && now > s.toast.until) s.toast = null;
+    switch (a.type) {
+      case 'complete': {
+        if (s.liftDone) return s;
+        var miss = set.kind === 'amrap' && s.draft.reps < set.reps;
+        s.log[set.id] = { weight: s.draft.weight, reps: s.draft.reps, status: miss ? 'missed' : 'done' };
+        if (s.editing) { s.last = 'Corrected ' + set.label + ' to ' + s.draft.weight + ' × ' + s.draft.reps + '. Rest timer untouched.'; return goTo(s, firstOpen(s)); }
+        // FSL goes straight into its superset partner; everything else starts a rest.
+        s.rest = set.kind === 'fsl' ? null : { startedAt: now, pausedAt: null, pausedMs: 0, target: restFor(s, restKind(set)), after: set.label };
+        s.last = 'Logged ' + set.label + ' ' + s.draft.weight + ' × ' + s.draft.reps + (miss ? ' (missed: below ' + set.reps + ')' : '') + (s.rest ? '. Rest started.' : '. Straight into the partner set, no rest.');
+        return goTo(s, firstOpen(s));
+      }
+      case 'back': {
+        if (s.liftDone) { s.liftDone = false; return goTo(s, s.sets.length - 1); }
+        if (s.cur === 0) return s;
+        s.last = 'Back to ' + s.sets[s.cur - 1].label + (s.log[s.sets[s.cur - 1].id] ? ': showing what was logged, ready to correct.' : '.');
+        return goTo(s, s.cur - 1);
+      }
+      case 'skip': {
+        s.log[set.id] = { weight: set.weight, reps: set.reps, status: 'skipped' };
+        s.last = 'Skipped ' + set.label + '. It stays on the ring, struck through.';
+        goTo(s, firstOpen(s));
+        return s.liftDone ? withToast(s, prev, 'Skipped the rest of ' + s.lift, now) : s;
+      }
+      case 'skipWarmups': {
+        var n = 0; s.sets.forEach(function (x) { if ((x.kind === 'bar' || x.kind === 'warmup') && !s.log[x.id]) { s.log[x.id] = { weight: x.weight, reps: x.reps, status: 'skipped' }; n++; } });
+        s.last = 'Skipped ' + n + ' warm-up sets in one tap.';
+        return goTo(s, firstOpen(s));
+      }
+      case 'addSet': {
+        // The section is the group of the set on screen; the new AUX set goes after its last set and copies its last real lift set
+        // (the superset partner only when the partner is what is on screen).
+        var grp = set.group, wantPartner = isPartner(set), endIdx = -1, srcIdx = -1;
+        s.sets.forEach(function (x, i) { if (x.group === grp) { endIdx = i; if (isPartner(x) === wantPartner) srcIdx = i; } });
+        if (srcIdx < 0) srcIdx = endIdx;
+        var src = s.sets[srcIdx], srcLog = s.log[src.id] && s.log[src.id].status !== 'skipped' ? s.log[src.id] : null;
+        s.auxCount++;
+        var auxN = 0; s.sets.forEach(function (x) { if (x.kind === 'aux') auxN = Math.max(auxN, +x.label.replace(/\D+/g, '') || 0); });
+        auxN++;
+        var aux = { id: 'aux' + s.auxCount + '_' + now, kind: 'aux', of: src.kind === 'aux' ? src.of : src.kind, label: 'AUX ' + auxN, group: grp,
+          weight: srcLog ? srcLog.weight : src.weight, reps: srcLog ? srcLog.reps : src.reps, repsMax: null, beat: null, plates: (src.plates || []).slice(),
+          pulley: src.pulley, dumbbell: src.dumbbell, bodyweight: src.bodyweight, accessory: src.accessory, swappable: src.swappable, name: src.name, restKind: restKind(src) };
+        var at = endIdx + 1; s.sets.splice(at, 0, aux);   // at > cur: the lifter stays on the set on screen and reaches AUX in order
+        s.last = 'Added ' + aux.label + ' at the end of ' + grp + ', a copy of ' + src.label + ' (' + aux.weight + ' × ' + aux.reps + '). It does not count toward TM decisions.';
+        return s;
+      }
+      case 'deleteAux': {
+        if (set.kind !== 'aux') return s;
+        delete s.log[set.id]; s.sets.splice(s.cur, 1);
+        s.last = 'Deleted ' + set.label + '.';
+        return goTo(s, firstOpen(s));
+      }
+      case 'open': {
+        if (a.i === s.cur && !s.liftDone) return s;
+        var t = s.sets[a.i], lg = s.log[t.id];
+        s.last = 'Tapped ' + t.label + (lg ? ' on the ring: ' + (lg.status === 'skipped' ? 'it was skipped; Save logs it.' : 'showing ' + lg.weight + ' × ' + lg.reps + ', ready to correct.') : ' on the ring: doing it now, out of order.');
+        return goTo(s, a.i);
+      }
+      case 'cancelEdit': { s.last = 'Cancelled the correction; nothing changed.'; return goTo(s, firstOpen(s)); }
+      case 'dismiss': s.toast = null; return s;
+      case 'undo': {
+        if (!s.toast) return s;
+        var back = clone(s.toast.undo); back.toast = null; back.last = 'Undone: ' + s.toast.text + '.'; return back;
+      }
+      case 'step': {
+        var stepW = set.pulley || set.dumbbell || set.swappable ? 2.5 : s.step;
+        if (a.field === 'weight') {
+          // step to the next weight this equipment can actually make; skip the ones it can't
+          var w = s.draft.weight, lo = set.dumbbell ? 5 : set.swappable ? 0 : BAR, hi = set.dumbbell ? 50 : 700;
+          for (var k = 0; k < 40; k++) { w += a.dir * stepW; if (w < lo || w > hi) { w = s.draft.weight; break; } if (loadable(set, w)) break; }
+          s.draft.weight = w;
+        }
+        else s.draft.reps = Math.max(0, s.draft.reps + a.dir);
+        s.last = (a.field === 'weight' ? 'Weight ' : 'Reps ') + (a.dir > 0 ? '+' : '−') + ' → ' + s.draft.weight + ' × ' + s.draft.reps + ' (not logged until ✓).';
+        return s;
+      }
+      case 'pause': if (s.rest && !s.rest.pausedAt) { s.rest.pausedAt = now; s.last = 'Rest paused. The screen stays usable.'; } return s;
+      case 'resume': if (s.rest && s.rest.pausedAt) { s.rest.pausedMs += now - s.rest.pausedAt; s.rest.pausedAt = null; s.last = 'Rest resumed.'; } return s;
+      case 'openSwap': s.sheet = 'swap'; return s;
+      case 'closeSwap': s.sheet = null; return s;
+      case 'swap': {
+        var old = set.name;
+        s.sets.forEach(function (x) { if (x.swappable && x.name === old && !s.log[x.id]) { x.name = a.name; x.label = x.label.replace(old, a.name); x.weight = a.weight; x.plates = a.eq === 'pulley' || a.eq === 'barbell' ? solve(a.weight, a.eq === 'pulley').plates : []; if (a.reps) { x.reps = a.reps; x.repsMax = a.repsMax || null; } x.pulley = a.eq === 'pulley'; x.dumbbell = a.eq === 'powerblock'; x.bodyweight = a.eq === 'bodyweight'; } });
+        if (s.sets.every(function (x) { return x.accessory; })) s.lift = a.name;
+        s.sheet = null; goTo(s, s.cur);
+        s.last = 'Swapped ' + old + ' for ' + a.name + ' on the sets still to do.';
+        var before = clone(prev); before.sheet = null;
+        return withToast(s, before, 'Swapped to ' + a.name, now);
+      }
+      case 'fastForward': if (s.rest) s.rest.startedAt -= a.sec * 1000; return s;
+      default: return s;
+    }
+  }
+
+  // Everything the screen shows, derived from state + now.
+  function view(s, now) {
+    var set = s.sets[s.cur], d = s.draft;
+    var prescribed = d.weight === set.weight;
+    var plates = set.dumbbell || set.bodyweight ? [] : prescribed ? set.plates : solve(d.weight, set.pulley).plates;
+    var onBar = []; s.sets.forEach(function (x) { var lg = s.log[x.id]; if (lg && lg.status !== 'skipped' && !x.swappable) onBar = (lg.weight === x.weight ? x.plates : solve(lg.weight, false).plates); });
+    var rest = null;
+    if (s.rest) {
+      var el = Math.max(0, Math.floor(((s.rest.pausedAt || now) - s.rest.startedAt - s.rest.pausedMs) / 1000));
+      rest = { elapsed: el, target: s.rest.target, paused: !!s.rest.pausedAt, over: el > s.rest.target };
+    }
+    var ring = s.sets.map(function (x, i) {
+      var lg = s.log[x.id];
+      return { kind: x.kind === 'bar' ? 'bar' : x.kind, group: x.group, weight: x.weight || 45,
+        state: i === s.cur && !s.liftDone ? 'current' : lg ? (lg.status === 'skipped' ? 'skipped' : lg.status === 'missed' ? 'missed' : 'done') : 'todo' };
+    });
+    var warmupsLeft = s.sets.some(function (x) { return (x.kind === 'bar' || x.kind === 'warmup') && !s.log[x.id]; });
+    var amrap = set.kind === 'amrap';
+    return {
+      set: set, draft: d, plates: plates, change: set.swappable || s.editing ? null : change(onBar, plates), onBar: onBar, rest: rest, ring: ring,
+      amrap: amrap, missed: amrap && d.reps < set.reps, warmupsLeft: warmupsLeft,
+      count: (s.cur + 1) + ' / ' + s.sets.length, toast: s.toast && now <= s.toast.until ? s.toast : null
+    };
+  }
+  return { initial: initial, reduce: reduce, view: view, solve: solve, change: change, REST: REST, setRest: setRest, setPlates: setPlates, firstOpen: firstOpen, loadable: loadable };
+})();
+</script>
+

@@ -1,0 +1,21 @@
+<!-- @dsCard group="Workout" height=470 subtitle="Squat, at the AMRAP set" -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SetRing — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var sq=EZ.sample.squat(6);
+var c=EZ.Stepper({kind:'amrap',value:5,min:5,target:8});
+var centre='<span class="caps" style="color:var(--amrap)">Work 3 · AMRAP</span><span class="ez-num num-hero">205</span><span class="meta" style="color:var(--ink-2)">lb · 45 · 35 per side</span>';
+var mixed=EZ.sample.squat(9); mixed[3].state='skipped'; mixed.push({kind:'aux',group:'AUX',state:'todo',weight:155});
+var h='<div class="pv-row" style="align-items:flex-start;gap:24px"><div style="width:360px">'+EZ.SetRing({sets:sq,centre:centre,id:'a',label:'Squat sets'})+'</div>'+
+'<div style="width:300px">'+EZ.SetRing({sets:mixed,id:'b',centre:'<span class="caps" style="color:var(--ink-3)">FSL 2 → Face pull 2</span><span class="ez-num num-xl">155</span>'})+'<p class="meta pv-cap">Skipped warm-up 3 (struck), FSL paired with its partner (square), one AUX set (diamond).</p></div></div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

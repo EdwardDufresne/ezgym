@@ -1,0 +1,62 @@
+# ezgym web (chunks 3 and 4: the app shell and the workout UI)
+
+Static files, native ES modules, no build step. Served from one origin together with the API (`/api/v2`).
+Spec: `docs/spec-v2.md` ("App decisions"), events: `docs/api-v2.md`.
+
+## Run locally
+```bash
+cd api && DATABASE_PATH=/tmp/ezgym-dev.db .venv/bin/uvicorn app.main:app --port 8000   # the real API
+node web/tools/dev_server.cjs                                                            # http://localhost:8080
+```
+Open it at `http://localhost:8080` (service workers need localhost or https). Resize the window to 411x964 (open phone) or 480x565 (cover screen, under 700 px tall); the layout switches on viewport height.
+
+## Tests
+```bash
+node --test web/test/*.test.mjs        # pure logic + shell consistency (no browser, no deps)
+node --test web/e2e/smoke.test.cjs     # shell: offline launch, sync, login wall, back trap, updates (SHOTS=<dir> saves screenshots)
+node --test web/e2e/workout.test.cjs   # the workout UI at 411x964 and 480x565 against the real API; screenshots go to web/test/shots/ (gitignored)
+```
+The e2e test serves a temp copy of `web/` (so it can ship a "new version" mid-test) behind a tiny server with a login-wall switch.
+
+## After changing anything the app loads
+1. `python3 web/tools/sync_design_system.py` only if `docs/design/design-system` changed (writes `web/ds/`).
+2. `node web/tools/stamp.mjs` always. It hashes every file listed in `PRECACHE` in `sw.js` and writes the version into `sw.js` and `src/version.js`; the node tests fail if it is stale. A new file the app loads must also be added to `PRECACHE` (a test checks that every import is listed, so the app cannot break offline).
+
+## Layout
+| Path | What |
+|---|---|
+| `index.html`, `manifest.json`, `icons/` | shell (fullscreen display; regenerate icons with `node web/tools/make_icons.cjs`) |
+| `sw.js` | versioned shell cache (cache-first), API GETs network-first with cached fallback, POSTs never touched |
+| `src/logic/` | pure rules: `outbox.js` (sync state machine), `session.js` (workout reducer: cards, rings, events), `plates.js` (what each equipment can load, the stepper that skips the rest), `catalog.js` (swap / add pickers, the rack rule), `results.js` (Workout complete), `proposals.js` (Today's review), `rest.js` (timer, buzz), `draft.js` (recovery), `update-gate.js`, `back.js` |
+| `src/store.js`, `sync.js`, `api.js` | IndexedDB (kv + outbox), the sync engine, fetch wrappers |
+| `src/platform.js`, `update.js` | wake lock, vibrate, Android back trap; service worker registration and the update gate |
+| `src/swipe.js` | the swipe helper (pure `decide` + DOM `attach`) for the card deck and lift-to-lift swipes in the ring |
+| `src/ui/` | screens as HTML strings built from `window.EZ` (design system in `ds/`): `today`, `cards`, `ring`, `pickers`, `complete`, `lists` (History, Program: read-only), `settings` |
+
+## How the safety rules are met
+- **Every set is saved the moment it is logged.** One IndexedDB transaction writes the workout state and appends the event to the outbox (`store.commit`), so they cannot disagree after a crash. Events get a client UUID and a strictly increasing `at`.
+- **Sync** (`src/sync.js` over `logic/outbox.js`): batches in order; per event `accepted`/`duplicate` leave the queue, `retry` stays and backs off (2 s doubling to 5 min), `rejected` is parked in the outbox (visible in Settings, never resent, never dropped). Outage, 5xx: queue kept. A redirect to login (opaque redirect, 401/403, a 200 that is not JSON) is "not synced": queue kept, banner says "N not synced" with "Sign in to sync", which does a full-page navigation to `./?signin=...` (the service worker lets that one navigation reach the network so forward-auth runs and returns). A whole-batch 4xx is bisected to find the malformed event, which is then parked, not dropped.
+- **Updates**: a new service worker installs and waits (no `skipWaiting` at install, no reload from the worker). The page applies it only at a launch or foreground return with no workout active (`decideUpdate`). A waiting worker also takes over when the last tab closes (browser rule), so the worker keeps serving a workout in progress the shell version it started on (`shellVersion` in IndexedDB) until it ends. Never a reload mid-workout.
+- **Draft recovery**: the workout (cursor, draft numbers, rest start time) is saved on every action; reopening lands on the same set with the same rest timer, because the timer stores timestamps, not counters.
+- **Wake lock** is re-requested on every `visibilitychange` to visible. **Rest buzz** (`navigator.vibrate`) at the target and at target + offset (Settings, default 3:00); a buzz that fell due while the phone slept is marked handled, not fired late.
+- **Android back**: a history trap; dialogs close first, a workout asks "Leave the workout?", sub-screens pop, only Today asks "Close ezgym?" and only that confirm leaves the page.
+
+## The workout (chunk 4)
+Today (Start / Resume / Done for today with the next session; pending TM proposals as compact rows inside the Start card: Accept / Hold) -> **cards** (one swipeable card per lift, the mini ring, then Add accessory) -> **ring** (one lift's sets, steppers, the target loading, six fixed action slots) -> **Workout complete** -> Done -> Today.
+
+- One reducer (`logic/session.js`) owns the whole workout; every action returns the new state and the events it produced, and `main.js` commits both in one IndexedDB transaction (`store.commit`), so the outbox and the screen cannot disagree. Events: `session_started`, `set_logged` / `set_corrected` / `set_skipped` / `set_unskipped`, `aux_set_added` / `aux_set_deleted`, `accessory_swapped`, `accessory_added`, `session_ended`, `tm_proposal_decided`, `suggestion_decided`, `settings_changed`.
+- **Cards**: a main lift's card holds its warm-ups, work sets and FSL sets alternating with the paired accessory (squat with the PowerBlock row, bench with the face pull: no pulley on squat or press days); loose accessories and accessories added today are their own cards. Finishing a card returns to the cards with the next one centred. One rest timer for the whole workout keeps running while you look at another lift.
+- **Ring**: fixed slots Pause/Resume, Skip, Skip warm-ups, + Set, Delete set, Swap (dimmed, never moved). Back, Cancel and tapping any ring dot open a set for correcting (Save sends `set_corrected`; rest keeps running). + Set inserts an AUX set at the end of the section on screen (warm-up, work, FSL / partner); it is sent as `aux_set_added` when logged and never counts toward progress. Deleting an AUX set has no undo; swap and skipping the last set of a lift show the slim undo strip (8 s) which sends the inverse event.
+- **Steppers** skip weights the equipment cannot make (plate pairs from the inventory, pulley split over two sides, PowerBlock 5-50 lb with 2.5 adders). Plate and PowerBlock graphics show only the target loading.
+- **Swap / add** read `catalog` and `rack_rule` from the next-session payload (the program config is the single source). Recents and last-used accessory weights are remembered on the phone (`recents`, `accW` in IndexedDB).
+- **Workout complete** is computed on the phone (AMRAP vs beat, e1RM, PR against the cached History, skipped sets, duration). Proposals are only ever derived by the server: while events are unsent it says "Proposals after sync". The optional note (open screen only) goes out as a second `session_ended` carrying it.
+- **Android back**: sheet/dialog first (More goes back to the 3 best), a correction cancels, the ring asks "Back to the cards?", the cards ask "Leave the workout?", Complete asks, tab roots go to Today, only Today asks "Close ezgym?".
+- **Cover screen**: nothing sits in the camera band except the check (Done / Save) and Back / Cancel in the bottom-left zone x 12-206; the e2e test audits tap targets (72 cover, 48 open) and the band on every state it shoots.
+
+## Not in this chunk
+History detail / correct / delete, Program timeline and TM history chart, Settings > plates / program / rest targets / increments / default accessories, swipe on the review rows, accessory double-progression and rest-target suggestions (the server does not derive them yet), HA hooks. Deploy (compose service, Traefik, forward-auth exemptions for manifest/icons) is chunk 5.
+
+## Chunk 4 review fixes
+- Double taps: Start is guarded by an in-flight flag set before the first await; a second Complete within 400 ms of the last one (`DOUBLE_TAP_MS`, `w.lastCompleteAt`) is ignored. Automation that taps Complete faster must wait 450 ms.
+- One set-count definition: working sets lifted (warm-ups and AUX never count; skipped sets are shown apart, never as progress). History shows the server's `sets_logged`, which includes warm-ups, and says so.
+- Cover: weight is a visible "lb ±" button (also on the rest line), 3+ plates per side use compact chips, Today collapses proposals to "Review N proposals" with Start above, Complete lists the server's proposals once synced and shows skipped sets as one line.

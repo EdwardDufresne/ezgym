@@ -1,0 +1,17 @@
+<!-- @dsCard group="Overlays" height=470 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>BottomSheet — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}.pv{padding:0}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var body=EZ.Option({title:'DB rear-delt fly',meta:'Upper back · DB · last 25 × 15'})+EZ.Option({title:'Pulley seated row',meta:'Pull · pulley · last 70 × 12'})+EZ.Option({title:'Chest-supported DB row',meta:'Pull · DB + bench'})+EZ.Option({title:'More…',meta:'All slots, recent first',more:true});
+var h='<div class="pv-screen" style="height:450px">'+EZ.BottomSheet({title:'Swap Face pull',meta:'Best 3 for Upper back',body:body})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

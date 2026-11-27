@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings · cover</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+.cv .ez-btn{min-height:72px}
+</style>
+</helmet>
+<div class="cv" style="position: relative; width: 480px; height: 565px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans)">
+  <header style="position: absolute; left: 12px; right: 12px; top: 4px; display: flex; align-items: center; gap: 12px">
+    <x-import component-from-global-scope="EZ.X.Button" label="Today" icon="back" variant="secondary"></x-import>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span class="heading">Settings</span>
+      <span class="caps" style="color: var(--ink-3)">Plate inventory</span>
+    </div>
+  </header>
+  <div style="position: absolute; left: 12px; right: 12px; top: 88px; height: 316px; overflow: hidden; display: flex; flex-direction: column; gap: 8px">
+    <sc-for list="{{ plates }}" as="p" hint-placeholder-count="4">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <div style="width: 72px; display: flex; justify-content: center"><x-import component-from-global-scope="EZ.X.PlateList" plates="{{ p.one }}" size="lg"></x-import></div>
+        <div style="flex: 1"><x-import component-from-global-scope="EZ.X.Stepper" kind="reps" size="cover" value="{{ p.count }}" unit="plates" label="{{ p.label }}"></x-import></div>
+      </div>
+    </sc-for>
+  </div>
+  <x-import component-from-global-scope="EZ.X.CoverBand" zone="{{ no }}"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":480,"height":565}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var D = window.EZDATA;
+    return { no: false, plates: D.inventory.map(function (e) { return { one: [e[0]], count: e[1], label: e[0] + ' lb plates' }; }) };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swap accessory · open</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+.tall .ez-sheet{top:96px}
+.tabs{display:flex;gap:8px;overflow:hidden;margin:0 -16px;padding:0 16px}
+.grp{margin:8px 0 0;color:var(--ink-3)}
+</style>
+</helmet>
+<div class="{{ sheetClass }}" style="position: relative; width: 411px; height: 964px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans)">
+  <sc-if value="{{ onRing }}" hint-placeholder-val="{{ true }}">
+    <dc-import name="Ring" state="fsl" hint-size="411px,964px"></dc-import>
+  </sc-if>
+  <sc-if value="{{ onCards }}" hint-placeholder-val="{{ false }}">
+    <dc-import name="Cards" state="add" hint-size="411px,964px"></dc-import>
+  </sc-if>
+  <div style="position: absolute; inset: 0">
+    <x-import component-from-global-scope="EZ.X.BottomSheet" title="{{ title }}" meta="{{ meta }}" body="{{ body }}"></x-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["swap","more","add"],"default":"swap"},"$preview":{"width":411,"height":964}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var EZ = window.EZ, st = this.props.state ?? 'swap';
+    var slots = ['Pull', 'Upper back', 'Shoulders', 'Push', 'Arms', 'Core', 'Legs'];
+    var lists = {
+      'Upper back': ['Face pull', 'DB rear-delt fly'],
+      'Pull': ['Chin-up', 'Pulley pulldown', 'Pulley seated row', 'PowerBlock one-arm row', 'Chest-supported DB row'],
+      'Arms': ['DB curl', 'Hammer curl', 'Incline DB curl', 'Pulley curl', 'Pushdown', 'Overhead rope extension', 'Overhead DB extension', 'DB skull crusher', 'Barbell skull crusher'],
+      'Core': ['Hanging knee raise', 'Pulley crunch', 'DB side bend']
+    };
+    var row = function (t, m) { return EZ.ListRow({ title: t, meta: m, chevron: false, trail: EZ.icon('plus', 22) }); };
+    var tabs = function (order, sel) { return '<div class="tabs">' + order.map(function (s) { return EZ.Chip({ label: s, tap: true, selected: s === sel }); }).join('') + '</div>'; };
+    var body, title, meta;
+    if (st === 'swap') {
+      title = 'Swap Face pull'; meta = 'Best 3 for Upper back with your equipment';
+      body = EZ.Option({ title: 'DB rear-delt fly', meta: 'Upper back · DB · last 25 × 15' }) + EZ.Option({ title: 'Pulley seated row', meta: 'Pull · pulley · last 70 × 12' }) +
+        EZ.Option({ title: 'Chest-supported DB row', meta: 'Pull · DB + bench' }) + EZ.Option({ title: 'More…', meta: 'Every slot, recent first', more: true });
+    } else if (st === 'more') {
+      title = 'Swap Face pull'; meta = 'All accessories';
+      body = tabs(slots.slice(1, 2).concat(['Pull', 'Shoulders', 'Push', 'Arms', 'Core', 'Legs']), 'Upper back') +
+        '<p class="caps grp">Recent</p><div class="ez-group">' + row('DB rear-delt fly', 'Upper back · last 25 × 15') + row('Pulley seated row', 'Pull · last 70 × 12') + '</div>' +
+        '<p class="caps grp">Upper back</p><div class="ez-group">' + row('DB rear-delt fly', 'DB') + '</div>' +
+        '<p class="caps grp">Pull</p><div class="ez-group">' + lists.Pull.map(function (x) { return row(x, x.indexOf('Pulley') === 0 ? 'Pulley' : x.indexOf('DB') >= 0 || x.indexOf('PowerBlock') === 0 ? 'PowerBlock' : 'Pull-up bar'); }).join('') + '</div>';
+    } else {
+      title = 'Add accessory'; meta = 'Slots not trained today come first';
+      body = tabs(['Arms', 'Core', 'Pull', 'Upper back', 'Shoulders', 'Push', 'Legs'], 'Arms') +
+        '<p class="caps grp">Arms · not trained today</p><div class="ez-group">' + lists.Arms.slice(0, 6).map(function (x) { return row(x, x.indexOf('Pulley') === 0 || x.indexOf('rope') > 0 || x === 'Pushdown' ? 'Pulley' : 'PowerBlock'); }).join('') + '</div>' +
+        '<p class="caps grp">Core · not trained today</p><div class="ez-group">' + lists.Core.map(function (x) { return row(x, x.indexOf('Pulley') === 0 ? 'Pulley' : x.indexOf('DB') === 0 ? 'PowerBlock' : 'Pull-up bar'); }).join('') + '</div>';
+    }
+    return { body: body, title: title, meta: meta, onRing: st !== 'add', onCards: st === 'add', sheetClass: st === 'swap' ? '' : 'tall' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<!-- @dsCard group="Actions" height=220 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>IconButton — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var h='<div class="pv-row" style="gap:20px">'+EZ.IconButton({icon:'pause',label:'Pause'})+EZ.IconButton({icon:'plus',label:'+ Set'})+EZ.IconButton({icon:'swap',label:'Swap'})+EZ.IconButton({icon:'skip',label:'Skip'})+EZ.IconButton({icon:'gear',label:'Settings'})+EZ.IconButton({icon:'play',label:'Resume',active:true})+EZ.IconButton({icon:'close',label:'Delete set',tone:'red'})+'</div>'+
+'<div class="pv-row" style="gap:20px">'+EZ.IconButton({icon:'pause',label:'Pause',size:'cover'})+EZ.IconButton({icon:'plus',label:'+ Set',size:'cover'})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

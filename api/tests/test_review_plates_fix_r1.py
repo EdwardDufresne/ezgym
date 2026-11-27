@@ -117,9 +117,13 @@ class Oracle:
         return res
 
 
-SHIP_COUNTS = {45: 6, 35: 2, 25: 4, 10: 4, 5: 4, 2.5: 4, 1.25: 2}
+SHIP_COUNTS = {45: 6, 35: 2, 25: 4, 15: 2, 10: 4, 5: 4, 2.5: 4, 1.25: 2}     # Edward's inventory since 2026-11-26 (2 x 15 lb added)
+OLD_COUNTS = {45: 6, 35: 2, 25: 4, 10: 4, 5: 4, 2.5: 4, 1.25: 2}               # before the 15s: kept as a planner-behaviour fixture
 INV = PlateInventory.from_pairs(45, SHIP_COUNTS, avoid=[35])
 OR = Oracle(45, {p: n // 2 for p, n in SHIP_COUNTS.items()}, avoid=[35])
+OLD_INV = PlateInventory.from_pairs(45, OLD_COUNTS, avoid=[35])
+OLD_OR = Oracle(45, {p: n // 2 for p, n in OLD_COUNTS.items()}, avoid=[35])
+INVENTORIES = [pytest.param(INV, OR, id="shipped"), pytest.param(OLD_INV, OLD_OR, id="pre-15s")]
 NO35 = PlateInventory.from_pairs(45, {k: v for k, v in SHIP_COUNTS.items() if k != 35})
 OR_NO35 = Oracle(45, {p: n // 2 for p, n in SHIP_COUNTS.items() if p != 35})
 
@@ -261,19 +265,26 @@ def test_shipped_sessions_at_other_tms_match_oracle(tms):
             check_plan(plan, sets, INV, OR, lp.step, 5.0)
 
 
-def test_shipped_program_totals_are_236_256_296_184():
-    """Moves per lift over one 11-session cycle, from the oracle's own minimum (not the planner's report)."""
+@pytest.mark.parametrize("inv_obj,oracle,want_totals", [
+    pytest.param(None, OR, {"squat": 214, "bench": 202, "deadlift": 256, "press": 178}, id="shipped-with-15s"),
+    pytest.param(OLD_INV, OLD_OR, {"squat": 236, "bench": 256, "deadlift": 296, "press": 184}, id="pre-15s"),
+])
+def test_program_totals_per_macro_cycle(inv_obj, oracle, want_totals):
+    """Moves per lift over one 11-session cycle, from the oracle's own minimum (not the planner's report).
+    Shipped inventory (2 x 15 lb added 2026-11-26): 214 / 202 / 256 / 178. The pre-15s inventory stays as a fixture: 236 / 256 / 296 / 184."""
     tms = {"squat": 240.0, "bench": 180.0, "deadlift": 315.0, "press": 105.0}
-    inv = plate_inventory(PROGRAM)
+    inv = plate_inventory(PROGRAM) if inv_obj is None else inv_obj
     got, want = dict.fromkeys(LIFTS, 0), dict.fromkeys(LIFTS, 0)
     for seq in range(22):
         for lp in prescribe_session(PROGRAM, tms, position_for(PROGRAM, seq)).lifts:
-            got[lp.lift] += plan_lift(PROGRAM, lp, inv).total_moves
-            want[lp.lift] += OR.best(session_oracle_input(lp), lp.step, order="moves")[0]
-    assert got == want == {"squat": 236, "bench": 256, "deadlift": 296, "press": 184}
+            plan = plan_lift(PROGRAM, lp, inv) if inv_obj is None else plan_plates(session_sets(lp), inv, step=lp.step, max_adjust=5.0)
+            got[lp.lift] += plan.total_moves
+            want[lp.lift] += oracle.best(session_oracle_input(lp), lp.step, order="moves")[0]
+    assert got == want == want_totals
 
 
-def test_random_fixed_sequences_match_oracle_with_shipped_inventory():
+@pytest.mark.parametrize("INV,OR", INVENTORIES)
+def test_random_fixed_sequences_match_oracle_with_shipped_inventory(INV, OR):
     rng = random.Random(20261125)
     for _ in range(250):
         ws = [45 + 2.5 * rng.randint(-2, 150) for _ in range(rng.randint(1, 9))]
@@ -283,7 +294,8 @@ def test_random_fixed_sequences_match_oracle_with_shipped_inventory():
         check_plan(plan, sets, INV, OR, 5, 5.0)
 
 
-def test_random_sequences_with_adjustable_warmups_match_oracle():
+@pytest.mark.parametrize("INV,OR", INVENTORIES)
+def test_random_sequences_with_adjustable_warmups_match_oracle(INV, OR):
     rng = random.Random(77)
     for _ in range(150):
         step = rng.choice([2.5, 5.0])
@@ -374,9 +386,10 @@ def test_decreasing_sequence_is_allowed_for_fixed_sets_and_costs_correctly():
     assert [l.weight for l in p.loads] == [205, 155, 95]
 
 
-def test_unloadable_and_below_bar_weights_are_replaced_and_flagged():
+@pytest.mark.parametrize("INV,OR,top", [pytest.param(INV, OR, 587.5, id="shipped"), pytest.param(OLD_INV, OLD_OR, 557.5, id="pre-15s")])
+def test_unloadable_and_below_bar_weights_are_replaced_and_flagged(INV, OR, top):
     p = plan_plates([PlateSet(30), PlateSet(46), PlateSet(101.25), PlateSet(900)], INV, step=5)
-    assert [l.weight for l in p.loads] == [45.0, 45.0, 100.0, 557.5]
+    assert [l.weight for l in p.loads] == [45.0, 45.0, 100.0, top]
     assert all(l.flags[0] == "unloadable" for l in p.loads) and p.loads[3].flags[0] == "unloadable"
     check_plan(p, [PlateSet(30), PlateSet(46), PlateSet(101.25), PlateSet(900)], INV, OR, 5, 5.0)
 

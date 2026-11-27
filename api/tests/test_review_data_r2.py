@@ -227,7 +227,7 @@ def test_uuid_spellings_are_the_same_write(client, db):
         r = post(client, "/sessions", dict(body, client_uuid=spelling))
         assert r.status_code == 200 and r.json()["duplicate"] is True, (spelling, r.text)
     assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 1
-    assert db.execute("SELECT client_uuid FROM sessions").fetchone()[0] == u
+    assert db.execute("SELECT id FROM sessions").fetchone()[0] == u
 
 
 def test_huge_seq_is_a_clean_409_not_a_500(client):
@@ -315,8 +315,9 @@ def test_decisions_racing_a_session_log_leave_consistent_tm_in_force(client, db)
         t.join()
     assert set(results.values()) == {200, 201} and results["log"] == 201
     rows = db.execute("SELECT lift, tm, effective_from_seq, proposal_id FROM tm_history WHERE source = 'accepted'"
-                      " ORDER BY id").fetchall()
-    assert len(rows) == 4 and {r["proposal_id"] for r in rows} == {p["id"] for p in pending}
+                      " ORDER BY idx").fetchall()
+    by_number = {n: k for k, n in __import__("tests.api_helpers", fromlist=["x"]).legacy_ids(client).items()}
+    assert len(rows) == 4 and {r["proposal_id"] for r in rows} == {by_number[p["id"]] for p in pending}
     assert all(r["effective_from_seq"] in (2, 3) for r in rows)
     # the TM stored on session 2's squat/bench sets is the TM in force at seq 2 per the history, whichever won
     for lift in ("squat", "bench"):

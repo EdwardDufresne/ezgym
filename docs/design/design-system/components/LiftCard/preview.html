@@ -1,0 +1,18 @@
+<!-- @dsCard group="Workout" height=640 subtitle="Start · mid-workout · done · Add accessory" -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>LiftCard — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var sq=EZ.sample.squat(0), mid=EZ.sample.squat(9), done=EZ.sample.squat(17);
+var card=function(sets,o){return EZ.LiftCard(Object.assign({name:'Squat',sets:sets,topWeight:205,top:'205 × 5+',topAmrap:true,last:'205 × 8',legend:'Warm-up · Work · FSL + Face pull'},o||{}))};
+var h='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">'+card(sq)+card(mid,{legend:''})+card(done,{done:true,result:'205 × 9',resultTone:'green',legend:''})+EZ.LiftCard({kind:'add'})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

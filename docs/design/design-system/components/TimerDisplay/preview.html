@@ -1,0 +1,16 @@
+<!-- @dsCard group="Workout" height=190 subtitle="Resting · past target · paused" -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>TimerDisplay — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var h='<div class="pv-row" style="gap:40px;justify-content:space-around">'+EZ.TimerDisplay({elapsed:'1:10',target:'3:30'})+EZ.TimerDisplay({elapsed:'3:42',target:'3:30',over:'0:12',state:'over'})+EZ.TimerDisplay({elapsed:'4:12',target:'3:30',state:'paused'})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-"""GET /sessions/next and POST /sessions."""
+"""GET /sessions/next (the write path is POST /events)."""
 import sqlite3
 from datetime import datetime
 
@@ -8,9 +8,7 @@ from fastapi.responses import JSONResponse
 from ..db import get_conn
 from ..deps import get_now, get_program
 from ..program.config_types import ProgramConfig
-from ..schemas import SessionLogIn
 from ..services.payload import build_next_session
-from ..services.sessions import log_session
 
 router = APIRouter()
 
@@ -36,11 +34,3 @@ def next_session(request: Request, conn: sqlite3.Connection = Depends(get_conn),
     if etag_matches(request.headers.get("if-none-match"), etag):
         return Response(status_code=304, headers={"ETag": etag})
     return JSONResponse(payload, headers={"ETag": etag})
-
-
-@router.post("/sessions")
-def post_session(data: SessionLogIn, conn: sqlite3.Connection = Depends(get_conn),
-                 program: ProgramConfig = Depends(get_program), now: datetime = Depends(get_now)):
-    """Log a completed session: 201 the first time, 200 with duplicate true on a replay."""
-    outcome = log_session(conn, program, data, now=now)
-    return JSONResponse(outcome.body, status_code=outcome.status_code)

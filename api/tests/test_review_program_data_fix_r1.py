@@ -393,8 +393,8 @@ def test_422_confirm_does_not_leave_state_behind(client, pending, db):
     before = db.execute("SELECT COUNT(*) FROM tm_history").fetchone()[0]
     assert decide(client, pending["squat"], tm=400.0).status_code == 422
     assert db.execute("SELECT COUNT(*) FROM tm_history").fetchone()[0] == before
-    assert db.execute("SELECT status FROM tm_proposals WHERE id = ?", (pending["squat"],)).fetchone()[0] == "pending"
-    assert db.execute("SELECT COUNT(*) FROM client_writes WHERE kind = 'tm_decision'").fetchone()[0] == 0
+    assert get(client, "/tm-proposals").json()["proposals"][0]["status"] == "pending"
+    assert db.execute("SELECT COUNT(*) FROM events WHERE type = 'tm_proposal_decided'").fetchone()[0] == 0
 
 
 def test_confirm_true_does_not_waive_the_step_rule(client, pending):
@@ -456,7 +456,7 @@ def test_not_due_session_without_seq_is_a_409_that_records_nothing_and_succeeds_
     d = err(r)
     assert d["code"] == "session_not_due" and d["expected_seq"] == 0 and d["expected_session_key"] == "A"
     assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 0
-    assert db.execute("SELECT COUNT(*) FROM client_writes").fetchone()[0] == 0
+    assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
     log_next(client)                                             # A lands
     r2 = post(client, "/sessions", bodyB)                          # the identical body now succeeds
     assert r2.status_code == 201 and r2.json()["session"]["seq"] == 1 and r2.json()["session"]["session_key"] == "B"
@@ -475,7 +475,7 @@ def test_seq_gap_and_seq_conflict_are_unchanged(client):
     r = post(client, "/sessions", {**base, "client_uuid": new_uuid(), "seq": 3})
     assert r.status_code == 409 and err(r)["code"] == "seq_gap" and err(r)["expected_seq"] == 1
     r = post(client, "/sessions", {**base, "client_uuid": new_uuid(), "seq": 0, "session_key": "A"})
-    assert r.status_code == 409 and err(r)["code"] == "seq_conflict"
+    assert r.status_code == 201                          # a different id at a logged seq is a real second session: kept
 
 
 def test_replay_of_a_landed_session_is_a_200_duplicate_even_though_its_key_is_no_longer_due(client):
@@ -708,7 +708,7 @@ def test_labels_and_payload_over_the_whole_macro_cycle():
 
 # ======================================================================================== plate oracle
 
-PAIRS = {F(45): 3, F(35): 1, F(25): 2, F(10): 2, F(5): 2, F(5, 2): 2, F(5, 4): 1}       # 45x6 35x2 25x4 10x4 5x4 2.5x4 1.25x2
+PAIRS = {F(45): 3, F(35): 1, F(25): 2, F(15): 1, F(10): 2, F(5): 2, F(5, 2): 2, F(5, 4): 1}       # 45x6 35x2 25x4 15x2 10x4 5x4 2.5x4 1.25x2
 PLATES = sorted(PAIRS, reverse=True)
 
 
@@ -804,7 +804,7 @@ def test_oracle_sanity_examples():
 
 
 def _planner_cost(sets, step):
-    inv = PlateInventory(45.0, ((45.0, 6), (35.0, 2), (25.0, 4), (10.0, 4), (5.0, 4), (2.5, 4), (1.25, 2)), frozenset({35.0}))
+    inv = PlateInventory(45.0, ((45.0, 6), (35.0, 2), (25.0, 4), (15.0, 2), (10.0, 4), (5.0, 4), (2.5, 4), (1.25, 2)), frozenset({35.0}))
     plan = plan_plates([PlateSet(float(w), None if e is None else float(e)) for w, e in sets], inv, step=float(step), max_adjust=5.0)
     return plan
 
@@ -888,7 +888,7 @@ def test_planner_matches_the_oracle_on_random_sequences():
 
 # ---------------------------------------------------------------------------------- plate edge cases
 
-@pytest.mark.parametrize("w, expect", [(44.0, 45.0), (10.0, 45.0), (557.5, 557.5), (560.0, 557.5), (900.0, 557.5)])
+@pytest.mark.parametrize("w, expect", [(44.0, 45.0), (10.0, 45.0), (557.5, 557.5), (560.0, 560.0), (587.5, 587.5), (590.0, 587.5), (900.0, 587.5)])
 def test_out_of_range_weights_are_clamped_to_loadable_and_flagged(w, expect):
     plan = _planner_cost([(F(str(w)), None)], 5)
     load = plan.loads[0]
@@ -905,7 +905,7 @@ def test_no_set_is_ever_planned_below_the_bar_or_over_the_inventory():
                 sets = spec_sets_for(seq, lift, tm)
                 plan = _planner_cost(sets, STEP[lift])
                 _check_plan_is_valid(plan, sets)
-                assert all(45.0 <= l.weight <= 557.5 for l in plan.loads)
+                assert all(45.0 <= l.weight <= 587.5 for l in plan.loads)
 
 
 # ------------------------------------------------------------------------------ defects found in review

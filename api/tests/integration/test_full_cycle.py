@@ -57,7 +57,7 @@ def test_full_program_cycle(client, clock_box, db):
 
     # ------------------------------------------------------------------ first run: seeding
     h = get(client, "/health").json()
-    assert (h["status"], h["api"], h["schema"]) == ("ok", 2, 1)
+    assert (h["status"], h["api"], h["schema"]) == ("ok", 2, 2)
     st = get(client, "/program").json()
     assert st["completed_sessions"] == 0 and st["pending_proposals"] == []
     assert tms_in_force(client) == tms == {"squat": 240.0, "bench": 180.0, "deadlift": 315.0, "press": 105.0}
@@ -78,20 +78,22 @@ def test_full_program_cycle(client, clock_box, db):
     bn = {s["slot"]: s for s in lift_sets(p0, "bench")}
     assert [bn[f"bench:work:{i}"]["weight"] for i in (1, 2, 3)] == [117.5, 135.0, 152.5]   # 117, 135, 153 -> 2.5 grid
     assert "bench:bar:1" not in bn
-    # plate moves, computed by hand (heaviest innermost, last-in-first-out; the first set builds on the empty bar):
-    # squat 45 | 25 | 25+10 | 45+5 | 45+10 | 45+10+10+2.5 | 45+35 | 45+10 x5 costs 0+1+1+4+2+2+4+2+0+0+0+0 = 16 to load,
-    # plus 2 to strip the last 45+10 (each lift ends with the bar cleared) = 18 in all.
-    # 35s appear only where they save moves (here the 205 top set), and every adjusted warm-up is within 5 lb of exact.
+    # plate moves, computed by hand (heaviest innermost, last-in-first-out; the first set builds on the empty bar), with the 2 x 15 lb:
+    # squat 45 | 25 | 25+10 | 25+25 | 25+25+5 | 25+25+15+2.5 | 25+25+15+10+5 | 25+25+5 x5 costs 0+1+1+2+1+3+3+4+0+0+0+0 = 15 to load,
+    # plus 3 to strip the last 25+25+5 (each lift ends with the bar cleared) = 18 in all. No 35 is needed any more.
+    # Every adjusted warm-up is within 5 lb of exact (the 120 warm-up is loaded as 115).
     sq_list = lift_sets(p0, "squat")
-    assert [s["plates"]["text"] for s in sq_list][:7] == ["bar", "25", "25 + 10", "45 + 5", "45 + 10", "45 + 10 + 10 + 2.5", "45 + 35"]
-    assert [s["plates"]["changes"] for s in sq_list] == [0, 1, 1, 4, 2, 2, 4, 2, 0, 0, 0, 0]
+    assert [s["plates"]["text"] for s in sq_list][:7] == ["bar", "25", "25 + 10", "25 + 25", "25 + 25 + 5", "25 + 25 + 15 + 2.5", "25 + 25 + 15 + 10 + 5"]
+    assert [s["plates"]["changes"] for s in sq_list] == [0, 1, 1, 2, 1, 3, 3, 4, 0, 0, 0, 0]
     assert [s["weight"] for s in sq_list][:4] == [45.0, 95.0, 115.0, 145.0] and sq_list[2]["nominal_weight"] == 120.0   # exact 120, adjusted down 5
-    last = sq_list[6]["plates"]                       # 45+10+10+2.5 -> 45+35: three plates off the outside, the 35 on
+    last = sq_list[6]["plates"]                       # 25+25+15+2.5 -> 25+25+15+10+5: the 2.5 comes off, the 10 and 5 go on
     assert ([(d["plate"], d["count"]) for d in last["removed"]], [(d["plate"], d["count"]) for d in last["added"]]) == (
-        [(10.0, 2), (2.5, 1)], [(35.0, 1)])
-    assert last["flags"] == ["avoided_plate"] and last["changes"] == 4
+        [(2.5, 1)], [(10.0, 1), (5.0, 1)])
+    assert last["flags"] == [] and last["changes"] == 3
     assert next(l for l in p0["lifts"] if l["lift"] == "squat")["plate_changes"] == 18
-    assert next(l for l in p0["lifts"] if l["lift"] == "bench")["plate_changes"] == 22
+    # bench: 15 | 25 | 25+5 | 25+10+1.25 | 25+10+10 | 25+10+10+5+2.5+1.25 | 25+10+1.25 x5 = 1+2+1+3+2+3+5 = 17, +3 strip = 20
+    assert [s["plates"]["changes"] for s in lift_sets(p0, "bench")] == [1, 2, 1, 3, 2, 3, 5, 0, 0, 0, 0]
+    assert next(l for l in p0["lifts"] if l["lift"] == "bench")["plate_changes"] == 20
     # AMRAP / range labels are on the payload: the calibration rep-outs only, nothing else
     amrap_label = {"kind": "amrap", "text": "AMRAP @ 2 RIR", "long_text": "As many reps as possible, stop with 2 reps in reserve"}
     assert [s["slot"] for l in p0["lifts"] for s in l["sets"] if s["label"]] == ["squat:work:3", "bench:work:3"]
@@ -222,7 +224,7 @@ def test_full_program_cycle(client, clock_box, db):
         "squat:amrap:1": anchor_label, "bench:amrap:1": anchor_label}        # Anchor "+" sets; calibration is over
     # 265 / 190 plate moves (loads + strip) for this session, from the independent optimum (and checked set by set in check_payload)
     assert [l["plate_changes"] for l in p14["lifts"]] == [o.min_plate_moves(o.expected_sets("squat", 265.0, o.position(14)), "squat"),
-                                                          o.min_plate_moves(o.expected_sets("bench", 190.0, o.position(14)), "bench")] == [26, 28]
+                                                          o.min_plate_moves(o.expected_sets("bench", 190.0, o.position(14)), "bench")] == [24, 26]
     for seq in range(14, 20):
         out, _ = log(client, tms, seq=seq, overrides=amrap_reps[seq])
         assert (out["new_proposals"] == []) == (seq != 19), seq        # AMRAP reps never move a TM
@@ -305,7 +307,7 @@ def test_full_program_cycle(client, clock_box, db):
     assert by_lift["deadlift"] == [(315.0, 0, "initial"), (345.0, 2, "accepted"), (355.0, 12, "accepted"),
                                    (365.0, 20, "accepted")]
     assert by_lift["press"] == [(105.0, 0, "initial"), (110.0, 6, "accepted"), (115.0, 12, "accepted"), (120.0, 20, "accepted")]
-    assert all(h["set_at"].endswith("Z") for h in hist)
+    assert all(h["set_at"].endswith("Z") for h in hist if h["source"] != "initial")      # initial rows have no date
     held = get(client, "/tm-proposals", params={"status": "held"}).json()["proposals"]
     assert [(p["lift"], p["reason"], p["trigger_seq"]) for p in held] == [
         ("bench", "calibration", 0), ("press", "calibration", 1), ("deadlift", "cycle_end", 5), ("bench", "cycle_end", 19),
@@ -359,10 +361,7 @@ def test_replays_and_out_of_order_sync_never_double_count(client, db):
     r = post(client, "/sessions", changed)
     assert r.status_code == 200 and r.json()["duplicate"] is True
     assert db.execute("SELECT MAX(reps) FROM set_logs s JOIN sessions x ON x.id = s.session_id WHERE x.seq = 3").fetchone()[0] != 99
-    # a different uuid for an already logged seq is a conflict, not a second session
-    r = post(client, "/sessions", dict(bodies[2], client_uuid=new_uuid()))
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "seq_conflict"
-    assert counts() == stored
+    # (a different id at an already logged seq is a real second session and is kept: see test_events_api.py)
     # session 5 still lands once its predecessors are in, and ends Leader 1: four proposals, once
     out = post(client, "/sessions", bodies[5])
     assert out.status_code == 201
@@ -396,11 +395,6 @@ def test_replays_and_out_of_order_sync_never_double_count(client, db):
     assert r.status_code == 409 and r.json()["detail"]["code"] == "already_decided"
     after = get(client, "/tm-history").json()["history"]
     assert len(after) == len(before) + 1 and after[-1]["lift"] == "squat" and after[-1]["effective_from_seq"] == 6
-    # a uuid already spent on a session cannot be reused for a decision (and vice versa)
-    r = post(client, f"/tm-proposals/{cyc['bench']['id']}/decision", {"client_uuid": uuids[2], "decision": "accept"})
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "uuid_reuse"
-    r = post(client, "/sessions", dict(bodies[2], client_uuid=u))
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "uuid_reuse"
     assert len(get(client, "/tm-history").json()["history"]) == len(after)
 
 
@@ -518,7 +512,8 @@ def test_input_guards_through_the_api(client, db):
     bench = pending(client)["bench"]
     r = decide(client, bench["id"], tm=225.0)
     assert r.status_code == 200 and r.json()["tm_applied"] == 225.0
-    # NaN / Infinity literals are a plain 422, never a 500
-    raw = '{"client_uuid": "%s", "decision": "accept", "tm": NaN}' % new_uuid()
-    r = client.post(f"/api/v2/tm-proposals/{pending(client)['deadlift']['id']}/decision", content=raw, headers={"content-type": "application/json"})
-    assert r.status_code == 422
+    # NaN / Infinity literals are one rejected event, never a 500
+    raw = ('{"events": [{"id": "%s", "type": "tm_proposal_decided", "at": "2026-11-26T18:00:00Z", "payload": '
+           '{"proposal": "%s", "decision": "accept", "tm": NaN}}]}' % (new_uuid(), pending(client)['deadlift']['id']))
+    r = client.post("/api/v2/events", content=raw, headers={"content-type": "application/json"})
+    assert r.status_code == 200 and r.json()["results"][0]["code"] == "invalid_event"

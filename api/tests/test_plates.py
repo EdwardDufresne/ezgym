@@ -14,8 +14,12 @@ import pytest
 from app.plates import (PlateInventory, PlateSet, format_stack, is_loadable, nearest_loadable,
                         plan_plates, stack_for, transition_moves)
 
+# INV is the PRE-15s inventory (Edward before 2026-11-26). It stays the fixture for the planner-behaviour tests below, whose
+# hand-computed expectations (plan 7.2) were derived on it; EDWARD is the shipped inventory with his 2 x 15 lb plates.
 INV = PlateInventory.from_pairs(
     45, {45: 6, 35: 2, 25: 4, 10: 4, 5: 4, 2.5: 4, 1.25: 2}, avoid=[35])
+EDWARD = PlateInventory.from_pairs(
+    45, {45: 6, 35: 2, 25: 4, 15: 2, 10: 4, 5: 4, 2.5: 4, 1.25: 2}, avoid=[35])
 S = lambda *xs: tuple((float(p), n) for p, n in xs)  # noqa: E731
 
 
@@ -494,3 +498,38 @@ def test_removed_plus_readded_plate_counts_each_move():
     assert l.per_side == S((45, 1), (25, 1), (10, 1))
     assert l.delta == S((25, 1)) and l.removed == S((10, 1)) and l.added == S((25, 1), (10, 1))
     assert l.changes == 3 and p.total_changes == 5
+
+
+# --------------------------------------------------------------------- shipped inventory (with the 2 x 15 lb)
+@pytest.mark.parametrize("weight,default,with35", [
+    (125, S((25, 1), (15, 1)), S((35, 1), (5, 1))),                      # 40 per side: 25+15 now (was 25+10+5)
+    (155, S((45, 1), (10, 1)), S((45, 1), (10, 1))),                     # 55: 45+10
+    (180, S((45, 1), (15, 1), (5, 1), (2.5, 1)), S((45, 1), (15, 1), (5, 1), (2.5, 1))),   # 67.5: largest plates first
+    (205, S((45, 1), (25, 1), (10, 1)), S((45, 1), (35, 1))),            # 80: the 35s are only offered when asked
+    (270, S((45, 2), (15, 1), (5, 1), (2.5, 1)), S((45, 2), (15, 1), (5, 1), (2.5, 1))),   # 112.5
+    (587.5, None, S((45, 3), (35, 1), (25, 2), (15, 1), (10, 2), (5, 2), (2.5, 2), (1.25, 1))),
+])
+def test_canonical_stacks_with_the_15s(weight, default, with35):
+    assert stack_for(weight, EDWARD, allow_avoided=False) == default
+    assert stack_for(weight, EDWARD, allow_avoided=True) == with35
+
+
+def test_shipped_inventory_loadability_and_range():
+    assert EDWARD.pairs(15) == 1 and EDWARD.pairs(25) == 2
+    w = 45.0
+    while w <= 587.5:
+        assert is_loadable(w, EDWARD), w                                 # every 2.5 from the bar to the new maximum
+        w += 2.5
+    assert not is_loadable(590, EDWARD) and nearest_loadable(590, EDWARD) == 587.5
+    assert nearest_loadable(560, EDWARD) == 560                          # was 557.5 before the 15s
+
+
+def test_squat_bar_to_stack_moves_with_the_15s_hand_counted():
+    """Session 0 squat (Leader 1, TM 240): 25+25 stays on for the whole lift. Hand count 0+1+1+2+1+3+3+4 = 15, +3 strip."""
+    sets = [PlateSet(45), PlateSet(95, exact=96), PlateSet(120, exact=120), PlateSet(145, exact=144),
+            PlateSet(155), PlateSet(180), PlateSet(205)] + [PlateSet(155)]
+    p = plan_plates(sets, EDWARD, step=5, max_adjust=5.0)
+    assert [format_stack(l.per_side) for l in p.loads] == [
+        "bar", "25", "25 + 10", "25 + 25", "25 + 25 + 5", "25 + 25 + 15 + 2.5", "25 + 25 + 15 + 10 + 5", "25 + 25 + 5"]
+    assert [l.changes for l in p.loads] == [0, 1, 1, 2, 1, 3, 3, 4]
+    assert p.total_changes == 15 and p.strip_moves == 3 and p.total_moves == 18

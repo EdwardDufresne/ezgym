@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workout complete · cover</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+.cv .ez-btn{min-height:72px}
+</style>
+</helmet>
+<div class="cv" style="position: relative; width: 480px; height: 565px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans)">
+  <div style="position: absolute; left: 16px; right: 16px; top: 10px; display: flex; align-items: baseline; justify-content: space-between">
+    <span class="title">Workout complete</span>
+    <span class="ez-num meta" style="color: var(--ink-2)">52 min</span>
+  </div>
+  <div style="position: absolute; left: 12px; right: 12px; top: 56px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{ results }}" as="r" hint-placeholder-count="2">
+      <article style="display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--radius-l); background: var(--surface-1)">
+        <span style="display: flex; justify-content: space-between; align-items: center"><span class="label">{{ r.lift }}</span><sc-if value="{{ r.pr }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="EZ.X.Chip" label="PR" tone="green"></x-import></sc-if></span>
+        <span class="ez-num num-md" style="color: var(--amrap)">{{ r.result }}</span>
+        <span class="meta" style="color: {{ r.vsColor }}">{{ r.vs }}</span>
+        <span class="meta" style="color: var(--ink-3)">e1RM <span class="ez-num" style="color: var(--ink)">{{ r.e1rm }}</span></span>
+      </article>
+    </sc-for>
+  </div>
+  <div style="position: absolute; left: 16px; right: 16px; top: 218px; display: flex; flex-direction: column; gap: 6px" class="meta">
+    <span><span class="caps" style="color: var(--ink-3)">Proposal </span><span style="color: var(--ink)">Face pull 40 → 42.5 lb</span></span>
+    <span><span class="caps" style="color: var(--ink-3)">Skipped </span><span style="color: var(--ink-2)">Squat warm-up 3 · Lateral raise set 3</span></span>
+  </div>
+  <div style="position: absolute; left: 12px; right: 12px; top: 300px">
+    <x-import component-from-global-scope="EZ.X.Button" label="Done" icon="check" variant="primary" size="cover" block="{{ yes }}"></x-import>
+  </div>
+  <x-import component-from-global-scope="EZ.X.CoverBand" zone="{{ no }}"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":480,"height":565}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      yes: true, no: false,
+      results: [
+        { lift: 'Squat', result: '205 × 9', vs: 'beat 8 · +1', vsColor: 'var(--green)', e1rm: '267', pr: true },
+        { lift: 'Bench', result: '152.5 × 7', vs: 'beat 7 · matched', vsColor: 'var(--ink-2)', e1rm: '188', pr: false }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

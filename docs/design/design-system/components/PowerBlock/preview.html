@@ -1,0 +1,15 @@
+<!-- @dsCard group="Plates" height=420 subtitle="Edward's 5–50 set in the handle's colour code" -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>PowerBlock — preview</title>
+<style>.pv{padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:24px}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+document.getElementById('root').innerHTML=[5,17.5,25,37.5,40,50].map(function(w){return EZ.PowerBlock({weight:w})}).join('');
+})();
+</script>
+</body>
+</html>

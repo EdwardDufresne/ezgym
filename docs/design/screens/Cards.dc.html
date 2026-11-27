@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lift cards · open</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+.deck .ez-card{height:100%;box-sizing:border-box}
+.deck .ez-card__strip{flex:1;display:flex;align-items:center}
+</style>
+</helmet>
+<div style="position: relative; width: 411px; height: 964px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans)">
+  <header style="position: absolute; left: 16px; right: 16px; top: 16px; display: flex; align-items: center; gap: 12px">
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+      <h1 class="title" style="margin: 0">Session A</h1>
+      <span class="meta" style="color: var(--ink-3)">Leader 1, week 1 · {{ progress }}</span>
+    </div>
+    <x-import component-from-global-scope="EZ.X.Button" label="End workout" variant="ghost"></x-import>
+  </header>
+
+  <div class="deck" style="position: absolute; top: 104px; left: {{ deckLeft }}; height: 360px; display: flex; gap: 16px">
+    <sc-for list="{{ cards }}" as="c" hint-placeholder-count="4">
+      <div style="width: 331px; height: 360px; flex: none; opacity: {{ c.opacity }}">
+        <x-import component-from-global-scope="EZ.X.LiftCard" opts="{{ c.props }}"></x-import>
+      </div>
+    </sc-for>
+  </div>
+
+  <nav style="position: absolute; left: 16px; right: 16px; top: 484px; display: flex; align-items: center; justify-content: space-between" aria-label="Lift cards">
+    <x-import component-from-global-scope="EZ.X.Button" label="" icon="back" variant="secondary"></x-import>
+    <div style="display: flex; gap: 10px">
+      <sc-for list="{{ dots }}" as="d" hint-placeholder-count="4">
+        <span style="width: {{ d.w }}; height: 8px; border-radius: var(--radius-full); background: {{ d.bg }}"></span>
+      </sc-for>
+    </div>
+    <x-import component-from-global-scope="EZ.X.Button" label="" icon="next" variant="secondary"></x-import>
+  </nav>
+
+  <sc-if value="{{ hasNext }}" hint-placeholder-val="{{ true }}">
+    <section style="position: absolute; left: 16px; right: 16px; top: 564px; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--radius-l); box-shadow: inset 0 0 0 1px var(--line)">
+      <span class="caps" style="color: var(--ink-3)">{{ nextLabel }}</span>
+      <span style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+        <span class="ez-num num-md">{{ nextSet }}</span>
+        <x-import component-from-global-scope="EZ.X.PlateList" plates="{{ nextPlates }}"></x-import>
+      </span>
+    </section>
+  </sc-if>
+  <sc-if value="{{ isAdd }}" hint-placeholder-val="{{ false }}">
+    <section style="position: absolute; left: 16px; right: 16px; top: 564px; display: flex; flex-direction: column; gap: 4px">
+      <span class="caps" style="color: var(--ink-3)">Not trained today</span>
+      <span class="label">Arms · Core</span>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 16px; right: 16px; bottom: 112px">
+      <x-import component-from-global-scope="EZ.X.Toast" text="{{ toast }}" action="Undo" left="0.7"></x-import>
+    </div>
+  </sc-if>
+
+  <div style="position: absolute; left: 16px; right: 16px; bottom: 24px">
+    <x-import component-from-global-scope="EZ.X.Button" label="{{ primary }}" icon="{{ primaryIcon }}" variant="primary" size="lg" block="{{ yes }}"></x-import>
+  </div>
+
+  <sc-if value="{{ isEnd }}" hint-placeholder-val="{{ false }}">
+    <x-import component-from-global-scope="EZ.X.Dialog" title="End workout?" body="Squat is done and Bench is at Work 2. The 15 sets not done yet are marked skipped. You'll see the summary next." confirm="End workout" cancel="Keep going"></x-import>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["start","mid","add","end"],"default":"start"},"$preview":{"width":411,"height":964}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var D = window.EZDATA, st = this.props.state ?? 'start';
+    var mid = st === 'mid' || st === 'end', isAdd = st === 'add';
+    var lr = D.lift('lateral_raise');
+    var lrSets = lr.sets.map(function (s) { return { kind: 'work', state: 'todo', group: 'SETS', weight: 15 }; });
+    var squat = { name: 'Squat', sets: mid || isAdd ? D.ringSets('squat', 0, { allDone: true }) : D.ringSets('squat', 0), topWeight: 205, top: '205 × 5+', topAmrap: true, last: '205 × 8', legend: 'Warm-up · Work · FSL + Face pull' };
+    if (mid || isAdd) { squat.done = true; squat.result = '205 × 9'; squat.resultTone = 'green'; squat.legend = ''; }
+    var bench = { name: 'Bench', sets: D.ringSets('bench', mid ? 4 : isAdd ? 0 : -1, isAdd ? { allDone: true } : {}), topWeight: 152.5, top: '152.5 × 5+', topAmrap: true, last: '150 × 7', legend: 'Warm-up · Work · FSL + One-arm row' };
+    if (isAdd) { bench.done = true; bench.result = '152.5 × 7'; bench.legend = ''; }
+    var lat = { name: mid || isAdd ? 'Pulley lateral raise' : 'Lateral raise', sets: lrSets, topWeight: 15, top: '3 × 15–20', last: '15 × 18', legend: 'Accessory · 3 sets' };
+    var focus = isAdd ? 3 : mid ? 1 : 0;
+    var cards = [squat, bench, lat, { kind: 'add' }].map(function (p, i) { return { props: p, opacity: i === focus ? 1 : 0.45 }; });
+    var dots = cards.map(function (c, i) { return { w: i === focus ? '24px' : '8px', bg: i === focus ? 'var(--ink)' : 'var(--line-strong)' }; });
+    var b = D.lift('bench');
+    return {
+      yes: true, cards: cards, dots: dots, deckLeft: (40 - focus * 347) + 'px',
+      progress: mid ? '21 of 36 sets' : isAdd ? '36 of 36 sets' : '0 of 36 sets',
+      hasNext: !isAdd, isAdd: isAdd, isEnd: st === 'end',
+      nextLabel: mid ? 'Next set · Bench · Work 2' : 'First set · Squat · Empty bar',
+      nextSet: mid ? '135 × 5' : '45 × 5', nextPlates: mid ? b.sets[4].plates : [],
+      toast: st === 'mid' ? 'Lateral raise swapped for Pulley lateral raise' : null,
+      primary: isAdd ? 'Add accessory' : mid ? 'Continue Bench' : 'Open Squat', primaryIcon: isAdd ? 'plus' : 'next'
+    };
+  }
+}
+</script>
+</body>
+</html>

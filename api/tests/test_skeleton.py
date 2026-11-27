@@ -7,12 +7,11 @@ from pathlib import Path
 API_DIR = Path(__file__).resolve().parent.parent
 
 MODULES = [
-    "app", "app.main", "app.settings", "app.db", "app.schemas", "app.plates",
+    "app", "app.main", "app.settings", "app.db", "app.plates",
     "app.program", "app.program.config", "app.program.rounding", "app.program.position",
     "app.program.prescription", "app.program.progression",
-    "app.routes", "app.routes.health", "app.routes.program", "app.routes.sessions", "app.routes.proposals",
-    "app.services", "app.services.state", "app.services.payload", "app.services.sessions",
-    "app.services.proposals",
+    "app.routes", "app.routes.health", "app.routes.program", "app.routes.sessions", "app.routes.events",
+    "app.services", "app.services.state", "app.services.payload", "app.events", "app.events.models", "app.events.projection", "app.events.store",
 ]
 
 
@@ -32,6 +31,6 @@ def test_program_toml_parses():
 def test_schema_sql_is_valid():
     conn = sqlite3.connect(":memory:")
     conn.executescript((API_DIR / "app" / "schema.sql").read_text())
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert {"client_writes", "sessions", "set_logs", "tm_proposals", "tm_history"} <= tables
+    assert {"events", "sessions", "set_logs", "tm_proposals", "tm_history"} <= tables

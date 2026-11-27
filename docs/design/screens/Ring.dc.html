@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ring screen · open</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+</style>
+</helmet>
+<div style="position: relative; width: 411px; height: 964px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans)">
+  <header style="position: absolute; left: 16px; right: 16px; top: 12px; height: 56px; display: flex; align-items: center; gap: 12px">
+    <x-import component-from-global-scope="EZ.X.Button" label="Cards" icon="back" variant="secondary"></x-import>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+      <span class="heading">{{ liftName }}</span>
+      <span class="meta" style="color: var(--ink-3)">{{ setLabel }}</span>
+    </div>
+    <span class="ez-num num-sm" style="color: var(--ink-2)">{{ count }}</span>
+  </header>
+
+  <div style="position: absolute; left: 16px; top: 76px; width: 379px; height: 379px">
+    <x-import component-from-global-scope="EZ.X.SetRing" sets="{{ sets }}" id="o" label="{{ liftName }}"></x-import>
+    <div style="position: absolute; inset: 21%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center">
+      <sc-if value="{{ lifting }}" hint-placeholder-val="{{ true }}">
+        <span class="caps" style="color: {{ labelColor }}">{{ centreLabel }}</span>
+        <span class="ez-num num-hero">{{ weight }}</span>
+        <span style="display: flex; align-items: baseline; gap: 6px">
+          <span class="meta" style="color: var(--ink-3)">lb ×</span>
+          <span class="ez-num num-lg" style="color: {{ repsColor }}">{{ repsText }}</span>
+        </span>
+        <sc-if value="{{ isAmrap }}" hint-placeholder-val="{{ false }}">
+          <span class="caps" style="color: var(--amrap)">beat {{ beat }}</span>
+        </sc-if>
+      </sc-if>
+      <sc-if value="{{ resting }}" hint-placeholder-val="{{ false }}">
+        <x-import component-from-global-scope="EZ.X.TimerDisplay" elapsed="{{ elapsed }}" target="{{ target }}" state="{{ timerState }}"></x-import>
+      </sc-if>
+    </div>
+  </div>
+
+  <sc-if value="{{ lifting }}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; left: 16px; right: 16px; top: 471px; display: flex; flex-direction: column; gap: 8px">
+      <x-import component-from-global-scope="EZ.X.Stepper" kind="weight" size="compact" value="{{ weight }}" unit="lb" step="{{ step }}" label="Weight"></x-import>
+      <x-import component-from-global-scope="EZ.X.Stepper" kind="{{ repsKind }}" size="compact" value="{{ reps }}" min="{{ repsMin }}" target="{{ beat }}" unit="{{ repsUnit }}" step="{{ one }}" label="Reps"></x-import>
+    </div>
+    <div style="position: absolute; left: 16px; right: 16px; top: 603px; height: 128px; display: flex; align-items: center; gap: 12px">
+      <div style="width: 200px; flex: none; --ez-hb-scale: 0.9">
+        <x-import component-from-global-scope="EZ.X.HalfBar" plates="{{ plates }}" variant="{{ barVariant }}" caption="{{ no }}"></x-import>
+      </div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+        <span class="caps" style="color: var(--ink-3)">{{ platesCaption }}</span>
+        <x-import component-from-global-scope="EZ.X.PlateList" plates="{{ plates }}" size="lg" empty="{{ emptyText }}"></x-import>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ resting }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 16px; right: 16px; top: 471px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--radius-l); background: var(--surface-1)">
+      <span class="caps" style="color: {{ labelColor }}">Next · {{ centreLabel }}</span>
+      <span style="display: flex; align-items: baseline; gap: 12px">
+        <span class="ez-num num-md">{{ nextText }}</span>
+        <sc-if value="{{ isAmrap }}" hint-placeholder-val="{{ false }}"><span class="caps" style="color: var(--amrap)">beat {{ beat }}</span></sc-if>
+      </span>
+      <div style="display: flex; align-items: center; gap: 12px">
+        <div style="--ez-hb-scale: 0.8; flex: none">
+          <x-import component-from-global-scope="EZ.X.HalfBar" plates="{{ plates }}" add="{{ added }}" remove="{{ removed }}" caption="{{ no }}"></x-import>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+          <span class="caps" style="color: var(--ink-3)">Off, then on</span>
+          <x-import component-from-global-scope="EZ.X.PlateList" remove="{{ removed }}" add="{{ added }}"></x-import>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <div style="position: absolute; left: 16px; right: 16px; top: 772px; display: flex; justify-content: space-around; gap: 8px">
+    <sc-for list="{{ actions }}" as="a" hint-placeholder-count="3">
+      <x-import component-from-global-scope="EZ.X.IconButton" icon="{{ a.icon }}" label="{{ a.label }}" active="{{ a.active }}" tone="{{ a.tone }}"></x-import>
+    </sc-for>
+  </div>
+
+  <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 16px; right: 16px; top: 760px">
+      <x-import component-from-global-scope="EZ.X.Toast" text="{{ toast }}" action="Undo" left="{{ toastLeft }}"></x-import>
+    </div>
+  </sc-if>
+
+  <div style="position: absolute; left: 16px; right: 16px; bottom: 24px; display: flex; gap: 12px">
+    <x-import component-from-global-scope="EZ.X.Button" label="Back" icon="back" variant="secondary" size="lg"></x-import>
+    <div style="flex: 1; display: flex">
+      <x-import component-from-global-scope="EZ.X.Button" label="Complete set" icon="check" variant="primary" size="lg" block="{{ yes }}"></x-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["first","warmup","work","amrap","rest","paused","fsl","aux","skipped"],"default":"first"},"$preview":{"width":411,"height":964}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var D = window.EZDATA, st = this.props.state ?? 'first';
+    var SC = {
+      first: { cur: 0 }, warmup: { cur: 2 }, work: { cur: 4 }, amrap: { cur: 6 },
+      rest: { cur: 6, rest: true, elapsed: '1:10' }, paused: { cur: 6, rest: true, paused: true, elapsed: '4:12' },
+      fsl: { cur: 10 }, aux: { cur: 17, aux: 1 }, skipped: { cur: 4, skipped: [3] }
+    }[st] || { cur: 0 };
+    var l = D.lift('squat');
+    var sets = D.ringSets('squat', SC.cur, { skipped: SC.skipped, aux: SC.aux });
+    var s = SC.aux ? Object.assign({}, l.sets[15], { kind: 'aux', label: 'AUX 1 · copy of FSL 5' }) : l.sets[SC.cur];
+    var isAmrap = s.kind === 'amrap', isPartner = s.kind === 'partner';
+    var warmupsLeft = SC.cur <= 3 && !SC.rest;
+    var actions = [];
+    if (SC.rest) actions.push(SC.paused ? { icon: 'play', label: 'Resume', active: true } : { icon: 'pause', label: 'Pause' });
+    if (warmupsLeft) actions.push({ icon: 'skip', label: 'Skip warm-ups' });
+    if (!SC.aux) actions.push({ icon: 'skip', label: 'Skip' });
+    actions.push({ icon: 'plus', label: '+ Set' });
+    if (isPartner) actions.push({ icon: 'swap', label: 'Swap' });
+    if (SC.aux) actions.push({ icon: 'close', label: 'Delete set', tone: 'red' });
+    var done = sets.filter(function (x) { return x.state === 'done' || x.state === 'skipped'; }).length;
+    var target = SC.rest ? D.rest.squat : '';
+    return {
+      yes: true, no: false, one: 1,
+      liftName: 'Squat', setLabel: SC.rest ? 'Resting · ' + l.sets[SC.cur - 1].label + ' done' : s.label,
+      count: Math.min(done + 1, sets.length) + ' / ' + sets.length,
+      sets: sets, lifting: !SC.rest, resting: !!SC.rest,
+      centreLabel: (isAmrap ? s.label + ' · AMRAP' : isPartner ? s.group.replace('FSL · ', '') + ' ' + s.label.split(' ').pop() : s.label).toUpperCase(),
+      labelColor: isAmrap ? 'var(--amrap)' : 'var(--ink-3)',
+      weight: s.weight, step: isPartner ? 2.5 : l.step,
+      reps: s.reps, repsMin: s.reps, beat: s.beat, isAmrap: isAmrap,
+      repsKind: isAmrap ? 'amrap' : 'reps', repsUnit: s.repsMax ? 'reps · ' + s.reps + '–' + s.repsMax : 'reps',
+      repsText: isAmrap ? s.reps + '+' : s.repsMax ? s.reps + '–' + s.repsMax : String(s.reps),
+      repsColor: isAmrap ? 'var(--amrap)' : 'var(--ink)',
+      plates: s.plates || [], barVariant: isPartner ? 'pulley' : 'bar',
+      platesCaption: isPartner ? 'Pulley · per side' : 'Per side · bar 45', emptyText: 'Empty bar',
+      added: s.added, removed: s.removed, nextText: D.fmt(s),
+      elapsed: SC.elapsed, target: target, timerState: SC.paused ? 'paused' : 'resting',
+      actions: actions, toast: null, toastLeft: 1
+    };
+  }
+}
+</script>
+</body>
+</html>

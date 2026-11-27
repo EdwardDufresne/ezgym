@@ -17,10 +17,9 @@ from fastapi import Request
 
 from .program.config_types import ProgramConfig
 from .settings import db_path_setting
-from .timeutil import iso_z
 
 SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def get_db_path() -> Path:
@@ -60,6 +59,9 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
 @contextmanager
 def read_transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     """A deferred transaction, so several SELECTs see one consistent snapshot (WAL)."""
+    if conn.in_transaction:          # nested: join the caller's snapshot
+        yield conn
+        return
     conn.execute("BEGIN")
     try:
         yield conn
@@ -79,24 +81,22 @@ def _statements(script: str) -> Iterator[str]:
         yield buf
 
 
-def init_db(conn: sqlite3.Connection, program: ProgramConfig, *, now: datetime) -> None:
-    """Create the schema when `PRAGMA user_version` is 0, then seed `tm_history` from the program's
-    starting TMs if it is empty (one 'initial' row per lift at effective_from_seq 0). Idempotent, and safe
-    when several processes start at once (one transaction, version re-checked inside it).
+def init_db(conn: sqlite3.Connection, program: ProgramConfig, *, now: datetime | None = None) -> None:
+    """Create the schema when `PRAGMA user_version` is 0, then build the projection tables from the (empty) log so
+    `tm_history` holds the program's starting TMs. Any other schema version fails loudly: there is no migration (the
+    v1 schema stored current state, not events, and no real data existed). Idempotent, and safe when several
+    processes start at once (one transaction, version re-checked inside it). `now` is accepted for compatibility.
     """
+    from .events.store import rebuild_projection
     with transaction(conn):
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version == 0:
             for stmt in _statements(SCHEMA_FILE.read_text()):
                 conn.execute(stmt)
+            rebuild_projection(conn, program)
         elif version != SCHEMA_VERSION:
-            raise RuntimeError(f"database schema version {version} is not supported (expected {SCHEMA_VERSION})")
-        if conn.execute("SELECT COUNT(*) FROM tm_history").fetchone()[0] == 0:
-            stamp = iso_z(now)
-            for lift in program.lifts:
-                conn.execute(
-                    "INSERT INTO tm_history (lift, tm, effective_from_seq, set_at, source) VALUES (?, ?, 0, ?, 'initial')",
-                    (lift, float(program.starting_tms[lift]), stamp))
+            raise RuntimeError(f"database schema version {version} is not supported (expected {SCHEMA_VERSION}): "
+                               f"this is an old or foreign database; move it aside and start a fresh one")
 
 
 def get_conn(request: Request) -> Iterator[sqlite3.Connection]:

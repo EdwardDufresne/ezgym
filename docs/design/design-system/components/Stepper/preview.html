@@ -1,0 +1,18 @@
+<!-- @dsCard group="Inputs" height=580 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Stepper — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}.pv-screen{position:relative;width:411px;max-width:100%;overflow:hidden;background:var(--bg)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var h='<p class="caps pv-cap">Weight · step 5 lb on squat</p>'+EZ.Stepper({kind:'weight',value:'205',unit:'lb',step:5})+
+'<p class="caps pv-cap">Reps · step 1</p>'+EZ.Stepper({kind:'reps',value:5,unit:'reps',step:1})+
+'<p class="caps pv-cap">AMRAP: at minimum · above · below (missed)</p><div style="display:grid;gap:12px">'+EZ.Stepper({kind:'amrap',value:5,min:5,target:8})+EZ.Stepper({kind:'amrap',value:9,min:5,target:8})+EZ.Stepper({kind:'amrap',value:4,min:5,target:8})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

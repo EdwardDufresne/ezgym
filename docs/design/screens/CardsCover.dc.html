@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lift cards · cover</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+.deckc .ez-card{height:100%;box-sizing:border-box;gap:8px}
+.deckc .ez-card__strip{flex:1;display:flex;align-items:center}
+.arrow .ez-btn{width:72px;height:120px;padding:0}
+.endc .ez-btn{min-height:72px}
+.ez-dialog .ez-btn{min-height:72px}
+</style>
+</helmet>
+<div style="position: relative; width: 480px; height: 565px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans)">
+  <header style="position: absolute; left: 12px; right: 16px; top: 8px; display: flex; align-items: center; gap: 12px">
+    <div class="endc"><x-import component-from-global-scope="EZ.X.Button" label="End workout" variant="ghost"></x-import></div>
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+      <span class="heading">Session A</span>
+      <span class="meta" style="color: var(--ink-3)">{{ progress }}</span>
+    </div>
+  </header>
+
+  <div class="arrow" style="position: absolute; left: 6px; top: 176px"><x-import component-from-global-scope="EZ.X.Button" label="" icon="back" variant="secondary"></x-import></div>
+  <div class="deckc" style="position: absolute; left: 86px; top: 88px; width: 308px; height: 296px">
+    <x-import component-from-global-scope="EZ.X.LiftCard" opts="{{ card }}"></x-import>
+  </div>
+  <div class="arrow" style="position: absolute; right: 6px; top: 176px"><x-import component-from-global-scope="EZ.X.Button" label="" icon="next" variant="secondary"></x-import></div>
+
+  <div style="position: absolute; left: 0; right: 0; top: 394px; display: flex; justify-content: center; gap: 10px" aria-hidden="true">
+    <sc-for list="{{ dots }}" as="d" hint-placeholder-count="4">
+      <span style="width: {{ d.w }}; height: 8px; border-radius: var(--radius-full); background: {{ d.bg }}"></span>
+    </sc-for>
+  </div>
+
+  <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 86px; width: 308px; top: 300px">
+      <x-import component-from-global-scope="EZ.X.Toast" text="{{ toast }}" action="Undo" left="0.7"></x-import>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isEnd }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 0; right: 0; top: 0; height: 409px">
+      <x-import component-from-global-scope="EZ.X.Dialog" title="End workout?" body="Bench is at Work 2. The 15 sets not done are marked skipped." confirm="End workout" cancel="Keep going"></x-import>
+    </div>
+  </sc-if>
+  <x-import component-from-global-scope="EZ.X.CoverBand" zone="{{ no }}"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["start","mid","add","end"],"default":"start"},"$preview":{"width":480,"height":565}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var D = window.EZDATA, st = this.props.state ?? 'start';
+    var mid = st === 'mid' || st === 'end', isAdd = st === 'add';
+    var card = isAdd ? { kind: 'add' }
+      : mid ? { name: 'Bench', sets: D.ringSets('bench', 4), topWeight: 152.5, top: '152.5 × 5+', topAmrap: true, last: '150 × 7' }
+      : { name: 'Squat', sets: D.ringSets('squat', 0), topWeight: 205, top: '205 × 5+', topAmrap: true, last: '205 × 8' };
+    var focus = isAdd ? 3 : mid ? 1 : 0;
+    var dots = [0, 1, 2, 3].map(function (i) { return { w: i === focus ? '24px' : '8px', bg: i === focus ? 'var(--ink)' : 'var(--line-strong)' }; });
+    return {
+      no: false, card: card, dots: dots, isEnd: st === 'end',
+      progress: mid ? '21 of 36 sets' : isAdd ? '36 of 36 sets' : 'Leader 1 · wk 1',
+      toast: st === 'mid' ? 'Swapped to Pulley lateral raise' : null
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swap accessory · cover</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/ezgym/tokens.css">
+<link rel="stylesheet" href="ds/ezgym/components/bundle.css">
+<script src="ds/ezgym/components/bundle.js"></script>
+<script src="ezdata.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+.sheetc .ez-sheet{top:0;gap:8px;padding-top:4px;border-radius:0}
+.sheetc .ez-sheet__grab{display:none}
+.sheetc .ez-sheet__head .ez-ibtn__disc{width:72px;height:72px}
+.sheetc .ez-opt{min-height:72px}
+.sheetc .ez-row{min-height:80px}
+.sheetc .ez-sheet__body{gap:6px}
+.tabs{display:flex;gap:8px;overflow:hidden}
+.tabs .ez-chip--tap{min-height:56px}
+</style>
+</helmet>
+<div style="position: relative; width: 480px; height: 565px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans)">
+  <div class="sheetc" style="position: absolute; left: 0; right: 0; top: 0; height: 409px; overflow: hidden">
+    <x-import component-from-global-scope="EZ.X.BottomSheet" title="{{ title }}" body="{{ body }}"></x-import>
+  </div>
+  <x-import component-from-global-scope="EZ.X.CoverBand" zone="{{ no }}"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["swap","more","add"],"default":"swap"},"$preview":{"width":480,"height":565}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var EZ = window.EZ, st = this.props.state ?? 'swap';
+    var row = function (t, m) { return EZ.ListRow({ title: t, meta: m, chevron: false, trail: EZ.icon('plus', 24) }); };
+    var tabs = function (order, sel) { return '<div class="tabs">' + order.map(function (s) { return EZ.Chip({ label: s, tap: true, selected: s === sel }); }).join('') + '</div>'; };
+    var body, title;
+    if (st === 'swap') {
+      title = 'Swap Face pull';
+      body = EZ.Option({ title: 'DB rear-delt fly', meta: 'Upper back · last 25 × 15' }) + EZ.Option({ title: 'Pulley seated row', meta: 'Pull · last 70 × 12' }) +
+        EZ.Option({ title: 'Chest-supported DB row', meta: 'Pull' }) + EZ.Option({ title: 'More…', more: true });
+    } else if (st === 'more') {
+      title = 'Swap Face pull';
+      body = tabs(['Upper back', 'Pull', 'Shoulders', 'Push'], 'Upper back') + '<div class="ez-group">' + row('DB rear-delt fly', 'Recent · last 25 × 15') + row('Pulley seated row', 'Recent · Pull') + row('Pulley pulldown', 'Pull') + '</div>';
+    } else {
+      title = 'Add accessory';
+      body = tabs(['Arms', 'Core', 'Pull', 'Upper back'], 'Arms') + '<div class="ez-group">' + row('DB curl', 'Arms · not trained today') + row('Hammer curl', 'Arms · not trained today') + row('Pushdown', 'Arms · pulley') + '</div>';
+    }
+    return { no: false, body: body, title: title };
+  }
+}
+</script>
+</body>
+</html>

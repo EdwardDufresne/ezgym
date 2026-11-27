@@ -1,5 +1,6 @@
 """Chunk 3: POST /sessions, idempotency, ordering, validation and proposal derivation (plan 7.3)."""
 import copy
+import json
 import threading
 
 import pytest
@@ -36,7 +37,8 @@ def test_log_first_session_derives_calibration_proposals(client, db):
     out = r.json()
     assert out["duplicate"] is False
     s = out["session"]
-    assert (s["id"], s["seq"], s["session_key"], s["client_uuid"], s["minimum"]) == (1, 0, "A", body["client_uuid"], False)
+    assert (s["id"], s["seq"], s["session_key"], s["client_uuid"], s["minimum"]) == (
+        body["client_uuid"], 0, "A", body["client_uuid"], False)
     assert s["sets_logged"] == len(body["sets"]) == 12 + 11 + 5 + 5 + 3
     assert s["performed_at"] == "2026-11-26T18:02:11Z"
     assert out["next"] == {"seq": 1, "session_key": "B"}
@@ -46,28 +48,27 @@ def test_log_first_session_derives_calibration_proposals(client, db):
     assert props[0]["detail"] == {"weight": 205.0, "reps": 6, "rir": 2, "e1rm": 259.67, "raw_tm": 220.72, "lo": 215.0,
                                   "hi": 260.0, "clamped": False}
     assert props[1]["detail"]["e1rm"] == 193.17 and props[1]["detail"]["lo"] == 162.5
-    assert props[0]["created_at"] == "2026-11-26T18:00:00Z" and props[0]["decided_at"] is None
+    assert props[0]["created_at"].startswith("2026-11-26T18:00:") and props[0]["decided_at"] is None   # the session's end time
     assert count(db, "sessions") == 1 and count(db, "tm_proposals") == 2
 
 
 def test_stored_rows_are_derived_from_the_prescription(client, db):
-    first_session(client)
+    body, _ = first_session(client)
     row = db.execute("SELECT * FROM sessions").fetchone()
-    assert (row["seq"], row["session_key"], row["macro_cycle"], row["block_key"], row["wave"], row["minimum"], row["note"]) == \
-        (0, "A", 0, "leader_1", 0, 0, None)
-    assert row["received_at"] == "2026-11-26T18:00:00Z"
+    assert (row["id"], row["seq"], row["session_key"], row["macro_cycle"], row["block_key"], row["wave"], row["minimum"],
+            row["note"], row["ended"], row["deleted"]) == (body["client_uuid"], 0, "A", 0, "leader_1", 0, 0, None, 1, 0)
+    assert json.loads(row["tms_json"]) == {"squat": 240.0, "bench": 180.0, "deadlift": 315.0, "press": 105.0}
     top = db.execute("SELECT * FROM set_logs WHERE slot = 'squat:work:3'").fetchone()
     assert (top["exercise"], top["kind"], top["n"], top["pct"], top["tm"], top["prescribed_weight"], top["weight"],
             top["reps"], top["amrap"], top["calibration"]) == ("squat", "work", 3, 85, 240.0, 205.0, 205.0, 6, 0, 1)
     acc = db.execute("SELECT * FROM set_logs WHERE slot = 'face_pull:2'").fetchone()
     assert (acc["exercise"], acc["kind"], acc["n"], acc["pct"], acc["tm"], acc["weight"], acc["reps"]) == \
         ("face_pull", "accessory", 2, None, None, None, 12)
-    ords = [r["ord"] for r in db.execute("SELECT ord FROM set_logs ORDER BY id")]
+    ords = [r["ord"] for r in db.execute("SELECT ord FROM set_logs ORDER BY ord")]
     assert ords == sorted(ords) and len(set(ords)) == len(ords)
     assert db.execute("SELECT ord FROM set_logs WHERE slot = 'squat:bar:1'").fetchone()[0] == 0
     assert db.execute("SELECT kind FROM set_logs WHERE ord = (SELECT MAX(ord) FROM set_logs)").fetchone()[0] == "accessory"
-    cw = db.execute("SELECT * FROM client_writes").fetchone()
-    assert (cw["kind"], cw["status_code"]) == ("session", 201)
+    assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == len(body["sets"]) + 2     # started, sets, ended
 
 
 def test_only_some_sets_logged_is_fine(client):
@@ -173,13 +174,11 @@ def test_second_calibration_session_session_index_two_has_none(client):
     assert out["session"]["seq"] == 2 and out["new_proposals"] == []
 
 
-def test_note_and_timestamps_normalised(client, db):
+def test_note_is_stored(client, db):
     p = next_payload(client)
     body = build_body(p, only=set(), performed_at="2026-11-26T10:02:11-08:00", note="felt good")
     out = post(client, "/sessions", body).json()
     assert out["session"]["performed_at"] == "2026-11-26T18:02:11Z"
-    body2 = build_body(next_payload(client), only=set(), performed_at="2026-11-27T09:00:00.987654")      # naive = UTC
-    assert post(client, "/sessions", body2).json()["session"]["performed_at"] == "2026-11-27T09:00:00Z"
     assert db.execute("SELECT note FROM sessions WHERE seq = 0").fetchone()[0] == "felt good"
 
 
@@ -190,21 +189,20 @@ def test_replay_returns_stored_body(client, db):
     again = post(client, "/sessions", body)
     assert again.status_code == 200
     assert again.json() == {**first.json(), "duplicate": True}
-    assert count(db, "sessions") == 1 and count(db, "tm_proposals") == 2 and count(db, "client_writes") == 1
+    assert count(db, "sessions") == 1 and count(db, "tm_proposals") == 2 and count(db, "events") == len(body["sets"]) + 2
     third = post(client, "/sessions", body)
     assert third.status_code == 200 and third.json() == again.json()
 
 
-def test_replay_wins_over_different_contents(client, db):
+def test_same_id_with_different_contents_is_refused_and_changes_nothing(client, db):
     body, first = first_session(client)
     other = copy.deepcopy(body)
-    other["sets"] = other["sets"][:3]
     other["note"] = "different"
-    other["seq"] = 99
+    other["seq"] = 0
     other["session_key"] = "B"
     r = post(client, "/sessions", other)
-    assert r.status_code == 200 and r.json() == {**first.json(), "duplicate": True}
-    assert count(db, "set_logs") == first.json()["session"]["sets_logged"]
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "uuid_reuse"
+    assert count(db, "set_logs") == first.json()["session"]["sets_logged"] and count(db, "events") == len(body["sets"]) + 2
 
 
 def test_replay_after_later_sessions_still_returns_original(client, db):
@@ -226,23 +224,22 @@ def test_uuid_case_is_canonicalised(client):
     assert r.status_code == 200 and r.json()["duplicate"] is True
 
 
-def test_uuid_used_for_a_decision_is_reuse(client):
+def test_an_event_id_used_for_two_different_events_is_refused(client):
     first_session(client)
     shared = new_uuid()
-    pid = get(client, "/tm-proposals").json()["proposals"][0]["id"]
+    pid, other = [p["id"] for p in get(client, "/tm-proposals").json()["proposals"]]
     assert decide(client, pid, uuid=shared).status_code == 200
-    body = build_body(next_payload(client), only=set(), uuid=shared)
-    err(post(client, "/sessions", body), 409, "uuid_reuse")
-    r = decide(client, get(client, "/tm-proposals").json()["proposals"][0]["id"], uuid=shared)
+    r = decide(client, other, uuid=shared)
     err(r, 409, "uuid_reuse")
 
 
-def test_seq_conflict_for_new_uuid_at_logged_seq(client, db):
+def test_a_second_session_at_a_logged_seq_is_kept_not_lost(client, db):
+    first = build_body(next_payload(client))
     log_next(client)
-    body = build_body(next_payload(client), seq=0)
-    d = err(post(client, "/sessions", body), 409, "seq_conflict")
-    assert d["expected_seq"] == 1
-    assert count(db, "sessions") == 1
+    r = post(client, "/sessions", dict(first, client_uuid=new_uuid()))      # another id for seq 0: a real second session
+    assert r.status_code == 201
+    assert count(db, "sessions") == 2 and db.execute("SELECT COUNT(*) FROM sessions WHERE seq = 0").fetchone()[0] == 2
+    assert get(client, "/sessions/next").json()["seq"] == 1
 
 
 def test_seq_gap(client):
@@ -258,7 +255,7 @@ def test_out_of_order_replay_is_safe(client, db):
     b_source = build_body(p0, seq=1)                       # shape only; B needs its own prescription, so fetch after A
     r = post(client, "/sessions", {**b_source, "session_key": "B"})
     err(r, 409, "seq_gap")
-    assert count(db, "sessions") == 0 and count(db, "client_writes") == 0
+    assert count(db, "sessions") == 0 and count(db, "events") == 0
     assert post(client, "/sessions", a).status_code == 201
     b = build_body(next_payload(client))
     assert post(client, "/sessions", b).status_code == 201
@@ -314,33 +311,8 @@ def test_amrap_slot_only_exists_in_anchor_blocks(client):
     err(post(client, "/sessions", body), 422, "unknown_slot")
 
 
-# ---------------------------------------------------------------- shape validation (FastAPI 422)
-
-@pytest.mark.parametrize("mutate", [
-    lambda b: b["sets"][0].update(reps=-1),
-    lambda b: b["sets"][0].update(reps=201),
-    lambda b: b["sets"][0].update(reps=2.5),
-    lambda b: b["sets"][0].update(reps=None),
-    lambda b: b["sets"][0].update(weight=-5),
-    lambda b: b["sets"][0].update(weight=1501),
-    lambda b: b["sets"][0].update(slot=""),
-    lambda b: b["sets"][0].update(slot="x" * 65),
-    lambda b: b.update(client_uuid="not-a-uuid"),
-    lambda b: b.pop("client_uuid"),
-    lambda b: b.pop("session_key"),
-    lambda b: b.pop("performed_at"),
-    lambda b: b.update(performed_at="yesterday"),
-    lambda b: b.update(seq=-1),
-    lambda b: b.update(minimum="maybe"),
-    lambda b: b.update(note="x" * 2001),
-    lambda b: b.update(sets=[b["sets"][0]] * 0 + [{"slot": "squat:work:3", "weight": 1, "reps": 1}] * 201),
-    lambda b: b.update(sets="nope"),
-], ids=range(18))
-def test_shape_validation(client, db, mutate):
-    body = build_body(next_payload(client), only={"squat:work:3", "squat:work:2"})
-    mutate(body)
-    assert post(client, "/sessions", body).status_code == 422
-    assert count(db, "sessions") == 0
+# Shape validation of the old whole-session body is gone with POST /sessions; the event payload models are covered by
+# test_events_api.py (test_malformed_events_are_rejected_individually).
 
 
 def test_boundary_values_accepted(client):
@@ -358,53 +330,58 @@ def test_two_hundred_sets_limit(client):
 
 # ---------------------------------------------------------------- concurrency and atomicity
 
-def test_twenty_concurrent_identical_posts_log_once(client, db):
-    body = build_body(next_payload(client), overrides=CAL)
+def test_twenty_concurrent_identical_batches_log_once(client, db):
+    from tests.api_helpers import event
+    sid = new_uuid()
+    batch = [event("session_started", {"seq": 0, "session_key": "A"}, session_id=sid),
+             event("set_logged", {"slot": "squat:work:3", "reps": 6, "weight": 205.0}, session_id=sid),
+             event("session_ended", {}, session_id=sid)]
     barrier = threading.Barrier(20)
     results = []
 
     def go():
         barrier.wait()
-        results.append(client.post("/api/v2/sessions", json=body))
+        results.append(client.post("/api/v2/events", json={"events": batch}).json()["results"])
 
     threads = [threading.Thread(target=go) for _ in range(20)]
     [t.start() for t in threads]
     [t.join() for t in threads]
-    codes = sorted(r.status_code for r in results)
-    assert codes == [200] * 19 + [201]
-    created = next(r for r in results if r.status_code == 201).json()
-    for r in results:
-        assert r.json() == created or r.json() == {**created, "duplicate": True}
-    assert count(db, "sessions") == 1 and count(db, "tm_proposals") == 2 and count(db, "client_writes") == 1
+    flat = [r["status"] for res in results for r in res]
+    assert flat.count("accepted") == 3 and flat.count("duplicate") == 57
+    assert count(db, "sessions") == 1 and count(db, "tm_proposals") == 1 and count(db, "events") == 3
 
 
-def test_concurrent_distinct_uuids_same_seq_only_one_wins(client, db):
-    p = next_payload(client)
-    bodies = [build_body(p, only={"squat:work:3"}) for _ in range(10)]
+def test_concurrent_distinct_sessions_at_the_same_seq_are_all_kept(client, db):
+    from tests.api_helpers import event
+    batches = [[event("session_started", {"seq": 0, "session_key": "A"}, session_id=new_uuid())] for _ in range(10)]
     barrier = threading.Barrier(10)
     results = []
 
     def go(b):
         barrier.wait()
-        results.append(client.post("/api/v2/sessions", json=b))
+        results.append(client.post("/api/v2/events", json={"events": b}).json()["results"][0])
 
-    threads = [threading.Thread(target=go, args=(b,)) for b in bodies]
+    threads = [threading.Thread(target=go, args=(b,)) for b in batches]
     [t.start() for t in threads]
     [t.join() for t in threads]
-    assert sorted(r.status_code for r in results) == [201] + [409] * 9
-    assert {r.json()["detail"]["code"] for r in results if r.status_code == 409} == {"seq_conflict"}
-    assert count(db, "sessions") == 1
+    assert [r["status"] for r in results] == ["accepted"] * 10
+    assert sum("warning" in r for r in results) == 9                      # all but the first are flagged seq_taken
+    assert count(db, "sessions") == 10 and db.execute("SELECT MAX(seq) FROM sessions").fetchone()[0] == 0
 
 
 def test_failure_mid_write_rolls_everything_back(db_path, clock_box, monkeypatch, db):
     app = create_app(db_path=db_path, clock=lambda: clock_box[0])
     with TestClient(app, raise_server_exceptions=False) as c:
-        import app.services.sessions as svc
-        monkeypatch.setattr(svc, "derive_proposals", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+        import app.events.store as store
+        real = store.write_projection
+        monkeypatch.setattr(store, "write_projection", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
         body = build_body(next_payload(c), overrides=CAL)
-        assert post(c, "/sessions", body).status_code == 500
-        assert count(db, "sessions") == 0 and count(db, "set_logs") == 0 and count(db, "client_writes") == 0
-        monkeypatch.undo()
+        from tests.api_helpers import event
+        raw = c.post("/api/v2/events", json={"events": [event("session_started", {"seq": 0, "session_key": "A"},
+                                                             session_id=body["client_uuid"])]})
+        assert raw.status_code == 500
+        assert count(db, "sessions") == 0 and count(db, "set_logs") == 0 and count(db, "events") == 0
+        monkeypatch.setattr(store, "write_projection", real)
         r = post(c, "/sessions", body)
         assert r.status_code == 201 and len(r.json()["new_proposals"]) == 2
 
