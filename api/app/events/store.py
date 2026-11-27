@@ -100,7 +100,7 @@ def _check_settings(program: ProgramConfig, ch: dict) -> None:
     for lift in ch.get("increments", {}):
         if lift not in program.lifts:
             raise _reject("unknown_lift", f"unknown lift {lift!r} in increments")
-    allowed = {a.key: {a.name, *a.alternatives} for t in program.sessions.values() for a in t.accessories}
+    allowed = {a.key: {a.name, *a.alternatives, *program.swap_names} for t in program.sessions.values() for a in t.accessories}
     for key, name in ch.get("default_accessories", {}).items():
         if key not in allowed:
             raise _reject("unknown_accessory", f"unknown accessory {key!r}")
@@ -160,7 +160,7 @@ def validate_semantics(proj: Projection, program: ProgramConfig, ev, payload: di
         template = {a.key: a for a in program.sessions[row["session_key"]].accessories}
         key = payload["accessory"]
         if key in template:
-            names = {template[key].name, *template[key].alternatives}
+            names = {template[key].name, *template[key].alternatives, *program.swap_names}
             if payload["to"] not in names:
                 raise _reject("unknown_alternative", f"{payload['to']!r} is not an alternative of {key}", options=sorted(names))
         elif key not in proj.accessory_keys[sid]:

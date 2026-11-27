@@ -8,7 +8,7 @@ from types import MappingProxyType
 from typing import Any, Mapping
 
 from .config_types import (
-    AccessoryConfig, BlockConfig, CalibrationConfig, ConfigError, EquipmentConfig, LiftConfig,
+    AccessoryConfig, BlockConfig, CalibrationConfig, CatalogItem, RackRule, ConfigError, EquipmentConfig, LiftConfig,
     PairsWith, PlateEntry, PlatesConfig, ProgramConfig, SchemeConfig, SessionTemplate,
     SupplementalSpec, TmTestRule, WarmupConfig, WorkSetSpec,
 )
@@ -216,6 +216,40 @@ def _accessory(t: Mapping[str, Any], path: str, session_lifts: tuple[str, ...], 
     )
 
 
+def _catalog(raw: Mapping[str, Any], lifts: Mapping[str, Any], equipment: Mapping[str, Any]) -> tuple[CatalogItem, ...]:
+    out, seen = [], set()
+    for i, t in enumerate(_list(raw.get("catalog", []), "catalog")):
+        p = f"catalog[{i}]"
+        name = _str(_get(t, "name", p), f"{p}.name")
+        if name in seen:
+            raise _err(f"{p}.name", f"duplicate catalog name {name!r}")
+        seen.add(name)
+        eq = _str(_get(t, "equipment", p), f"{p}.equipment")
+        if eq not in equipment:
+            raise _err(f"{p}.equipment", f"unknown equipment {eq!r}")
+        reps = _int(_get(t, "reps", p), f"{p}.reps", minimum=1)
+        sw = t.get("start_weight")
+        out.append(CatalogItem(name=name, slot=_str(_get(t, "slot", p), f"{p}.slot"), equipment=eq,
+                               start_weight=None if sw is None else _num(sw, f"{p}.start_weight", minimum=0),
+                               reps=reps, reps_max=_int(t["reps_max"], f"{p}.reps_max", minimum=reps) if "reps_max" in t else None,
+                               per_side=_bool(t, "per_side", p)))
+    return tuple(out)
+
+
+def _rack_rule(raw: Mapping[str, Any], lifts: Mapping[str, Any], equipment: Mapping[str, Any]) -> RackRule | None:
+    if "rack_rule" not in raw:
+        return None
+    t = _table(raw, "rack_rule", "")
+    eq = _str(_get(t, "equipment", "rack_rule"), "rack_rule.equipment")
+    if eq not in equipment:
+        raise _err("rack_rule.equipment", f"unknown equipment {eq!r}")
+    ls = tuple(_str(x, "rack_rule.lifts") for x in _list(_get(t, "lifts", "rack_rule"), "rack_rule.lifts", non_empty=True))
+    for lk in ls:
+        if lk not in lifts:
+            raise _err("rack_rule.lifts", f"unknown lift {lk!r}")
+    return RackRule(equipment=eq, lifts=ls)
+
+
 def _session(key: str, t: Mapping[str, Any], lifts: Mapping[str, Any], equipment: Mapping[str, Any]) -> SessionTemplate:
     p = f"sessions.{key}"
     lift_keys = tuple(_str(x, f"{p}.lifts") for x in _list(_get(t, "lifts", p), f"{p}.lifts", non_empty=True))
@@ -276,4 +310,5 @@ def parse_program(raw: Mapping[str, Any]) -> ProgramConfig:
         starting_tms=MappingProxyType(tms), lifts=MappingProxyType(lifts), warmups=_warmups(_table(raw, "warmups", "")),
         plates=_plates(_table(raw, "plates", "")), calibration=cal, schemes=MappingProxyType(schemes), blocks=blocks,
         equipment=MappingProxyType(equipment), sessions=MappingProxyType(sessions),
+        catalog=_catalog(raw, lifts, equipment), rack_rule=_rack_rule(raw, lifts, equipment),
     )

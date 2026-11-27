@@ -194,7 +194,9 @@ def test_next_session_accessories(client):
     assert (fp["name"], fp["sets"], fp["reps"], fp["reps_max"], fp["per_side"], fp["equipment"]) == \
         ("Pulley face pull", 5, 12, 15, False, "pulley")
     assert fp["slots"] == [f"face_pull:{i}" for i in range(1, 6)]
-    assert fp["pairs_with"] == {"lift": "squat", "kind": "supplemental"} and fp["alternatives"] == []
+    # no pulley with the squat (Edward, 2026-11-26): the face pull supersets with the bench FSL, the row with the squat FSL
+    assert fp["pairs_with"] == {"lift": "bench", "kind": "supplemental"} and fp["alternatives"] == []
+    assert acc["one_arm_row"]["pairs_with"] == {"lift": "squat", "kind": "supplemental"}
     assert acc["one_arm_row"]["slots"] == [f"one_arm_row:{i}" for i in range(1, 6)] and acc["one_arm_row"]["per_side"] is True
     assert (acc["one_arm_row"]["reps"], acc["one_arm_row"]["reps_max"]) == (10, 12)
     assert acc["lateral_raise"]["slots"] == [f"lateral_raise:{i}" for i in range(1, 4)]

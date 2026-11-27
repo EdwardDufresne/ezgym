@@ -124,6 +124,9 @@ def build_next_session(conn: sqlite3.Connection, program: ProgramConfig, *, now:
         "plates": {"bar": program.plates.bar, "inventory": plan_settings["plate_inventory"]},
         "settings": {k: v for k, v in settings.items() if k != "plate_inventory"},
         "lifts": body["lifts"], "accessories": body["accessories"],
+        "catalog": [{"name": c.name, "slot": c.slot, "equipment": c.equipment, "start_weight": c.start_weight, "reps": c.reps,
+                     "reps_max": c.reps_max, "per_side": c.per_side} for c in program.catalog],
+        "rack_rule": {"equipment": program.rack_rule.equipment, "lifts": list(program.rack_rule.lifts)} if program.rack_rule else None,
     }
     payload["payload_hash"] = payload_hash(payload)
     return payload

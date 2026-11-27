@@ -121,6 +121,25 @@ class AccessoryConfig:
 
 
 @dataclass(frozen=True)
+class CatalogItem:
+    """One approved accessory for the swap / add pickers (the whole list is shipped in the next-session payload)."""
+    name: str
+    slot: str                   # Pull, Upper back, Shoulders, Push, Arms, Core, Legs
+    equipment: str              # key into [equipment.*]
+    start_weight: float | None  # a starting point for the stepper, never a prescription (None = bodyweight / unset)
+    reps: int
+    reps_max: int | None
+    per_side: bool
+
+
+@dataclass(frozen=True)
+class RackRule:
+    """No `equipment` exercise while one of `lifts` is still to do (the pulley shares the rack with squat and press)."""
+    equipment: str
+    lifts: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class SessionTemplate:
     key: str
     name: str
@@ -143,6 +162,13 @@ class ProgramConfig:
     blocks: tuple[BlockConfig, ...]
     equipment: Mapping[str, EquipmentConfig]
     sessions: Mapping[str, SessionTemplate]
+    catalog: tuple[CatalogItem, ...] = ()
+    rack_rule: RackRule | None = None
+
+    @property
+    def swap_names(self) -> frozenset[str]:
+        """Every name an accessory may be swapped to besides its own configured name and alternatives."""
+        return frozenset(c.name for c in self.catalog)
 
     def scheme_of(self, block_index: int) -> SchemeConfig:
         """The scheme of the block at `block_index` (0-based)."""

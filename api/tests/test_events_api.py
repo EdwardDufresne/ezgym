@@ -566,3 +566,14 @@ def test_second_accept_with_a_different_tm_is_rejected_not_silently_ignored(clie
     assert (r["status"], r["code"]) == ("rejected", "already_decided")
     h = get(client, "/tm-history", params={"lift": "squat"}).json()["history"]
     assert h[-1]["tm"] == squat["proposed_tm"]
+
+
+def test_swap_accepts_any_catalog_name_and_the_payload_ships_the_catalog_and_rack_rule(client):
+    sid, nxt = start(client, key=None)
+    assert nxt["rack_rule"] == {"equipment": "pulley", "lifts": ["squat", "press"]}
+    names = {c["name"] for c in nxt["catalog"]}
+    assert {"Pulley face pull", "One-arm PowerBlock row", "Chin-up", "DB rear-delt fly"} <= names
+    assert all(c["slot"] in ("Pull", "Upper back", "Shoulders", "Push", "Arms", "Core", "Legs") for c in nxt["catalog"])
+    assert one(client, event("accessory_swapped", {"accessory": "face_pull", "to": "DB rear-delt fly"}, session_id=sid))["status"] == "accepted"
+    assert one(client, event("accessory_swapped", {"accessory": "face_pull", "to": "Pulley face pull"}, session_id=sid))["status"] == "accepted"
+    assert one(client, event("accessory_swapped", {"accessory": "face_pull", "to": "Band pull-apart"}, session_id=sid))["code"] == "unknown_alternative"

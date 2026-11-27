@@ -62,9 +62,9 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 | `set_unskipped` | `slot` | The slot's last logged value, if any, counts again. |
 | `aux_set_added` | `aux_id` (uuid), `exercise`, `reps`, `weight` (optional), `note` (optional) | An extra set outside the prescription. Never counts toward progress. |
 | `aux_set_deleted` | `aux_id` | |
-| `accessory_swapped` | `accessory` (key), `to` (its name or one of its configured alternatives) | Swapping back to the configured name is allowed. |
+| `accessory_swapped` | `accessory` (key), `to` (its name, one of its configured alternatives, or any catalog name) | Swapping back to the configured name is allowed. |
 | `accessory_added` | `key` (`[a-z0-9_]{1,32}`), `name`, `sets`, `reps`, `reps_max` (optional), `per_side` (optional) | Slots `added:<key>:1..sets`. |
-| `session_ended` | `ended_early` (bool), `minimum` (bool), `note` (optional) | The session counts as done, early or not. `minimum`: only main work sets count toward derivation. Proposals are derived when a session is ended. |
+| `session_ended` | `ended_early` (bool), `minimum` (bool), `note` (optional). The app sends it at End and, when a note is typed on the summary, once more with the note (the projection keeps the last one) | The session counts as done, early or not. `minimum`: only main work sets count toward derivation. Proposals are derived when a session is ended. |
 | `session_deleted` | `reason` (optional) | Hides the session from history and progress; its proposals, and any TM they changed, disappear. Its seq is free again if it was the last one. |
 | `session_restored` | `{}` | Undoes `session_deleted`: everything comes back. |
 | `tm_proposal_decided` | `proposal` (id, see below), `decision` ("accept"/"hold"), for accept: `tm` (the TM applied, required), `proposed_tm` (what the screen showed), `confirm` (bool) | `tm` differing from the proposed value is a manual override: it must be a multiple of the lift's step and >= the 45 lb bar (`bad_tm`), and more than 25% from the TM in force needs `confirm: true` (`tm_needs_confirm`). Applies from the next session started after the decision. The first decision for a proposal wins; the opposite later decision is `already_decided`; a decision on a superseded proposal made after the newer one existed is `already_decided`. A decision whose proposal has since vanished (session deleted, top set corrected) is kept and applies again if the proposal comes back. |
@@ -91,7 +91,7 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 | `GET /export.csv` | one row per logged or skipped set plus one per aux set (`kind` `aux`), oldest session first |
 | `GET /health` | liveness + `schema` |
 
-The next-session payload is unchanged from sprint 1 (lifts with per-set weight, plate stacks and deltas, accessories) plus: `session_id`, `in_progress`, `settings` (everything but the plate inventory), `plates.inventory` (the inventory in force for that session), and per accessory `configured_name`, `added`; the accessory `name` already reflects the swap (in progress) or the default accessory setting.
+The next-session payload also carries `catalog` (the approved accessory list: `name`, `slot`, `equipment`, `start_weight`, `reps`, `reps_max`, `per_side`; every name is a valid `accessory_swapped` target) and `rack_rule` (`{equipment, lifts}`: no such equipment while one of those lifts is still to do). It is otherwise unchanged from sprint 1 (lifts with per-set weight, plate stacks and deltas, accessories) plus: `session_id`, `in_progress`, `settings` (everything but the plate inventory), `plates.inventory` (the inventory in force for that session), and per accessory `configured_name`, `added`; the accessory `name` already reflects the swap (in progress) or the default accessory setting.
 
 ## Projection rules
 

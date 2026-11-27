@@ -175,6 +175,7 @@ def test_valid_variants_are_accepted():
     # a scheme without a supplemental or a test is fine; so is a program with no equipment table
     r = _mutate(lambda r: [a.pop("equipment") for s in r["sessions"].values() for a in s["accessories"]])
     r.pop("equipment")
+    r.pop("catalog"); r.pop("rack_rule")        # the catalog and the rack rule name equipment, so they go with the table
     assert parse_program(r).equipment == {}
 
 

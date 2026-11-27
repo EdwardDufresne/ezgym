@@ -184,9 +184,274 @@ note = "5-50 lb per hand. When a movement is maxed out, later logic may suggest 
 name = "Cable pulley"
 note = ""
 
+[equipment.barbell]
+name = "Barbell and plates"
+note = ""
+
 [equipment.bodyweight]
 name = "Chin-up bar"
 note = ""
+
+# The pulley shares the rack with squat and overhead press: no pulley exercise (pairing, swap or add) while one of
+# these lifts is still to do. The squat FSL therefore pairs with the PowerBlock row and the bench FSL with the face
+# pull (Edward, 2026-11-26).
+[rack_rule]
+equipment = "pulley"
+lifts = ["squat", "press"]
+
+# ---------------------------------------------------------------------------
+# The approved accessory list, by slot: what the swap and add pickers offer (every name is a valid swap target for
+# any accessory). start_weight is only where the stepper starts the first time (per hand for PowerBlocks), never a
+# prescription: the app remembers what you last lifted. The configured accessories below are part of the list.
+# ---------------------------------------------------------------------------
+
+[[catalog]]
+name = "Chin-up"
+slot = "Pull"
+equipment = "bodyweight"
+reps = 5
+reps_max = 10
+
+[[catalog]]
+name = "Pulley pulldown"
+slot = "Pull"
+equipment = "pulley"
+start_weight = 80.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Pulley seated row"
+slot = "Pull"
+equipment = "pulley"
+start_weight = 70.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "One-arm PowerBlock row"
+slot = "Pull"
+equipment = "powerblock"
+start_weight = 50.0
+reps = 10
+reps_max = 12
+per_side = true
+
+[[catalog]]
+name = "Chest-supported DB row"
+slot = "Pull"
+equipment = "powerblock"
+start_weight = 40.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Pulley face pull"
+slot = "Upper back"
+equipment = "pulley"
+start_weight = 40.0
+reps = 12
+reps_max = 15
+
+[[catalog]]
+name = "DB rear-delt fly"
+slot = "Upper back"
+equipment = "powerblock"
+start_weight = 20.0
+reps = 12
+reps_max = 15
+
+[[catalog]]
+name = "PowerBlock lateral raise"
+slot = "Shoulders"
+equipment = "powerblock"
+start_weight = 15.0
+reps = 15
+reps_max = 20
+
+[[catalog]]
+name = "Pulley lateral raise"
+slot = "Shoulders"
+equipment = "pulley"
+start_weight = 15.0
+reps = 12
+reps_max = 15
+
+[[catalog]]
+name = "Seated DB press"
+slot = "Shoulders"
+equipment = "powerblock"
+start_weight = 35.0
+reps = 8
+reps_max = 12
+
+[[catalog]]
+name = "DB bench"
+slot = "Push"
+equipment = "powerblock"
+start_weight = 50.0
+reps = 8
+reps_max = 12
+
+[[catalog]]
+name = "DB incline press"
+slot = "Push"
+equipment = "powerblock"
+start_weight = 40.0
+reps = 8
+reps_max = 12
+
+[[catalog]]
+name = "DB chest fly"
+slot = "Push"
+equipment = "powerblock"
+start_weight = 25.0
+reps = 10
+reps_max = 15
+
+[[catalog]]
+name = "One-arm pulley fly"
+slot = "Push"
+equipment = "pulley"
+start_weight = 15.0
+reps = 12
+reps_max = 15
+per_side = true
+
+[[catalog]]
+name = "PowerBlock curl"
+slot = "Arms"
+equipment = "powerblock"
+start_weight = 25.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Hammer curl"
+slot = "Arms"
+equipment = "powerblock"
+start_weight = 25.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Incline DB curl"
+slot = "Arms"
+equipment = "powerblock"
+start_weight = 20.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Pulley curl"
+slot = "Arms"
+equipment = "pulley"
+start_weight = 30.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Pulley triceps pushdown"
+slot = "Arms"
+equipment = "pulley"
+start_weight = 40.0
+reps = 15
+reps_max = 20
+
+[[catalog]]
+name = "Overhead rope extension"
+slot = "Arms"
+equipment = "pulley"
+start_weight = 35.0
+reps = 10
+reps_max = 15
+
+[[catalog]]
+name = "Overhead DB extension"
+slot = "Arms"
+equipment = "powerblock"
+start_weight = 30.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "DB skull crusher"
+slot = "Arms"
+equipment = "powerblock"
+start_weight = 25.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Barbell skull crusher"
+slot = "Arms"
+equipment = "barbell"
+start_weight = 45.0
+reps = 8
+reps_max = 12
+
+[[catalog]]
+name = "Hanging knee raise"
+slot = "Core"
+equipment = "bodyweight"
+reps = 10
+reps_max = 15
+
+[[catalog]]
+name = "Pulley crunch"
+slot = "Core"
+equipment = "pulley"
+start_weight = 50.0
+reps = 12
+reps_max = 15
+
+[[catalog]]
+name = "DB side bend"
+slot = "Core"
+equipment = "powerblock"
+start_weight = 35.0
+reps = 12
+reps_max = 15
+
+[[catalog]]
+name = "Barbell RDL"
+slot = "Legs"
+equipment = "barbell"
+start_weight = 135.0
+reps = 8
+reps_max = 10
+
+[[catalog]]
+name = "Bulgarian split squat"
+slot = "Legs"
+equipment = "powerblock"
+start_weight = 30.0
+reps = 8
+reps_max = 12
+
+[[catalog]]
+name = "Goblet squat"
+slot = "Legs"
+equipment = "powerblock"
+start_weight = 40.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Step-up"
+slot = "Legs"
+equipment = "powerblock"
+start_weight = 30.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Hip thrust"
+slot = "Legs"
+equipment = "barbell"
+start_weight = 155.0
+reps = 8
+reps_max = 12
 
 # ---------------------------------------------------------------------------
 # Session templates. Lifts run in the listed order.
@@ -205,7 +470,7 @@ sets = 5
 reps = 12
 reps_max = 15
 equipment = "pulley"
-pairs_with = { lift = "squat", kind = "supplemental" }
+pairs_with = { lift = "bench", kind = "supplemental" }
 
 [[sessions.A.accessories]]
 key = "one_arm_row"
@@ -215,7 +480,7 @@ reps = 10
 reps_max = 12
 per_side = true
 equipment = "powerblock"
-pairs_with = { lift = "bench", kind = "supplemental" }
+pairs_with = { lift = "squat", kind = "supplemental" }
 
 [[sessions.A.accessories]]
 key = "lateral_raise"

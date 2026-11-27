@@ -50,10 +50,10 @@ Squat 240, Bench 180, Deadlift 315, Press 105.
 - After a TM test where a lift got fewer than 3 reps at 100%: propose -10% for that lift (rounded).
 
 ## Accessories
-- Defined per session type in config. Each has a name, sets, a rep target or range, an equipment note and optional alternatives. The app never prescribes accessory weight.
+- Defined per session type in config. Each has a name, sets, a rep target or range, an equipment note and optional alternatives. The app never prescribes accessory weight. The config also holds the approved accessory list by slot (`[[catalog]]`: name, slot, equipment, a starting point for the stepper, rep range); any catalog name is a valid swap target and the pickers read the list from the next-session payload.
 - Logging stores reps (and an optional weight) per set.
 - Starting config:
-  - Session A: pulley face pull 5x12-15 (superset with Squat FSL); one-arm PowerBlock row 5x10-12/arm (with Bench FSL); PowerBlock lateral raise 3x15-20.
+  - Session A: one-arm PowerBlock row 5x10-12/arm (superset with Squat FSL); pulley face pull 5x12-15 (with Bench FSL); PowerBlock lateral raise 3x15-20. The pairing was flipped on 2026-11-26: the pulley shares the rack with squat and overhead press, so no pulley exercise runs while one of those lifts is still to do (config `[rack_rule]`; the swap and add pickers apply it too).
   - Session B: PowerBlock curl 5x10-12 (with Deadlift FSL); chin-ups 5x5-10 (with Press FSL; alternative: one-arm pulley pulldown); pulley triceps pushdown 3x15-20.
   - PowerBlocks are Elite USA 90 stage 1: 5-50 lb per hand. Note this in config so later logic can suggest pauses when maxed.
 

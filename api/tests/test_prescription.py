@@ -178,7 +178,8 @@ def test_session_lifts_and_accessories():
     chin = b.accessories[1]
     assert chin.alternatives == ("One-arm pulley pulldown",)
     assert chin.slots == [f"chin_up:{i}" for i in range(1, 6)]
-    assert a.accessories[0].pairs_with.lift == "squat"
+    # the pulley shares the rack with squat and press (Edward, 2026-11-26): the squat FSL pairs with the row, the bench FSL with the face pull
+    assert a.accessories[0].pairs_with.lift == "bench" and a.accessories[1].pairs_with.lift == "squat"
     row = a.accessories[1]
     assert row.equipment == "powerblock" and "5-50 lb" in row.equipment_note
     assert a.accessories[0].equipment_note == ""
