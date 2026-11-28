@@ -1,6 +1,6 @@
 // History tab (brief 5.2): the list of sessions, a detail screen where any set can be corrected with the workout's steppers,
 // delete with a confirm, and "Recently deleted" to bring one back. Rules live in logic/history.js; this only draws them.
-import { A, esc, fmtW } from './common.js';
+import { A, esc, fmtW, hdrBtn, backName, emptyCard } from './common.js';
 import { tabBar } from './today.js';
 import { overlayList, overlayEntries, groupSessions, resultsOf, countsLine, dayLabel, minutesOf, buildDetail, applyPending, groupRows, findRow, setCountOf, localRows } from '../logic/history.js';
 
@@ -21,7 +21,8 @@ export function renderHistory(app, cover) {
   const { shown, deleted } = overlayList(localRows(app.local, app.history).concat(app.history || []), overlayEntries(app.syncView));
   const groups = groupSessions(shown, app.cache && app.cache.blocks);
   const body = groups.map((g) => `<section class="hd-grp"><span class="caps muted">${esc(g.label)}</span><div class="ez-group">${g.rows.map((h) => sessionRow(h, cover)).join('')}</div></section>`).join('');
-  const empty = `<p class="body muted2">${app.historyLoaded ? 'No sessions yet. The first one shows here once it has synced.' : 'History loads when there is a connection.'}</p>`;
+  const empty = app.historyLoaded ? emptyCard('history', 'No sessions yet', 'The first one shows here once it has synced.')
+    : emptyCard('history', 'History is offline', 'History loads when there is a connection.');
   const rd = deleted.length ? A('openDeleted', `<div class="ez-group">${EZ().ListRow({ title: 'Recently deleted', meta: `${deleted.length} session${deleted.length > 1 ? 's' : ''} you can bring back`, size: cover ? 'cover' : null })}</div>`, ' data-deleted-row') : '';
   return `<div class="screen has-tabs${app.bannerOn ? ' has-banner' : ''}"><div class="stack"><h1 class="title" style="margin:0">History</h1>${shown.length ? body : empty}${rd}</div></div>` + tabBar('history', cover);
 }
@@ -33,11 +34,11 @@ export function renderDeleted(app, cover) {
   const rows = deleted.map((h) => `<article class="panel hd-del" data-deleted="${esc(h.id)}"><span class="label">${esc(dayLabel(h.started_at))} · Session ${esc(h.session_key)}</span>` +
     `<span class="meta muted2">${esc(resultsOf(h).map((r) => `${r.name} ${fmtW(r.weight)} × ${r.reps}`).join(' · ') || countsLine(h))}</span>` +
     A('restoreSession', EZ().Button({ label: 'Restore session', icon: 'undo', variant: 'secondary', size: cover ? 'cover' : null, block: true }), ` data-id="${esc(h.id)}"`) + '</article>').join('');
-  const back = cover ? '' : `<div class="row">${A('popScreen', EZ().Button({ label: 'History', icon: 'back', variant: 'secondary' }))}</div>`;
-  const body = deleted.length ? rows : '<p class="body muted2">Nothing deleted.</p>';
+  const back = cover ? '' : `<div class="row">${hdrBtn('popScreen', backName(app, 'history'), 'back', false)}</div>`;
+  const body = deleted.length ? rows : emptyCard('trash', 'Nothing deleted', 'A session you delete shows here, so you can bring it back.');
   return `<div class="screen${cover ? ' has-band' : ''}${app.bannerOn ? ' has-banner' : ''}"><div class="stack">${back}<h1 class="${cover ? 'heading' : 'title'}" style="margin:0">Recently deleted</h1>` +
     `<p class="meta muted2" style="margin:0">Restoring brings back its sets, results and any proposals it made.</p>${body}</div></div>` +
-    (cover ? `<div class="abs band" style="left:12px;top:421px;width:194px;height:132px;display:flex">${A('popScreen', EZ().Button({ label: 'Back', icon: 'back', variant: 'secondary', size: 'cover' }), ' style="flex:1"')}</div>` : '');
+    (cover ? `<div class="abs band" style="left:12px;top:421px;width:194px;height:132px;display:flex">${A('popScreen', EZ().Button({ label: backName(app, 'history'), icon: 'back', variant: 'secondary', size: 'cover' }), ' style="flex:1"')}</div>` : '');
 }
 
 /* ---------- detail ---------- */
@@ -71,21 +72,21 @@ function editor(app, found, cover) {
 
 export function renderHistoryDetail(app, cover) {
   const hd = app.hd || {}, h = (app.history || []).find((x) => x.id === hd.id), raw = app.hdData;
-  const back = A('popScreen', EZ().Button({ label: 'History', icon: 'back', variant: 'secondary', size: cover ? 'cover' : null }));
+  const back = hdrBtn('popScreen', backName(app, 'history'), 'back', cover);
   const band = cover ? `<div class="abs band${app.dialog ? ' dis' : ''}" style="left:12px;top:421px;width:194px;height:132px;display:flex;gap:8px">` +
     (hd.edit ? A('hdSave', EZ().Button({ label: hd.edit.was !== 'logged' ? 'Log' : 'Save', icon: 'check', variant: 'primary', size: 'cover' }), ' style="flex:1"') + A('hdCancel', EZ().Button({ label: 'Cancel', icon: 'close', variant: 'secondary', size: 'cover' }), ' style="width:72px"')
-      : A('popScreen', EZ().Button({ label: 'Back', icon: 'back', variant: 'secondary', size: 'cover' }), ' style="flex:1"')) + '</div>' : '';
+      : A('popScreen', EZ().Button({ label: backName(app, 'history'), icon: 'back', variant: 'secondary', size: 'cover' }), ' style="flex:1"')) + '</div>' : '';
   const wrap = (inner) => `<div class="screen${cover ? ' has-band' : ''}${app.bannerOn ? ' has-banner' : ''}" data-keep="hd">${inner}</div>` + band;
   if (!raw || raw.id !== hd.id) {
-    const msg = hd.loading ? 'Loading this session…' : 'This session loads when there is a connection.';
-    return wrap(`<div class="stack">${cover ? '' : `<div class="row">${back}</div>`}<p class="body muted2" data-detail-empty>${msg}</p>${hd.loading ? '' : A('hdRetry', EZ().Button({ label: 'Try again', variant: 'secondary', size: cover ? 'cover' : null, block: true }))}</div>`);
+    const msg = 'This session loads when there is a connection.';
+    return wrap(`<div class="stack">${cover ? '' : `<div class="row">${back}</div>`}${hd.loading ? emptyCard('history', 'Loading this session…', '', { attrs: 'data-detail-empty' }) : emptyCard('history', 'Session is offline', msg, { attrs: 'data-detail-empty' })}${hd.loading ? '' : A('hdRetry', EZ().Button({ label: 'Try again', variant: 'secondary', size: cover ? 'cover' : null, block: true }))}</div>`);
   }
   const d = applyPending(raw, overlayEntries(app.syncView)), sections = app.hdSections = buildDetail(d, { catalog: (app.cache && app.cache.next_session && app.cache.next_session.catalog) || [] });
   const editing = hd.edit ? findRow(sections, hd.edit.id) : null;
   const mins = minutesOf(d), block = (app.cache && (app.cache.blocks || []).find((b) => b.key === d.block_key)) || null;
   const title = `${dayLabel(d.started_at)} · Session ${d.session_key}`;
   const sub = `${block ? block.name : String(d.block_key).replace(/_/g, ' ')} · week ${d.wave + 1}${mins ? ` · ${mins} min` : ''}${d.ended_early ? ' · ended early' : ''}`;
-  const del = A('askDelete', EZ().IconButton({ icon: 'trash', label: 'Delete session', tone: 'red', size: cover ? 'cover' : null, hideLabel: cover }));
+  const del = hdrBtn('askDelete', 'Delete session', 'trash', cover, 'destructive');
   const head = cover
     ? `<header class="hd-head"><div class="hd-head__t"><span class="heading">${esc(title)}</span><span class="meta muted">${esc(sub)}</span></div>${del}</header>`
     : `<header class="hd-head">${back}<div style="flex:1"></div>${del}</header><div style="display:flex;flex-direction:column;gap:4px"><h1 class="title" style="margin:0">${esc(title)}</h1><span class="meta muted">${esc(sub)}</span></div>`;

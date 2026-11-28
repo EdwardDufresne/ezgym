@@ -1,0 +1,16 @@
+<!-- @dsCard group="Cards" height=360 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>EmptyState — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-screen{width:411px;max-width:100%}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+document.getElementById('root').innerHTML='<div class="pv-screen">'+EZ.EmptyState({icon:'history',title:'No sessions yet',body:'The first one shows here once it has synced.'})+'</div>'+
+'<div class="pv-screen">'+EZ.EmptyState({icon:'history',title:'History is offline',body:'History loads when there is a connection.',size:'compact'})+'</div>';
+})();
+</script>
+</body>
+</html>

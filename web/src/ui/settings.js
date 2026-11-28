@@ -1,6 +1,6 @@
 // Settings (brief 5.8): rest targets, plates, weight increments, default accessories, program, feedback toggles, sync, export.
 // Every value is a stepper or a tap (no keyboard); every change goes out as a settings_changed event (main.js, logic/settings.js).
-import { A, esc, coverBack } from './common.js';
+import { A, esc, coverBack, hdrBtn, backName } from './common.js';
 import { equipmentLabel } from '../logic/catalog.js';
 import { mmss } from '../logic/rest.js';
 import { restRows, plateRows, incrementRows, accessoryRows, accessoryOptions, programRows } from '../logic/settings.js';
@@ -13,8 +13,8 @@ const stepper = (key, value, label, sz, unit) => `<div data-a="sstep" data-k="${
 const srow = (title, meta, ctl) => `<div class="srow"><div class="stxt"><span class="label">${title}</span>${meta ? `<span class="meta muted">${meta}</span>` : ''}</div>${ctl}</div>`;
 const section = (title, note, body, id) => `<section class="panel" data-sec="${id}"><span class="caps muted">${title}</span>${note ? `<span class="meta muted2">${note}</span>` : ''}${body}</section>`;
 
-function toggle(name, on, label, meta) {
-  return `<div class="opt-row"><div style="display:flex;flex-direction:column"><span class="label">${label}</span><span class="meta muted">${meta}</span></div>${A(name, EZ().Chip({ label: on ? 'On' : 'Off', tap: true, selected: on, tone: on ? 'green' : 'muted' }))}</div>`;
+function toggle(name, on, label, meta, cover) {
+  return `<div class="opt-row"><div style="display:flex;flex-direction:column"><span class="label">${label}</span><span class="meta muted">${meta}</span></div>${A(name, EZ().Toggle({ on, label, size: cover ? 'cover' : null }))}</div>`;
 }
 
 export function renderSettings(app, cover) {
@@ -31,9 +31,9 @@ export function renderSettings(app, cover) {
     A('syncNow', EZ().Button({ label: v.kind === 'auth' ? 'Sign in to sync' : 'Sync now', variant: 'secondary', size: cover ? 'cover' : null, block: true }), v.kind === 'auth' ? ' data-signin="1"' : '') +
     (rej.length ? `<span class="caps muted">Rejected (kept on this phone)</span>${rej.map((e) => `<div class="rej"><span class="meta">${esc(e.event.type)} ${esc((e.event.payload && e.event.payload.slot) || '')}</span><br><span class="meta muted2">${esc(e.lastCode || '')} ${esc(e.lastMessage || '')}</span></div>`).join('')}` + A('retryRejected', EZ().Button({ label: 'Retry rejected', variant: 'secondary', size: cover ? 'cover' : null, block: true })) : ''), 'sync');
 
-  const feedback = section('Rest and screen', '', toggle('toggleBuzz', s.rest_buzz !== false, 'Rest buzz', 'Vibrate at the rest target and again later') +
-    srow('Second buzz', 'After the target', stepper('offset', mmss(off), 'Second buzz offset', sz)) +
-    toggle('toggleAwake', s.keep_awake !== false, 'Keep screen awake', 'During a workout'), 'feedback');
+  const feedback = section('Rest and screen', '', toggle('toggleBuzz', s.rest_buzz !== false, 'Rest buzz', 'Vibrate when rest reaches the target', cover) +
+    srow('Second buzz', 'Again, this long after the target', stepper('offset', mmss(off), 'Second buzz offset', sz)) +
+    toggle('toggleAwake', s.keep_awake !== false, 'Keep screen awake', 'During a workout', cover), 'feedback');
 
   let rest = '', plates = '', incs = '', accs = '', program = '';
   if (ready) {
@@ -55,16 +55,16 @@ export function renderSettings(app, cover) {
   }
 
   const haSec = section('Home Assistant', 'Only sent when the server has the links set up.',
-    toggle('toggleHaStart', ha.start !== false, 'On start', 'Gym mode and "lifting" on the house dashboard') +
-    toggle('toggleHaEnd', ha.end !== false, 'On finish', 'Turn gym mode off again') +
-    toggle('toggleHaRest', ha.rest !== false, 'Rest over', 'Notify the next set and plates'), 'ha');
+    toggle('toggleHaStart', ha.start !== false, 'On start', 'Gym mode and "lifting" on the house dashboard', cover) +
+    toggle('toggleHaEnd', ha.end !== false, 'On finish', 'Turn gym mode off again', cover) +
+    toggle('toggleHaRest', ha.rest !== false, 'Rest over', 'Notify the next set and plates', cover), 'ha');
   // design-system buttons rendered as links, so a download is a real 48/72 px target (the DS Button markup, an <a> in place of the <button>)
   const dl = (label, href) => EZ().Button({ label, variant: 'secondary', size: cover ? 'cover' : null, block: true }).replace('<button type="button"', `<a href="${href}" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box"`).replace('</button>', '</a>');
   const data = section('Data', 'Everything you have logged, as a file.', dl('Download export (JSON)', 'api/v2/export') + dl('Download export (CSV)', 'api/v2/export.csv'), 'data');
   const appSec = section('App', '', `<span class="body" data-version>Version ${esc(app.version || '…')}</span>${app.updateWaiting ? '<span class="meta muted2">A newer version is ready. It applies the next time you open the app, never during a workout.</span>' : ''}`, 'app');
 
   return `<div class="screen in-settings${app.bannerOn ? ' has-banner' : ''}"><div class="stack">` +
-    `<div class="row">${cover ? '' : A('popScreen', EZ().IconButton({ icon: 'back', label: 'Back', hideLabel: true }), '')}<h1 class="title" style="margin:0">Settings</h1></div>` +
+    `<div class="row">${cover ? '' : hdrBtn('popScreen', backName(app), 'back', false)}<h1 class="title" style="margin:0">Settings</h1></div>` +
     feedback + rest + plates + incs + accs + program + haSec + syncSec + data + appSec + '</div></div>' + (cover && !(app.sheet && app.sheet.kind === 'default') ? coverBack(app) : '') + renderDefaultSheet(app, cover, s);
 }
 

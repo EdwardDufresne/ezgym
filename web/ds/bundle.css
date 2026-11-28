@@ -12,7 +12,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 .ez-num { font-variant-numeric: tabular-nums; font-variation-settings: "wdth" var(--ez-wdth-num); letter-spacing: -0.01em; }
 .ez-icon { flex: none; display: block; }
 button { font: inherit; color: inherit; }
-:where(.ez-btn, .ez-ibtn, .ez-step__btn, .ez-tab, .ez-row, .ez-opt, .ez-toast__act, .ez-chip--tap):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:where(.ez-btn, .ez-ibtn, .ez-step__btn, .ez-tab, .ez-row, .ez-opt, .ez-toast__act, .ez-chip--tap, .ez-toggle):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* ---------- Button ---------- */
 .ez-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--tap-secondary); padding: 0 var(--space-4); border-radius: var(--radius-m); border: 0; font-size: 18px; line-height: 22px; font-weight: 650; cursor: pointer; touch-action: manipulation; transition: background-color var(--ez-dur-fast) var(--ez-ease), transform var(--ez-dur-fast) var(--ez-ease); }
@@ -56,6 +56,19 @@ button { font: inherit; color: inherit; }
 .ez-step--compact .ez-step__val { flex-direction: row; align-items: baseline; justify-content: center; gap: var(--space-2); min-height: var(--tap-primary); box-sizing: border-box; padding: 10px var(--space-2); }
 .ez-step--cover { grid-template-columns: var(--tap-cover) 1fr var(--tap-cover); }
 .ez-step--cover .ez-step__btn { width: var(--tap-cover); height: var(--tap-cover); }
+
+/* ---------- Toggle: on = surface-3 + ink "On" + green dot; off = outline. Never chalk. ---------- */
+.ez-toggle { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--tap-secondary); min-width: var(--tap-secondary); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-m); background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--ink-2); font: inherit; font-size: 16px; line-height: 20px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.ez-toggle.is-on { background: var(--surface-3); box-shadow: none; color: var(--ink); }
+.ez-toggle__dot { width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--green); flex: none; }
+.ez-toggle--cover { min-height: var(--tap-cover); min-width: var(--tap-cover); font-size: 18px; }
+
+/* ---------- EmptyState ---------- */
+.ez-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-5) var(--space-4); border-radius: var(--radius-l); background: var(--surface-1); color: var(--ink); }
+.ez-empty__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-full); background: var(--surface-2); color: var(--ink-2); }
+.ez-empty__title, .ez-empty__body { margin: 0; }
+.ez-empty__body { color: var(--ink-2); }
+.ez-empty--compact { padding: var(--space-4); gap: var(--space-2); }
 
 /* ---------- Chip ---------- */
 .ez-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: 0 10px; border-radius: var(--radius-s); background: var(--surface-2); color: var(--ink-2); font-size: 13px; line-height: 16px; font-weight: 700; letter-spacing: .03em; white-space: nowrap; }

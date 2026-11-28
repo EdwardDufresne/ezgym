@@ -22,7 +22,7 @@ One dark theme (**Garage**), true black ground for the OLED panel.
 
 - Ground and elevation: `bg` (#000) → `surface-1` (cards, rows, tab bar) → `surface-2` (sheets, dialogs, stepper buttons) → `surface-3` (pressed, toast, selected). Elevation is these steps, never a drop shadow. `edge-sheet` and `edge-raised` add a hairline edge where a surface meets the scrim.
 - Text: `ink` for numbers and primary text, `ink-2` for secondary, `ink-3` for metadata. All three pass 4.5:1 on `bg`, `surface-1` and `surface-2`; keep `ink-3` off `surface-3`.
-- **`chalk` is the one primary action** (Complete set, Start workout, Done), with `on-chalk` text. Use it for exactly one control per screen. The current-set halo on the ring is also chalk.
+- **`chalk` is the one primary action** (Complete set, Start workout, Done), with `on-chalk` text. Use it for exactly one control per screen. The current-set halo on the ring is also chalk. Everything else is a dark pill: header actions are `secondary` buttons with an icon and a label, and on/off settings are Toggles (surface-3 with a green dot), never chalk.
 - **`amrap` belongs to AMRAP sets only**: the ★ marker, the `5+` reps field, "beat 8". `amrap-dim` is the marker before the set is reached; `amrap-soft` is the ground behind AMRAP text.
 - **`red` means destructive or missed**, nothing else: Delete session, delete AUX set, an AMRAP below its minimum.
 - **`green` means add plates or success**: the add highlight in the half-bar, the PR chip, a finished card's ✓ Done.

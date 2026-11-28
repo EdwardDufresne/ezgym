@@ -1,5 +1,5 @@
 // The swap and add-accessory sheets. Data and rules live in logic/catalog.js; this only draws them.
-import { esc } from './common.js';
+import { esc, emptyCard } from './common.js';
 import { listSlot, alternatives, tabOrder, trainedSlots, firstTab, slotOf, equipmentLabel, rackHolder } from '../logic/catalog.js';
 
 const EZ = () => window.EZ;
@@ -30,7 +30,7 @@ export function renderPicker(app, cover) {
     const rows = listSlot(w, ctx, pk.mode, tab, pk.current);
     meta = pk.mode === 'add' ? 'Slots not trained today come first' : 'Recent choices first';
     body = `<div class="pk-tabs">${order.map((s) => `<div data-a="pickTab" data-slot="${esc(s)}">${EZ().Chip({ label: s, tap: true, selected: s === tab, icon: pk.mode === 'add' && tr.has(s) ? 'check' : null })}</div>`).join('')}</div>` +
-      `<div class="pk-list">${rows.length ? rows.map((o) => optHtml(o, pk.mode)).join('') : `<p class="meta muted" style="margin:8px 4px">No approved options in ${esc(tab)}.</p>`}</div>`;
+      `<div class="pk-list">${rows.length ? rows.map((o) => optHtml(o, pk.mode)).join('') : emptyCard('close', 'Nothing approved yet', `No approved options in ${tab}.`, { compact: true })}</div>`;
   }
   return `<div class="abs pk${pk.more ? ' pk-more' : ''}" style="inset:0;z-index:30${cover ? ';bottom:156px' : ''}">` +
     EZ().BottomSheet({ title, meta, body }).replace('<div class="ez-scrim"></div>', '<div class="ez-scrim" data-a="closeSheet"></div>').replace('<button type="button" class="ez-ibtn', '<button type="button" data-a="closeSheet" class="ez-ibtn') + '</div>';

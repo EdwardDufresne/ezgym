@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decideUpdate, shouldReloadOnControllerChange } from '../src/logic/update-gate.js';
-import { routeBack, mayClose } from '../src/logic/back.js';
+import { routeBack, mayClose, backLabel } from '../src/logic/back.js';
 
 test('update gate: nothing waiting means nothing to do', () => {
   assert.equal(decideUpdate({ hasWaiting: false, workoutActive: false, moment: 'launch' }), 'none');
@@ -57,4 +57,9 @@ test('the Complete summary still counts as a workout on screen: no apply on fore
   // main.js passes workoutActive = !!app.w, which stays true on the Complete view after End
   assert.equal(decideUpdate({ hasWaiting: true, workoutActive: true, moment: 'foreground' }), 'wait');
   assert.equal(shouldReloadOnControllerChange({ hadController: true, workoutActive: true, appliedByUs: true }), false);
+});
+
+test('backLabel: a Back button names the screen it returns to, and falls back to Back', () => {
+  assert.equal(backLabel('today'), 'Today'); assert.equal(backLabel('history'), 'History'); assert.equal(backLabel('program'), 'Program');
+  assert.equal(backLabel('print'), 'Paper copy'); assert.equal(backLabel(undefined), 'Back'); assert.equal(backLabel('nope'), 'Back');
 });
