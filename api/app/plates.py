@@ -181,9 +181,9 @@ def nearest_loadable(weight: float, inventory: PlateInventory) -> float:
 
 
 def format_stack(stack: Stack) -> str:
-    """Per-side stack as text, plates repeated and biggest first: "45 + 10 + 10"; empty -> "bar"."""
+    """Per-side stack as text, plates repeated and biggest first: "45 · 10 · 10"; empty -> "bar"."""
     parts = [f"{p:g}" for p, n in stack for _ in range(n)]
-    return " + ".join(parts) if parts else "bar"
+    return " · ".join(parts) if parts else "bar"
 
 
 # ---------------------------------------------------------------- the planner

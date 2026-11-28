@@ -139,7 +139,7 @@ def test_next_session_squat_matches_plan(client):
     assert top["amrap"] is False and top["kind"] == "work" and top["n"] == 3 and top["reps_max"] is None
     assert top["exact_weight"] == 204.0 and top["nominal_weight"] == 205.0
     # per side 80 = 25+25+15+10+5, built on the 25+25+15+2.5 of the 180 set: 2.5 off, 10 and 5 on = 3 moves; no 35 needed
-    assert top["plates"]["text"] == "25 + 25 + 15 + 10 + 5"
+    assert top["plates"]["text"] == "25 · 25 · 15 · 10 · 5"
     assert top["plates"]["changes"] == 3 and top["plates"]["flags"] == []
     assert top["plates"]["per_side"] == [{"plate": 25.0, "count": 2}, {"plate": 15.0, "count": 1},
                                          {"plate": 10.0, "count": 1}, {"plate": 5.0, "count": 1}]
@@ -158,7 +158,7 @@ def test_next_session_squat_stacks_and_deltas(client):
     sets = lift_sets(next_payload(client), "squat")
     texts = [s["plates"]["text"] for s in sets]
     # with the 15s the whole lift stays on a 25 + 25 base from the 145 warm-up on (18 moves incl. the 3-plate strip)
-    assert texts == ["bar", "25", "25 + 10", "25 + 25", "25 + 25 + 5", "25 + 25 + 15 + 2.5", "25 + 25 + 15 + 10 + 5"] + ["25 + 25 + 5"] * 5
+    assert texts == ["bar", "25", "25 · 10", "25 · 25", "25 · 25 · 5", "25 · 25 · 15 · 2.5", "25 · 25 · 15 · 10 · 5"] + ["25 · 25 · 5"] * 5
     assert [s["plates"]["changes"] for s in sets] == [0, 1, 1, 2, 1, 3, 3, 4, 0, 0, 0, 0]
     d = {s["slot"]: s["plates"]["delta"] for s in sets}
     assert d["squat:work:1"] == [{"plate": 5.0, "count": 1}]
@@ -222,7 +222,7 @@ def test_next_session_deadlift_and_press_costs(client, program):
     p = next_payload(client)
     assert weights(p, "deadlift") == [45, 125, 155, 185, 205, 235, 270] + [205] * 5
     assert [s["plates"]["text"] for s in lift_sets(p, "deadlift")][:7] == [
-        "bar", "25 + 15", "45 + 10", "45 + 25", "45 + 25 + 10", "45 + 25 + 25", "45 + 25 + 25 + 15 + 2.5"]
+        "bar", "25 · 15", "45 · 10", "45 · 25", "45 · 25 · 10", "45 · 25 · 25", "45 · 25 · 25 · 15 · 2.5"]
     # hand count: 0+2+4+2+1+2+2 = 13, back to 45+25+10 for the 205 sets = +4 -> 17 (+3 strip = 20); the 125 no longer needs a 35
     assert [s["plates"]["changes"] for s in lift_sets(p, "deadlift")] == [0, 2, 4, 2, 1, 2, 2, 4, 0, 0, 0, 0]
     assert cost_vector(p, "deadlift") == (17, 0, 10, 32)

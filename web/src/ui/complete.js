@@ -10,7 +10,7 @@ export function renderComplete(app, cover, now) {
   const res = liftResults(w, app.history || []);
   const cards = res.map((r) => {
     const col = r.state === 'beat' ? 'var(--green)' : r.state === 'missed' ? 'var(--red)' : 'var(--ink-2)';
-    return `<article class="cp-res" data-lift="${esc(r.lift)}" data-state="${r.state}"><span class="cp-head"><span class="label">${esc(r.name)}</span>${r.pr ? EZ().Chip({ label: 'PR', tone: 'amrap', icon: 'star' }) : ''}</span>` +
+    return `<article class="cp-res" data-lift="${esc(r.lift)}" data-state="${r.state}"><span class="cp-head"><span class="label">${esc(r.name)}</span>${r.pr ? EZ().Chip({ label: 'PR', tone: 'green' }) : ''}</span>` +
       `<span class="ez-num ${cover || res.length > 1 ? 'num-md' : 'num-lg'}" style="white-space:nowrap;color:${r.state === 'skipped' ? 'var(--ink-3)' : r.amrap ? 'var(--amrap)' : 'var(--ink)'}">${r.state === 'skipped' ? '—' : fmtW(r.weight) + ' × ' + r.reps}</span>` +
       `<span class="meta cp-line" style="color:${col}">${esc(resultLine(r))}</span>` +
       (r.e1rm ? `<span class="meta muted">e1RM <b class="ez-num" style="color:var(--ink)">${r.e1rm}</b>${r.best ? ' · best ' + r.best : ''}</span>` : '') + '</article>';

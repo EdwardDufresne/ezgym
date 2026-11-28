@@ -1,7 +1,7 @@
 import { A, esc, fmtW } from './common.js';
 import { summary } from '../logic/session.js';
 import { reviewRows } from '../logic/proposals.js';
-import { LIFT_SHORT } from '../logic/program.js';
+import { LIFT_SHORT, LIFT_NAME } from '../logic/program.js';
 
 const EZ = () => window.EZ;
 
@@ -59,7 +59,7 @@ const printPaper = (rx, sz) => (rx ? A('openPrint', EZ().Button({ label: 'Print 
 export function tmQueuedNote(app) {
   const parts = [];
   for (const p of (app.cache && app.cache.pending_proposals) || []) {
-    if (!p.status || p.status === 'pending') if ((app.decided || {})[p.id] === 'accept') parts.push(`${(LIFT_SHORT[p.lift] || p.lift)} TM ${fmtW(p.current_tm)} · ${fmtW(p.proposed_tm)}`);
+    if (!p.status || p.status === 'pending') if ((app.decided || {})[p.id] === 'accept') parts.push(`${(LIFT_NAME[p.lift] || p.lift)} TM ${fmtW(p.current_tm)} · ${fmtW(p.proposed_tm)}`);
   }
   return parts.length ? `Uses ${parts.join(', ')} after sync` : '';
 }
@@ -70,7 +70,7 @@ export function renderToday(app, cover, now) {
   const w = app.w, rx = app.cache && app.cache.next_session, rows = reviewOf(app);
   const lifts = (r) => r.lifts.map((l) => l.name).join(' + ');
   const shortLifts = (r) => r.lifts.map((l) => LIFT_SHORT[l.lift] || l.name).join(' + ');
-  const blk = (r) => (r.block ? `${r.block.name}, week ${r.block.wave_number}` : '');
+  const blk = (r) => (r.block ? `${r.block.name} · week ${r.block.wave_number}` : '');
   const sz = cover ? 'cover' : 'lg';
   const stale = nextIsStale(app.cache, app.lastStartedSeq);
   const dt = app.doneToday;

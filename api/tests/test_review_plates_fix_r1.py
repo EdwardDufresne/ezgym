@@ -218,7 +218,7 @@ def test_spec_examples_transition_moves():
 def test_spec_example_through_the_planner_25_10_to_25_25():
     """Without 35s: 115 = 25+10 per side, 145 = 25+25 per side, 145 alt = 45+5 (the biggest-first stack)."""
     p = plan_plates([PlateSet(115), PlateSet(145)], NO35, step=5)
-    assert [format_stack(l.per_side) for l in p.loads] == ["25 + 10", "25 + 25"]
+    assert [format_stack(l.per_side) for l in p.loads] == ["25 · 10", "25 · 25"]
     assert [l.changes for l in p.loads] == [2, 2] and p.total_changes == 4
     assert p.strip_moves == 2 and p.total_moves == 6          # 2 + 2 loading, then 25+25 comes off
     # costing the biggest-first alternative by hand: 2 + (2 + 2) + strip 2 = 8
@@ -348,7 +348,7 @@ def test_without_avoided_plates_ties_break_on_fewest_plates():
 def test_biggest_first_breaks_the_last_tie():
     # 145 alone: 45+5 and 25+25 both cost 2 moves with 2 plates; biggest-first picks 45+5
     p = plan_plates([PlateSet(145)], NO35, step=5)
-    assert format_stack(p.loads[0].per_side) == "45 + 5"
+    assert format_stack(p.loads[0].per_side) == "45 · 5"
     assert stack_for(145, NO35, allow_avoided=False) == ((45.0, 1), (5.0, 1))
 
 

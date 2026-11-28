@@ -342,4 +342,4 @@ def assert_payload_invariants(payload, program):
                 recon[p] = recon.get(p, 0) + c
             assert {p: c for p, c in recon.items() if c} == stack
             prev = stack
-            assert plates["text"] == (" + ".join(f"{p:g}" for p, c in stack.items() for _ in range(c)) or "bar")
+            assert plates["text"] == (" · ".join(f"{p:g}" for p, c in stack.items() for _ in range(c)) or "bar")

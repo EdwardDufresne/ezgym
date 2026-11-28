@@ -22,3 +22,7 @@ export function syncPill(v) {
   const act = v.kind === 'auth' ? 'signin' : v.kind === 'rejected' ? 'none' : 'syncNow';
   return `<button type="button" class="sync-pill is-${v.kind}" data-a="${act}" data-sync-text><span class="caps">${esc(label)}</span></button>`;
 }
+
+/** The cover's Back: bottom-left, in the zone beside the cameras. Every cover sub-screen uses it (History detail, Program, Settings, Paper copy), so Back is always in one place. */
+export const coverBack = (app, label = 'Back') => `<div class="abs band${app && app.dialog ? ' dis' : ''}" style="left:12px;top:421px;width:194px;height:132px;display:flex">` +
+  `<div data-a="popScreen" style="flex:1">${EZ().Button({ label, icon: 'back', variant: 'secondary', size: 'cover' })}</div></div>`;

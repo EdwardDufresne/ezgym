@@ -100,9 +100,9 @@ def test_odd_plate_count_gives_floor_pairs():
 
 # --------------------------------------------------------------------- format_stack
 def test_format_stack():
-    assert format_stack(((45.0, 1), (10.0, 2))) == "45 + 10 + 10"
+    assert format_stack(((45.0, 1), (10.0, 2))) == "45 · 10 · 10"
     assert format_stack(()) == "bar"
-    assert format_stack(((2.5, 1), (1.25, 1))) == "2.5 + 1.25"
+    assert format_stack(((2.5, 1), (1.25, 1))) == "2.5 · 1.25"
 
 
 # --------------------------------------------------------------------- fixed sequences
@@ -530,6 +530,6 @@ def test_squat_bar_to_stack_moves_with_the_15s_hand_counted():
             PlateSet(155), PlateSet(180), PlateSet(205)] + [PlateSet(155)]
     p = plan_plates(sets, EDWARD, step=5, max_adjust=5.0)
     assert [format_stack(l.per_side) for l in p.loads] == [
-        "bar", "25", "25 + 10", "25 + 25", "25 + 25 + 5", "25 + 25 + 15 + 2.5", "25 + 25 + 15 + 10 + 5", "25 + 25 + 5"]
+        "bar", "25", "25 · 10", "25 · 25", "25 · 25 · 5", "25 · 25 · 15 · 2.5", "25 · 25 · 15 · 10 · 5", "25 · 25 · 5"]
     assert [l.changes for l in p.loads] == [0, 1, 1, 2, 1, 3, 3, 4]
     assert p.total_changes == 15 and p.strip_moves == 3 and p.total_moves == 18

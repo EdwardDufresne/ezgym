@@ -122,13 +122,13 @@ def _why(program: ProgramConfig, row: sqlite3.Row, prop: sqlite3.Row | None) -> 
         return "Set by hand"
     d = json.loads(prop["detail_json"])
     if prop["reason"] == "calibration":
-        base = f"First check: {d.get('weight'):g} x {d.get('reps')} suggested {prop['proposed_tm']:g}"
-        return base if row["tm"] == prop["proposed_tm"] else f"{base}, you set {row['tm']:g}"
+        base = f"Week-1 check · {d.get('weight'):g} × {d.get('reps')}"
+        return base if row["tm"] == prop["proposed_tm"] else f"{base} · suggested {prop['proposed_tm']:g}"
     if prop["reason"] == "cycle_end":
         name = next((b.name for b in program.blocks if b.key == d.get("block_key")), "the block")
-        return f"End of {name}: +{d.get('increment'):g}"
+        return f"{name} done"
     if prop["reason"] == "tm_test_fail":
-        return f"TM test missed ({d.get('weight'):g} x {d.get('reps')}): lowered"
+        return f"TM test missed · {d.get('weight'):g} × {d.get('reps')}"
     return "Accepted"
 
 

@@ -94,7 +94,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       // ---- tab root ----
       assert.match(await text(), /Leader 1/i);
       assert.match(await text(), /You are here/i);
-      assert.match(await text(), /week 2 of 3, session b/i);
+      assert.match(await text(), /week 2 of 3 · session b/i);
       await shot('01-root'); await audit('root');
       if (cover) {
         await page.locator('[data-a="progCv"]').click();
@@ -129,6 +129,9 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await page.locator('[data-a="progOpen"][data-seq="0"]').click();
       const done = await page.locator('.pg-exp').innerText();
       assert.match(done, /Lifted/i); assert.match(done, /TM used\s*240/i);
+      assert.ok(!/TM used\s*$/i.test(done.trim()), 'no orphan "TM used" line after the last lift');
+      assert.ok(!/\d×\d/.test(done), 'sets are written with spaces around ×: ' + done);
+      if (cover) { const bb = await page.locator('[data-a="popScreen"]').first().boundingBox(); assert.ok(bb.y >= 409 && bb.x >= 12 && bb.x + bb.width <= 206, 'cover Back is the band button ' + JSON.stringify(bb)); }
       await shot('04-done-open'); await audit('done open');
       await back();
 
@@ -148,12 +151,14 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await page.locator('[data-a="progLift"][data-lift="squat"]').click();
       await until(() => page.locator('[data-chart]').count(), 'chart');
       const t = await text();
-      assert.match(t, cover ? /Squat\s+Now/i : /Squat training max/i); assert.match(t, /Starting max/); assert.match(t, /First check/);
+      assert.match(t, cover ? /Squat\s+Now/i : /Squat training max/i); assert.match(t, /Starting max/); assert.match(t, /Week-1 check/);
       assert.match(t, /Training max history/i);
       const svg = await page.locator('[data-chart] svg').boundingBox();
       assert.ok(svg.width >= (cover ? 400 : 340), `chart is wide enough (${svg.width})`);
       assert.equal(await page.locator('.pg-dot').count(), 2, 'one dot per finished session');
       assert.equal(await page.locator('.pg-tm').count(), 1);
+      assert.equal(await page.locator('.pg-best').count(), 1, 'the best session is marked');
+      assert.match(await page.locator('[data-chart] svg').evaluate((n) => n.textContent), /\d+ [A-Z][a-z]{2}/, 'the x axis shows dates, not session numbers');
       // text inside the chart renders at a readable size
       const fs11 = await page.evaluate(() => { const t = document.querySelector('.pg-ax'); const r = t.getBoundingClientRect(); const svg = t.ownerSVGElement; return parseFloat(getComputedStyle(t).fontSize) * (svg.getBoundingClientRect().width / svg.viewBox.baseVal.width); });
       assert.ok(fs11 >= 11.5, `chart text ${fs11}px`);

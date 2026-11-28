@@ -13,7 +13,7 @@ const cache = {
 test('timeline: done, you are here with the week bar, future', () => {
   const t = timelineBlocks(cache);
   assert.deepEqual(t.map((b) => b.state), ['done', 'current', 'future']);
-  assert.equal(t[1].here, 'week 2 of 3, Session B');
+  assert.equal(t[1].here, 'week 2 of 3 · Session B');
   assert.deepEqual(t[1].weekBar, ['done', 'current', 'todo']);
   assert.equal(t[0].weekBar, undefined);
   assert.equal(t[2].detail, '1 week · 2 sessions');
@@ -34,15 +34,15 @@ test('sessions group by week in order', () => {
 
 const lift = { work: [{ weight: 205, reps: 5 }, { weight: 230, reps: 5 }, { weight: 255, reps: 5, amrap: true }], fsl: { sets: 3, reps: 5, weight: 205 }, result: null };
 test('prescribed lines: top set shows the + on an AMRAP, FSL line, no result', () => {
-  assert.deepEqual(topSet(lift), { text: '255×5+', lifted: false, amrap: true });
-  assert.equal(workLine(lift), '205×5 · 230×5 · 255×5+');
-  assert.equal(fslLine(lift), '3×5 @ 205');
+  assert.deepEqual(topSet(lift), { text: '255\u2009×\u20095+', lifted: false, amrap: true });
+  assert.equal(workLine(lift), '205 × 5 · 230 × 5 · 255 × 5+');
+  assert.equal(fslLine(lift), '3 × 5 @ 205');
   assert.equal(resultLine(lift), '');
 });
 test('a result wins over the prescription on the row', () => {
   const l = { ...lift, result: { best: { weight: 255, reps: 9, e1rm: 331.5 }, work: [{ weight: 205, reps: 5 }, { weight: 230, reps: 5, skipped: false }, { weight: 255, reps: null, skipped: true }] } };
-  assert.deepEqual(topSet(l), { text: '255×9', lifted: true, amrap: false });
-  assert.equal(resultLine(l), '205×5 · 230×5 · skipped');
+  assert.deepEqual(topSet(l), { text: '255\u2009×\u20099', lifted: true, amrap: false });
+  assert.equal(resultLine(l), '205 × 5 · 230 × 5 · skipped');
 });
 
 test('chart: nothing to draw without a finished session', () => assert.equal(chartModel([], 240), null));
@@ -117,4 +117,11 @@ test('prefetch: stops at the first failure and never throws', async () => {
   });
   assert.equal(n, 0); assert.equal(calls, 1);
   assert.equal(await prefetchProgram(null, {}), 0);
+});
+
+test('chart x axis is dates (first and last session), the best point is marked and rounded', () => {
+  const m = chartModel([{ seq: 0, e1rm: 239.2, tm: 240, date: '2026-09-09T12:00:00Z' }, { seq: 3, e1rm: 262.6, tm: 240, date: '2026-11-25T12:00:00Z' }, { seq: 5, e1rm: 255, tm: 240, date: '2026-11-27T12:00:00Z' }], 250);
+  assert.deepEqual(m.xTicks.map((t) => t.label), ['9 Sep', '27 Nov']);
+  assert.equal(m.best.seq, 3); assert.equal(m.best.label, '263');
+  assert.equal(chartModel([{ seq: 0, e1rm: 240, tm: 240 }], 240).xTicks[0].label, '#1', 'no date: the session number');
 });

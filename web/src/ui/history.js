@@ -84,7 +84,7 @@ export function renderHistoryDetail(app, cover) {
   const editing = hd.edit ? findRow(sections, hd.edit.id) : null;
   const mins = minutesOf(d), block = (app.cache && (app.cache.blocks || []).find((b) => b.key === d.block_key)) || null;
   const title = `${dayLabel(d.started_at)} · Session ${d.session_key}`;
-  const sub = `${block ? block.name : String(d.block_key).replace(/_/g, ' ')}, week ${d.wave + 1}${mins ? ` · ${mins} min` : ''}${d.ended_early ? ' · ended early' : ''}`;
+  const sub = `${block ? block.name : String(d.block_key).replace(/_/g, ' ')} · week ${d.wave + 1}${mins ? ` · ${mins} min` : ''}${d.ended_early ? ' · ended early' : ''}`;
   const del = A('askDelete', EZ().IconButton({ icon: 'trash', label: 'Delete session', tone: 'red', size: cover ? 'cover' : null, hideLabel: cover }));
   const head = cover
     ? `<header class="hd-head"><div class="hd-head__t"><span class="heading">${esc(title)}</span><span class="meta muted">${esc(sub)}</span></div>${del}</header>`

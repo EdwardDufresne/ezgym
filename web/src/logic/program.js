@@ -5,7 +5,15 @@ export const LIFTS = ['squat', 'bench', 'deadlift', 'press'];
 export const LIFT_NAME = { squat: 'Squat', bench: 'Bench press', deadlift: 'Deadlift', press: 'Overhead press' };
 export const LIFT_SHORT = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift', press: 'Press' };
 
+import { shortDate } from './dates.js';
+export { shortDate };
+
 const fmt = (w) => String(Math.round(w * 100) / 100);
+/** The one set formatter: "205 × 5+" (plain spaces), or with thin spaces ("205 × 5+") for narrow columns. */
+export function fmtSet(weight, reps, amrap, thin) {
+  const sp = thin ? '\u2009' : ' ';
+  return `${fmt(weight)}${sp}×${sp}${reps}${amrap ? '+' : ''}`;
+}
 
 /** Blocks for the timeline: done / current / future, with "you are here" and the week bar on the current one. */
 export function timelineBlocks(cache) {
@@ -16,7 +24,7 @@ export function timelineBlocks(cache) {
     const o = { key: b.key, name: b.name || b.key.replace(/_/g, ' '), state, weeks: b.waves, first_seq: b.first_seq, last_seq: b.last_seq,
       detail: `${b.waves} week${b.waves === 1 ? '' : 's'} · ${(b.last_seq - b.first_seq + 1)} sessions` };
     if (state === 'current') {
-      o.here = `week ${pos.wave_number} of ${pos.waves_in_block}, Session ${pos.session_key}`;
+      o.here = `week ${pos.wave_number} of ${pos.waves_in_block} · Session ${pos.session_key}`;
       o.weekBar = Array.from({ length: b.waves }, (_, w) => (w < pos.wave ? 'done' : w === pos.wave ? 'current' : 'todo'));
     }
     return o;
@@ -54,32 +62,24 @@ export function sessionTitle(s, short = false) {
 /** The set shown at the right of a session row for one lift: what was lifted (done) or the top prescribed set. */
 export function topSet(lift) {
   const r = lift.result && lift.result.best;
-  if (r) return { text: `${fmt(r.weight)}×${r.reps}`, lifted: true, amrap: false };
+  if (r) return { text: fmtSet(r.weight, r.reps, false, true), lifted: true, amrap: false };
   const w = lift.work[lift.work.length - 1];
   if (!w) return { text: '', lifted: false, amrap: false };
-  return { text: `${fmt(w.weight)}×${w.reps}${w.amrap ? '+' : ''}`, lifted: false, amrap: !!w.amrap };
+  return { text: fmtSet(w.weight, w.reps, w.amrap, true), lifted: false, amrap: !!w.amrap };
 }
 
-/** Work sets as "205×5 · 230×5 · 255×5+" (prescribed), or what was lifted when there is a result. */
+/** Work sets as "205 × 5 · 230 × 5 · 255 × 5+" (prescribed), or what was lifted when there is a result. */
 export function workLine(lift) {
-  return lift.work.map((w) => `${fmt(w.weight)}×${w.reps}${w.amrap ? '+' : ''}`).join(' · ');
+  return lift.work.map((w) => fmtSet(w.weight, w.reps, w.amrap)).join(' · ');
 }
 export function resultLine(lift) {
   const r = lift.result;
   if (!r) return '';
-  return r.work.map((w) => (w.skipped ? 'skipped' : w.reps == null ? 'not logged' : `${fmt(w.weight)}×${w.reps}`)).join(' · ');
+  return r.work.map((w) => (w.skipped ? 'skipped' : w.reps == null ? 'not logged' : fmtSet(w.weight, w.reps))).join(' · ');
 }
 export function fslLine(lift) {
   const f = lift.fsl;
-  return f ? `${f.sets}×${f.reps} @ ${fmt(f.weight)}` : '';
-}
-
-/** Short date for a UTC ISO time, in the phone's zone. */
-export function shortDate(iso, locale) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  return f ? `${f.sets} × ${f.reps} @ ${fmt(f.weight)}` : '';
 }
 
 /** The TM chain "240 → 250 → 260" (last `n` values). */
@@ -127,9 +127,13 @@ export function chartModel(points, currentTm, { width = 340, height = 176, pad =
   const dots = pts.map((p) => ({ x: X(p.seq), y: Y(p.e1rm), seq: p.seq, e1rm: p.e1rm, date: p.date }));
   const line = dots.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
   const first = pts[0].seq;
-  const xTicks = [{ x: X(first), label: `#${first + 1}` }];
-  if (lastSeq !== first) xTicks.push({ x: X(lastSeq), label: `#${lastSeq + 1}` });
-  return { width, height, pad, ticks, tmPath: d, e1rmPath: line, dots, xTicks, yMin, yMax, tmEnd: { x: X(xMax), y: Y(tmSteps[tmSteps.length - 1].tm), tm: tmSteps[tmSteps.length - 1].tm } };
+  // the x axis is time: first and last session dates ("9 Sep", "25 Nov"); the session number only when a date is missing
+  const lbl = (p, seq) => shortDate(p.date) || `#${seq + 1}`;
+  const xTicks = [{ x: X(first), label: lbl(pts[0], first) }];
+  if (lastSeq !== first) xTicks.push({ x: X(lastSeq), label: lbl(pts[pts.length - 1], lastSeq) });
+  const bi = dots.reduce((b, p, i) => (p.e1rm > dots[b].e1rm ? i : b), 0);
+  const best = { ...dots[bi], label: fmt(Math.round(dots[bi].e1rm)) };
+  return { width, height, pad, ticks, tmPath: d, e1rmPath: line, dots, best, xTicks, yMin, yMax, tmEnd: { x: X(xMax), y: Y(tmSteps[tmSteps.length - 1].tm), tm: tmSteps[tmSteps.length - 1].tm } };
 }
 
 /**

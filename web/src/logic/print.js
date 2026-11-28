@@ -58,6 +58,6 @@ export function printModel(src, settings = {}) {
     const note = partner ? `Alternate: one FSL set, then one ${partner.name} set.` : '';
     return { name: c.name, main: !!c.main, note, groups };
   });
-  const block = rx.block ? `${rx.block.name}, week ${rx.block.wave_number}${rx.block.label ? ' · ' + rx.block.label : ''}` : '';
+  const block = rx.block ? `${rx.block.name} · week ${rx.block.wave_number}${rx.block.label ? ' · ' + rx.block.label : ''}` : '';
   return { title: rx.title, sub: block, seq: rx.seq, live: !!src.live, lifts };
 }

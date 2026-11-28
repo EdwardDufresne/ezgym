@@ -83,7 +83,7 @@ def test_full_program_cycle(client, clock_box, db):
     # plus 3 to strip the last 25+25+5 (each lift ends with the bar cleared) = 18 in all. No 35 is needed any more.
     # Every adjusted warm-up is within 5 lb of exact (the 120 warm-up is loaded as 115).
     sq_list = lift_sets(p0, "squat")
-    assert [s["plates"]["text"] for s in sq_list][:7] == ["bar", "25", "25 + 10", "25 + 25", "25 + 25 + 5", "25 + 25 + 15 + 2.5", "25 + 25 + 15 + 10 + 5"]
+    assert [s["plates"]["text"] for s in sq_list][:7] == ["bar", "25", "25 · 10", "25 · 25", "25 · 25 · 5", "25 · 25 · 15 · 2.5", "25 · 25 · 15 · 10 · 5"]
     assert [s["plates"]["changes"] for s in sq_list] == [0, 1, 1, 2, 1, 3, 3, 4, 0, 0, 0, 0]
     assert [s["weight"] for s in sq_list][:4] == [45.0, 95.0, 115.0, 145.0] and sq_list[2]["nominal_weight"] == 120.0   # exact 120, adjusted down 5
     last = sq_list[6]["plates"]                       # 25+25+15+2.5 -> 25+25+15+10+5: the 2.5 comes off, the 10 and 5 go on

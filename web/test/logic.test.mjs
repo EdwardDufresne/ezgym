@@ -57,7 +57,7 @@ test('today review: TM rows with Accept / Hold, decided rows hide, decisions are
     { id: 'x:press:s1', lift: 'press', current_tm: 100, proposed_tm: 95, reason: 'tm_test_fail', status: 'accepted', detail: {} },
   ];
   const rows = reviewRows({ proposals: props, decided: {} });
-  assert.deepEqual(rows.map((r) => [r.title, r.was, r.now, r.yes, r.no]), [['Squat training max', 240, 245, 'Accept', 'Hold'], ['Bench training max', 180, 185, 'Accept', 'Hold']]);
+  assert.deepEqual(rows.map((r) => [r.title, r.was, r.now, r.yes, r.no]), [['Squat training max', 240, 245, 'Accept', 'Hold'], ['Bench press training max', 180, 185, 'Accept', 'Hold']]);
   assert.match(rows[0].detail, /AMRAP @ 2 RIR: 10 reps at 205/);
   assert.equal(reviewRows({ proposals: props, decided: { 'calibration:squat:s1': 'accept' } }).length, 1);
   assert.deepEqual(decisionEvent(rows[0], true, 'newborn_531'), { type: 'tm_proposal_decided', program_id: 'newborn_531', payload: { proposal: 'calibration:squat:s1', decision: 'accept', tm: 245, proposed_tm: 245 } });

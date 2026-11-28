@@ -61,3 +61,19 @@ def test_lift_history_and_points(client):
     d = _get(client, "/program/lifts/squat").json()
     assert d["history"][0]["why"] == "Starting max" and d["history"][0]["tm"] == 240.0
     assert len(d["points"]) == 1 and d["points"][0]["tm"] == 240.0 and d["points"][0]["e1rm"] == round(205 * (1 + 5 / 30), 1)
+
+
+def test_tm_history_why_uses_the_notation_rules():
+    """× not x, · as the separator, no colon prose; the date and the delta sit on the meta line, not in the title."""
+    import json as _json
+    from types import SimpleNamespace
+    from app.services.program_view import _why
+    prog = SimpleNamespace(blocks=[SimpleNamespace(key="leader_1", name="Leader 1")])
+    row = lambda tm: {"source": "accepted", "tm": tm}
+    cal = {"reason": "calibration", "proposed_tm": 230.0, "detail_json": _json.dumps({"weight": 205.0, "reps": 8})}
+    assert _why(prog, row(230.0), cal) == "Week-1 check · 205 × 8"
+    assert _why(prog, row(225.0), cal) == "Week-1 check · 205 × 8 · suggested 230"
+    ce = {"reason": "cycle_end", "proposed_tm": 250.0, "detail_json": _json.dumps({"block_key": "leader_1", "increment": 10.0})}
+    assert _why(prog, row(250.0), ce) == "Leader 1 done"
+    tf = {"reason": "tm_test_fail", "proposed_tm": 200.0, "detail_json": _json.dumps({"weight": 205.0, "reps": 3})}
+    assert _why(prog, row(200.0), tf) == "TM test missed · 205 × 3"

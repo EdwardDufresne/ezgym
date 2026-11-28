@@ -39,12 +39,7 @@ export function overlayList(list, entries) {
   return { shown, deleted };
 }
 
-/** "Fri 27 Nov". */
-export function dayLabel(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()]} ${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`;
-}
+export { dayLabel } from './dates.js';
 
 /** One group per block and week, newest first: [{ key, label, rows }]. */
 export function groupSessions(rows, blocks) {

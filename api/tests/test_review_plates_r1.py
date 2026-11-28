@@ -321,7 +321,7 @@ def test_max_adjust_larger_than_window_cannot_cross_bar():
 
 def test_format_stack_edge():
     assert format_stack(((1.25, 1),)) == "1.25"
-    assert format_stack(((45.0, 3),)) == "45 + 45 + 45"
+    assert format_stack(((45.0, 3),)) == "45 · 45 · 45"
 
 
 # ------------------------------------------------------------------ global minimum over all multisets
@@ -336,7 +336,7 @@ def test_biggest_first_stacks_are_not_optimal_under_lifo():
     """95 -> 145: biggest-first loads 25 then 45+5 (1 + 3 = 4, strip 2 = 6 moves in all); 25 then 25+25 is
     1 + 1, strip 2 = 4."""
     p = plan_plates([PlateSet(95), PlateSet(145)], INV, step=5)
-    assert [format_stack(l.per_side) for l in p.loads] == ["25", "25 + 25"]
+    assert [format_stack(l.per_side) for l in p.loads] == ["25", "25 · 25"]
     assert p.total_moves == brute_min_moves([95.0, 145.0]) == 4
     canon = [stack_for(w, INV, allow_avoided=False) for w in (95.0, 145.0)]
     flat = [tuple(pl for pl, n in st for _ in range(n)) for st in canon]

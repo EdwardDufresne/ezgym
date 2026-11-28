@@ -1,6 +1,7 @@
 // Settings (brief 5.8): rest targets, plates, weight increments, default accessories, program, feedback toggles, sync, export.
 // Every value is a stepper or a tap (no keyboard); every change goes out as a settings_changed event (main.js, logic/settings.js).
-import { A, esc } from './common.js';
+import { A, esc, coverBack } from './common.js';
+import { equipmentLabel } from '../logic/catalog.js';
 import { mmss } from '../logic/rest.js';
 import { restRows, plateRows, incrementRows, accessoryRows, accessoryOptions, programRows } from '../logic/settings.js';
 const EZ = () => window.EZ;
@@ -48,7 +49,7 @@ export function renderSettings(app, cover) {
       `<div class="ez-group">` + arows.map((r) => `<div data-a="openDefault" data-key="${esc(r.key)}">${EZ().ListRow({ title: r.slot, meta: `Session ${r.session} · ${r.current}${r.isDefault ? ' · your default' : ''}`, size: cover ? 'cover' : null })}</div>`).join('') + '</div>', 'accs');
     const plist = programRows(cache.programs, (s.program || prog.id));
     program = section('Program', 'Switching keeps your training maxes and history. Past sessions keep the program they were done on.',
-      `<div class="ez-group">` + plist.map((p) => `<div data-a="askProgram" data-id="${esc(p.id)}"${p.active ? ' aria-current="true"' : ''}>${EZ().Option({ title: p.name, meta: p.active ? 'In use' : (p.file || p.id), icon: p.active ? 'check' : 'next' })}</div>`).join('') + '</div>', 'program');
+      `<div class="ez-group">` + plist.map((p) => `<div data-a="askProgram" data-id="${esc(p.id)}"${p.active ? ' aria-current="true"' : ''}>${EZ().Option({ title: p.name, meta: p.active ? 'In use' : (p.blocks || []).join(' · '), icon: p.active ? 'check' : 'next' })}</div>`).join('') + '</div>', 'program');
   } else {
     rest = section('Rest, plates, increments, accessories, program', '', needData, 'needs-data');
   }
@@ -63,8 +64,8 @@ export function renderSettings(app, cover) {
   const appSec = section('App', '', `<span class="body" data-version>Version ${esc(app.version || '…')}</span>${app.updateWaiting ? '<span class="meta muted2">A newer version is ready. It applies the next time you open the app, never during a workout.</span>' : ''}`, 'app');
 
   return `<div class="screen in-settings${app.bannerOn ? ' has-banner' : ''}"><div class="stack">` +
-    `<div class="row">${A('popScreen', EZ().IconButton({ icon: 'back', label: 'Back', hideLabel: true, size: cover ? 'cover' : null }), '')}<h1 class="title" style="margin:0">Settings</h1></div>` +
-    feedback + rest + plates + incs + accs + program + haSec + syncSec + data + appSec + '</div></div>' + renderDefaultSheet(app, cover, s);
+    `<div class="row">${cover ? '' : A('popScreen', EZ().IconButton({ icon: 'back', label: 'Back', hideLabel: true }), '')}<h1 class="title" style="margin:0">Settings</h1></div>` +
+    feedback + rest + plates + incs + accs + program + haSec + syncSec + data + appSec + '</div></div>' + (cover && !(app.sheet && app.sheet.kind === 'default') ? coverBack(app) : '') + renderDefaultSheet(app, cover, s);
 }
 
 /** The default-accessory sheet: the approved exercises of the slot, the current one first, rack-rule conflicts switched off. */
@@ -76,7 +77,7 @@ function renderDefaultSheet(app, cover, s) {
   const cat = (app.cache.next_session && app.cache.next_session.catalog) || [], rule = app.cache.next_session && app.cache.next_session.rack_rule;
   const opts = accessoryOptions(row, cat, rule);
   const body = '<div class="pk-list">' + opts.map((o) => {
-    const meta = `${o.equipment === 'bodyweight' ? 'Bodyweight' : o.equipment}${o.program ? ' · program default' : ''}${o.off ? ' · ' + o.off : ''}`;
+    const meta = `${equipmentLabel(o)}${o.program ? ' · program default' : ''}${o.off ? ' · ' + o.off : ''}`;
     return o.off ? `<div class="pk-off" aria-disabled="true">${EZ().Option({ title: o.name, meta, icon: null })}</div>`
       : `<div data-a="pickDefault" data-name="${esc(o.name)}">${EZ().Option({ title: o.name, meta, icon: o.current ? 'check' : 'next' })}</div>`;
   }).join('') + '</div>';

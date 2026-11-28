@@ -407,7 +407,7 @@ def test_transition_input_order_insensitive():
 # ------------------------------------------------------------ format / stack_for
 def test_format_stack():
     assert format_stack(()) == "bar"
-    assert format_stack(((45.0, 2), (2.5, 1))) == "45 + 45 + 2.5"
+    assert format_stack(((45.0, 2), (2.5, 1))) == "45 · 45 · 2.5"
 
 
 def test_stack_for_below_bar_none():

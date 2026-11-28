@@ -5,8 +5,7 @@
 export const REST_MIN = 30, REST_MAX = 600, REST_STEP = 15;
 export const PLATE_MAX = 24;
 export const OFFSET_STEP = 30, OFFSET_MAX = 1800;
-const SHORT = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift', press: 'Press' };
-const LIFT_NAMES = { squat: 'Squat', bench: 'Bench press', deadlift: 'Deadlift', press: 'Overhead press' };
+import { LIFT_NAME as LIFT_NAMES } from './program.js';
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
@@ -54,8 +53,8 @@ export function restRows(settings, program) {
   const lifts = (program && program.lifts) || [];
   const rows = [];
   for (const l of lifts) {
-    rows.push({ key: `${l.key}:work`, label: `${SHORT[l.key] || l.name} work`, value: restTarget(settings, l.key, 'work') });
-    rows.push({ key: `${l.key}:supplemental`, label: `${SHORT[l.key] || l.name} FSL`, value: restTarget(settings, l.key, 'supplemental') });
+    rows.push({ key: `${l.key}:work`, label: `${LIFT_NAMES[l.key] || l.name} work`, value: restTarget(settings, l.key, 'work') });
+    rows.push({ key: `${l.key}:supplemental`, label: `${LIFT_NAMES[l.key] || l.name} FSL`, value: restTarget(settings, l.key, 'supplemental') });
   }
   const g = (settings && settings.rest_targets) || {};
   rows.push({ key: 'amrap', label: 'Top set (AMRAP)', value: g.amrap ?? 240, global: true });
