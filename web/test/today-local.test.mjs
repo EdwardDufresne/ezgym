@@ -14,7 +14,7 @@ const freshW = () => startWorkout(JSON.parse(JSON.stringify(rx)), { sessionId: '
 function finished() {
   let w = freshW();
   w = R(w, { type: 'openCard' }).w;
-  for (let g = 0; g < 100; g++) { const c = w.cards[w.focus]; if (c.done) break; w = R(w, { type: 'complete' }).w; if (w.screen === 'cards') break; }
+  for (let g = 0; g < 100 && !w.cards[0].done; g++) w = R(w, { type: 'complete' }).w;   // squat only; the ring then hands over to bench
   w = R(w, { type: 'end' }).w;
   return w;
 }
