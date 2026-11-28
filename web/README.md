@@ -82,3 +82,6 @@ Program switching is in Settings. Swipe on the review rows, HA hooks and the vau
 - The workout reads the effective settings from `/state` (`rest_targets` per lift and kind); plate and accessory changes apply to sessions that have not started. After a queued program switch Today says "Program switched" until the new program's first session has loaded (the cached session belongs to the old program).
 - Android back closes the default-accessory sheet or the switch confirm first; the Settings screen on the cover ends at y 409 so nothing scrolls into the camera band.
 - e2e: `web/e2e/settings.test.cjs` (both sizes, API run with `EZGYM_PROGRAMS_DIR=api/tests/fixtures/programs` so a second program exists).
+
+## Home Assistant hooks
+Server-side (`api/app/ha_hooks.py`, `services/ha_dispatch.py`, docs/ha-hooks.md). The app only has Settings > Home Assistant: three toggles (`ha_hooks` in `settings_changed`, merged key by key in the cache too). `node --test web/e2e/ha.test.cjs` runs it against the real API with a stub webhook server.

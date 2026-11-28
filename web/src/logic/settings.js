@@ -14,7 +14,7 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 export function applySettings(settings, changes) {
   const out = clone(settings || {});
   for (const [k, v] of Object.entries(changes || {})) {
-    if (k === 'rest_targets' || k === 'increments') out[k] = { ...(out[k] || {}), ...v };
+    if (k === 'rest_targets' || k === 'increments' || k === 'ha_hooks') out[k] = { ...(out[k] || {}), ...v };
     else if (k === 'default_accessories') {
       const merged = { ...(out[k] || {}), ...v };
       out[k] = Object.fromEntries(Object.entries(merged).filter(([, n]) => n != null));

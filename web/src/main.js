@@ -200,6 +200,7 @@ async function stepSetting(key, dir) {
   }
   if (changes) await changeSettings(changes);
 }
+const toggleHa = (k) => changeSettings({ ha_hooks: { [k]: (settings().ha_hooks || {})[k] === false } });
 function goHome() { app.dialog = null; app.view = 'today'; app.pick = null; return doAct({ type: 'view', view: 'today' }); }
 async function finishDone() {
   app.dialog = null;
@@ -291,6 +292,9 @@ const ACTIONS = {
   toggleWeight: () => { app.adjustWeight = !app.adjustWeight; render(); },
   finishDone: () => guard(finishDone()),
   toggleBuzz: () => guard(changeSettings({ rest_buzz: settings().rest_buzz === false })),
+  toggleHaStart: () => guard(toggleHa('start')),
+  toggleHaEnd: () => guard(toggleHa('end')),
+  toggleHaRest: () => guard(toggleHa('rest')),
   toggleAwake: () => guard(changeSettings({ keep_awake: settings().keep_awake === false })),
   openCard: () => { if (app.w.focus >= app.w.cards.length) return openPicker('add'); return act({ type: 'openCard' }); },
   openSwap: () => openPicker('swap'),

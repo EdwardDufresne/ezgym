@@ -4,15 +4,16 @@ import sqlite3
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from ..db import get_conn
-from ..deps import get_base_program, get_now, get_program
+from ..deps import active_program, get_base_program, get_now, get_program
 from ..events.store import MAX_BATCH, ingest
 from ..program.config_types import ProgramConfig
 from ..services import state as st
+from ..services.ha_dispatch import dispatch as ha_dispatch
 from ..services.errors import ApiError
 from ..services.suggestions import all_suggestions
 
@@ -25,10 +26,13 @@ class EventBatch(BaseModel):
 
 
 @router.post("/events")
-def post_events(batch: EventBatch, conn: sqlite3.Connection = Depends(get_conn),
+def post_events(batch: EventBatch, request: Request, conn: sqlite3.Connection = Depends(get_conn),
                 program: ProgramConfig = Depends(get_base_program), now: datetime = Depends(get_now)):
     """Append a batch of events. 200 with one result per event (accepted | duplicate | rejected | retry)."""
     res = ingest(conn, program, batch.events, now=now)
+    hooks = getattr(request.app.state, "ha_hooks", None)
+    if hooks is not None:
+        ha_dispatch(hooks, conn, active_program(conn, program), batch.events, res.results, now)      # best effort, never raises
     pending = conn.execute("SELECT COUNT(*) FROM tm_proposals WHERE status = 'pending'").fetchone()[0]
     return {"results": res.results, "counts": res.counts, "cursor": res.cursor, "pending_proposal_count": pending}
 

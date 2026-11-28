@@ -21,6 +21,7 @@ export function renderSettings(app, cover) {
   const s = { ...((app.w && app.w.rx.settings) || {}), ...((cache && cache.settings) || {}) };
   const v = app.syncView, rej = (v.entries || []).filter((e) => e.status === 'rejected');
   const sz = cover ? 'cover' : 'compact';
+  const ha = s.ha_hooks || {};
   const off = s.second_buzz_offset_s == null ? 180 : s.second_buzz_offset_s;
   const needData = '<p class="meta muted2" style="margin:0">These load from the server. Connect once and they stay on the phone.</p>';
   const ready = !!(cache && prog && prog.lifts);
@@ -52,12 +53,16 @@ export function renderSettings(app, cover) {
     rest = section('Rest, plates, increments, accessories, program', '', needData, 'needs-data');
   }
 
+  const haSec = section('Home Assistant', 'Only sent when the server has the links set up.',
+    toggle('toggleHaStart', ha.start !== false, 'On start', 'Gym mode and "lifting" on the house dashboard') +
+    toggle('toggleHaEnd', ha.end !== false, 'On finish', 'Turn gym mode off again') +
+    toggle('toggleHaRest', ha.rest !== false, 'Rest over', 'Notify the next set and plates'), 'ha');
   const data = section('Data', '', `<a class="label" style="color:var(--ink)" href="api/v2/export" target="_blank" rel="noopener">Download export (JSON)</a><a class="label" style="color:var(--ink)" href="api/v2/export.csv" target="_blank" rel="noopener">Download export (CSV)</a>`, 'data');
   const appSec = section('App', '', `<span class="body" data-version>Version ${esc(app.version || '…')}</span>${app.updateWaiting ? '<span class="meta muted2">A newer version is ready. It applies the next time you open the app, never during a workout.</span>' : ''}`, 'app');
 
   return `<div class="screen in-settings${app.bannerOn ? ' has-banner' : ''}"><div class="stack">` +
     `<div class="row">${A('popScreen', EZ().IconButton({ icon: 'back', label: 'Back', hideLabel: true, size: cover ? 'cover' : null }), '')}<h1 class="title" style="margin:0">Settings</h1></div>` +
-    feedback + rest + plates + incs + accs + program + syncSec + data + appSec + '</div></div>' + renderDefaultSheet(app, cover, s);
+    feedback + rest + plates + incs + accs + program + haSec + syncSec + data + appSec + '</div></div>' + renderDefaultSheet(app, cover, s);
 }
 
 /** The default-accessory sheet: the approved exercises of the slot, the current one first, rack-rule conflicts switched off. */
