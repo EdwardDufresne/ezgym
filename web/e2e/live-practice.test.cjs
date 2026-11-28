@@ -166,7 +166,8 @@ async function playSession(browser, size, vp, issues, log) {
         const min = cv ? 72 : 48;
         const toast = el.closest('.ez-toast') && !el.classList.contains('ez-toast__act');
         if (Math.min(r.width, r.height) < min - 0.5 && !toast && !el.closest('.ez-sheet__head')) out.push(`${name}: ${Math.round(r.width)}x${Math.round(r.height)} under ${min}`);
-        if (r.right > W + 0.5 || r.left < -0.5 || r.bottom > H + 0.5) out.push(`${name}: outside the viewport (${Math.round(r.left)}-${Math.round(r.right)} x ${Math.round(r.top)}-${Math.round(r.bottom)})`);
+        const pageScrolls = (document.scrollingElement || document.documentElement).scrollHeight > H + 1 || (sc && sc !== document.body);   // a control cut by the fold of a scrolling page is reachable by scrolling
+        if (r.right > W + 0.5 || r.left < -0.5 || (r.bottom > H + 0.5 && !(pageScrolls && r.top < H))) out.push(`${name}: outside the viewport (${Math.round(r.left)}-${Math.round(r.right)} x ${Math.round(r.top)}-${Math.round(r.bottom)})`);
         if (cv && r.bottom > 409 && !el.closest('.ez-scrim')) {
           const inZone = r.left >= 11.5 && r.right <= 206.5;
           if (!inZone || !el.closest('.band')) out.push(`${name}: in the camera band at x ${Math.round(r.left)}-${Math.round(r.right)} y ${Math.round(r.top)}-${Math.round(r.bottom)}`);
