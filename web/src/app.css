@@ -82,6 +82,12 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 .rv-vals { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .rv-t { overflow-wrap: anywhere; }
 .rv-d { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rv-swipe { position: relative; overflow: hidden; border-radius: var(--radius-m); touch-action: pan-y; }
+.rv-swipe .rv-row { position: relative; }
+.rv-bg { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 18px; border-radius: var(--radius-m); }
+.rv-bg.rv-l { background: var(--green-soft); color: var(--green); justify-content: flex-start; }
+.rv-bg.rv-r { background: var(--surface-3); color: var(--ink-2); justify-content: flex-end; }
+.rv-hint { text-align: center; }
 .rv-acts { display: flex; gap: 8px; padding-top: 4px; }
 .rv-row .ez-btn { min-height: 56px; padding: 0 var(--space-3); }
 .cover .rv-row .ez-btn { min-height: 72px; font-size: 20px; }

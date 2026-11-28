@@ -167,7 +167,7 @@ export function startWorkout(rx, { sessionId, now, catalog, accW = {}, recents =
   const cat = catalog || rx.catalog || [];
   const w = {
     v: STATE_VERSION, sessionId, programId: rx.program_id, seq: rx.seq, sessionKey: rx.session_key, title: rx.title,
-    startedAt: now, rx, catalog: cat, rule: rx.rack_rule || null, accW: { ...accW }, recents: recents.slice(0, 8),
+    startedAt: now, rx, catalog: cat, rule: rx.rack_rule || null, accW: { ...accW, ...(rx.accessory_next || {}) }, recents: recents.slice(0, 8),
     cards: [], focus: 0, screen: 'cards', rest: null, undo: null, view: 'workout',
     ended: false, endedAt: null, endedEarly: false, noteSent: '',
   };

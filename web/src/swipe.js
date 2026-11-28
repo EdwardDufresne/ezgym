@@ -60,7 +60,7 @@ export function attach(root, defs) {
     const tr = s.tr, rm = reduced();
     if (d.commit) {
       const target = s.base - d.dir * s.step; let done = false;
-      const fin = () => { if (done) return; done = true; tr.removeEventListener('transitionend', fin); s.def.commit(d.dir); };
+      const fin = () => { if (done) return; done = true; tr.removeEventListener('transitionend', fin); s.def.commit(d.dir, s.el); };
       if (rm) return fin();
       tr.style.transition = 'transform ' + MS + 'ms ' + ease(); tr.style.transform = 'translateX(' + target + 'px)';
       tr.addEventListener('transitionend', fin); setTimeout(fin, MS + 60);

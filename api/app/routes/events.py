@@ -14,6 +14,7 @@ from ..events.store import MAX_BATCH, ingest
 from ..program.config_types import ProgramConfig
 from ..services import state as st
 from ..services.errors import ApiError
+from ..services.suggestions import all_suggestions
 
 router = APIRouter()
 
@@ -87,3 +88,13 @@ def get_tm_history(lift: str | None = None, conn: sqlite3.Connection = Depends(g
     if lift is not None and lift not in program.lifts:
         raise ApiError(422, "unknown_lift", f"unknown lift {lift!r}")
     return {"history": st.tm_history(conn, lift)}
+
+
+@router.get("/suggestions")
+def get_suggestions(status: str = "pending", conn: sqlite3.Connection = Depends(get_conn),
+                    program: ProgramConfig = Depends(get_program)):
+    """Read-only; decisions go through POST /events (suggestion_decided)."""
+    if status not in ("pending", "accepted", "kept", "all"):
+        raise ApiError(422, "bad_status", f"status must be pending, accepted, kept or all, not {status!r}")
+    rows = all_suggestions(conn, program)
+    return {"suggestions": [r for r in rows if status == "all" or r["status"] == status]}

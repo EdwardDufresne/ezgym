@@ -78,7 +78,7 @@ async function refreshState() {
   if (classifyResponse(res) === 'ok' && json && json.next_session) {
     const outbox = await app.store.outbox();           // settings tapped since the server last heard from us stay on screen
     app.cache = json.settings ? { ...json, settings: overlayPending(json.settings, outbox) } : json;
-    const pending = new Set((json.pending_proposals || []).map((p) => p.id));
+    const pending = new Set([...(json.pending_proposals || []), ...(json.pending_suggestions || [])].map((p) => p.id));
     const decided = Object.fromEntries(Object.entries(app.decided).filter(([id]) => pending.has(id)));
     app.decided = decided;
     await app.store.commit({ set: { state: app.cache, decided } });
@@ -355,6 +355,8 @@ root.addEventListener('input', (e) => { if (e.target && e.target.id === 'note') 
 attachSwipe(root, {
   deck: { enabled: () => app.view === 'workout' && app.w && app.w.screen === 'cards' && !app.dialog && !app.pick, index: () => app.w.focus, count: () => app.w.cards.length + 1,
     step: () => (cover() ? 348 : 323) + (cover() ? 10 : 12), commit: (dir) => act({ type: dir > 0 ? 'next' : 'prev' }) },
+  review: { enabled: () => app.view === 'today' && !app.dialog, index: () => 1, count: () => 3, step: (el) => el.clientWidth,
+    commit: (dir, el) => guard(decide(el.dataset.id, dir < 0)) },
   ring: { enabled: () => app.view === 'workout' && app.w && app.w.screen === 'ring' && !app.dialog && !app.pick, exclude: '.ez-step,.band,.acts', index: () => app.w.focus, count: () => app.w.cards.length,
     step: (el) => el.clientWidth, commit: (dir) => act({ type: 'ringNav', dir }) },
 });

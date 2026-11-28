@@ -97,3 +97,30 @@ test('pickers: no pulley while squat or press still holds the rack; recents firs
   assert.equal(addKey('Hammer curl', new Set(['hammer_curl'])), 'hammer_curl_2');
   assert.match(addKey('One-arm PowerBlock row!!', new Set()), /^[a-z0-9_]{1,32}$/);
 });
+
+test('review rows: server suggestions (rest + accessory) become Accept / Keep rows; swipe right accepts, left keeps', () => {
+  const sg = [
+    { id: 'rest:work:180:120', kind: 'rest', title: 'Work set rest', was: '3:00', now: '2:00', detail: 'Median 2:00', apply: { rest_targets: { work: 120 } } },
+    { id: 'accessory:pulley-face-pull:S1', kind: 'accessory', title: 'Pulley face pull', was: '40 lb', now: '45 lb', detail: 'All 5 sets hit 15 reps.', apply: null },
+  ];
+  const rows = reviewRows({ suggestions: sg, decided: {} });
+  assert.deepEqual(rows.map((r) => [r.kind, r.yes, r.no]), [['rest', 'Accept', 'Keep'], ['accessory', 'Accept', 'Keep']]);
+  assert.deepEqual(decisionEvent(rows[0], true, 'p').payload, { suggestion: 'rest:work:180:120', kind: 'rest', decision: 'accept', apply: { rest_targets: { work: 120 } } });
+  assert.deepEqual(decisionEvent(rows[1], true, 'p').payload, { suggestion: 'accessory:pulley-face-pull:S1', kind: 'accessory', decision: 'accept' });
+  assert.equal(decisionEvent(rows[1], false, 'p').payload.decision, 'keep');
+  assert.equal(reviewRows({ suggestions: sg, decided: { [sg[0].id]: 'accept' } }).length, 1);
+  // a review row sits in the middle of a 3-slot strip, so both directions are open: finger right = dir -1 = accept, left = dir +1 = keep
+  const row = { step: 360, i: 1, n: 3 };
+  assert.deepEqual(decide({ ...row, dx: 150, v: 0 }), { commit: true, dir: -1 });
+  assert.deepEqual(decide({ ...row, dx: -150, v: 0 }), { commit: true, dir: 1 });
+  assert.deepEqual(decide({ ...row, dx: 40, v: 0 }), { commit: false, dir: -1 });
+});
+
+test('an accepted accessory bump from the server is where the stepper starts next time', () => {
+  const body = JSON.parse(JSON.stringify(rx));
+  const acc = body.accessories.find((a) => a.equipment === 'powerblock');
+  const startOf = (b) => startWorkout(b, { sessionId: 'S2', now: 1e6, accW: { [acc.name]: 15 } }).w.cards.flatMap((c) => c.steps).find((s) => s.name === acc.name && !s.aux).startWeight;
+  assert.equal(startOf(JSON.parse(JSON.stringify(rx))), 15);
+  body.accessory_next = { [acc.name]: 17.5 };
+  assert.equal(startOf(body), 17.5);
+});

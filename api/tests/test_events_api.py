@@ -509,7 +509,7 @@ def test_state_bundle(client):
     do_session(client, calibration_extra=5)
     st = state(client)
     assert set(st) == {"server", "program", "position", "blocks", "completed_sessions", "current_session", "next_session",
-                       "tms", "programs", "pending_proposals", "settings", "recent_history"}
+                       "tms", "programs", "pending_proposals", "pending_suggestions", "settings", "recent_history"}
     assert st["server"]["cursor"] == st["server"]["events"] > 0
     assert st["next_session"]["session_key"] == "B" and st["next_session"]["tms"]["deadlift"] == 315.0
     assert st["next_session"]["lifts"][0]["sets"][0]["plates"]["text"] == "bar"

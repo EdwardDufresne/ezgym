@@ -26,10 +26,12 @@ export function reviewOf(app) {
 function row(r, cover) {
   const sz = cover ? 'cover' : null;
   const btn = (act, label, icon, v) => `<div data-a="${act}" data-id="${esc(r.id)}" role="button" aria-label="${esc(label)}" style="flex:1;display:flex">${EZ().Button({ label, icon, variant: v, size: sz, block: true })}</div>`;
-  return `<div class="rv-row${cover ? ' is-cover' : ''}" data-review="${esc(r.id)}"><span class="label rv-t">${esc(r.title)}</span>` +
+  const bg = (cl, ic) => `<div class="rv-bg ${cl}" aria-hidden="true">${EZ().icon(ic, 26)}</div>`;
+  return `<div class="rv-swipe" data-swipe="review" data-review="${esc(r.id)}" data-id="${esc(r.id)}">${bg('rv-l', 'check')}${bg('rv-r', 'close')}` +
+    `<div class="rv-row${cover ? ' is-cover' : ''}" data-swipe-track data-x="0"><span class="label rv-t">${esc(r.title)}</span>` +
     `<span class="rv-vals"><span class="ez-num num-sm muted">${esc(r.was)}</span>${EZ().icon('next', 16)}<span class="ez-num num-sm">${esc(r.now)}</span></span>` +
     (r.detail ? `<span class="meta muted2 rv-d">${esc(r.detail)}</span>` : '') +
-    `<div class="rv-acts">${btn('reviewNo', `${r.no} ${r.was}`, null, 'ghost')}${btn('reviewYes', `${r.yes} ${r.now}`, 'check', 'primary')}</div></div>`;
+    `<div class="rv-acts">${btn('reviewNo', `${r.no} ${r.was}`, null, 'ghost')}${btn('reviewYes', `${r.yes} ${r.now}`, 'check', 'primary')}</div></div></div>`;
 }
 
 /** The inline review: rows inside the Start card, Accept/Hold (TM) and Accept/Keep (suggestions).
@@ -40,6 +42,7 @@ function inlineRows(app, rows, cover, done) {
   if (cover && !app.reviewOpen) return A('reviewOpen', EZ().Button({ label: `Review ${np} proposal${np > 1 ? 's' : ''}`, variant: 'secondary', size: 'cover', block: true }), ' data-review-collapsed');
   const show = cover ? rows.slice(0, 1) : (app.reviewMore ? rows : rows.slice(0, 3)), rest = np - show.length;
   let h = `<div class="rv" data-review-box><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="caps muted">${done ? 'To review' : 'Before you start'}</span><span class="meta ez-num muted">${np} left</span></div>` + show.map((r) => row(r, cover)).join('');
+  if (!cover) h += `<span class="meta muted2 rv-hint" data-swipe-hint>Swipe a row right to accept, left to ${esc(show[0].no.toLowerCase())}</span>`;
   if (rest > 0 && !cover) h += A('reviewMore', EZ().Button({ label: `Show ${rest} more`, variant: 'ghost', block: true }));
   else if (rest > 0) h += `<span class="meta muted">+ ${rest} more after this one</span>`;
   else if (app.reviewMore && np > 3 && !cover) h += A('reviewMore', EZ().Button({ label: 'Show fewer', variant: 'ghost', block: true }));
