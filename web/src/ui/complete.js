@@ -22,10 +22,10 @@ export function renderComplete(app, cover, now) {
   }).join('');
   const skLine = cover && skAll.length ? `<section class="cp-sec"><span class="caps muted">Skipped sets</span><span class="meta muted2" data-skip-line>${esc(skAll.reduce((n, s) => n + s.labels.length, 0))} skipped: ${esc(skAll.map((s) => `${s.name} ${s.labels.length}`).join(', '))}</span></section>` : '';
   // once synced the server's proposals are listed here (title, old -> new, reason); before that only the line says "after sync"
-  const listed = pending > 0 ? [] : reviewRows({ proposals: (app.cache && app.cache.pending_proposals) || [], decided: app.decided || {} });
+  const listed = pending > 0 ? [] : reviewRows({ proposals: (app.cache && app.cache.pending_proposals) || [], suggestions: (app.cache && app.cache.pending_suggestions) || [], decided: app.decided || {} });
   const propList = listed.length ? `<section class="cp-sec" data-proposal-list><span class="caps muted">Proposed for next time</span>` + listed.map((r) =>
     `<div class="cp-row" data-proposal="${esc(r.id)}"><span class="cp-main"><span class="label">${esc(r.title)}</span>${cover || !r.detail ? '' : `<span class="meta muted2">${esc(r.detail)}</span>`}</span><span class="ez-num num-sm" style="white-space:nowrap"><span class="muted">${esc(r.was)}</span> → ${esc(r.now)}</span></div>`).join('') + '</section>' : '';
-  const props = proposalsLine({ pending, serverProposals: (app.cache && app.cache.pending_proposals || []).length });
+  const props = proposalsLine({ pending, serverProposals: listed.length });
   const sync = pending > 0 ? `${pending} not synced yet. It sends itself when a connection is back.` : 'Synced.';
   const head = `<div><h1 class="${cover ? 'heading' : 'title'}" style="margin:0">Workout complete</h1><span class="meta muted2">${sm.done} working sets logged · ${sm.skipped} skipped · <b class="ez-num cp-min">${sm.minutes} min</b>${w.endedEarly ? ' · ended early' : ''}</span></div>`;
   const note = cover ? '' : `<label class="caps muted" for="note">Note · optional</label><textarea id="note" rows="3" placeholder="How did it go?" class="cp-note">${esc(app.note || '')}</textarea>`;

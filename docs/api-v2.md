@@ -68,7 +68,7 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 | `session_deleted` | `reason` (optional) | Hides the session from history and progress; its proposals, and any TM they changed, disappear. Its seq is free again if it was the last one. |
 | `session_restored` | `{}` | Undoes `session_deleted`: everything comes back. |
 | `tm_proposal_decided` | `proposal` (id, see below), `decision` ("accept"/"hold"), for accept: `tm` (the TM applied, required), `proposed_tm` (what the screen showed), `confirm` (bool) | `tm` differing from the proposed value is a manual override: it must be a multiple of the lift's step and >= the 45 lb bar (`bad_tm`), and more than 25% from the TM in force needs `confirm: true` (`tm_needs_confirm`). Applies from the next session started after the decision. The first decision for a proposal wins; the opposite later decision is `already_decided`; a decision on a superseded proposal made after the newer one existed is `already_decided`. A decision whose proposal has since vanished (session deleted, top set corrected) is kept and applies again if the proposal comes back. |
-| `suggestion_decided` | `suggestion` (id string), `kind` ("rest"/"accessory"), `decision` ("accept"/"keep"), `apply` (optional settings change, applied only on accept) | Records the decision. See "Not built" below: the server does not derive these suggestions yet. |
+| `suggestion_decided` | `suggestion` (id string), `kind` ("rest"/"accessory"), `decision` ("accept"/"keep"), `apply` (optional settings change, applied only on accept) | Records the decision; the suggestions themselves are derived by the server, see "Suggestions". |
 | `settings_changed` | `changes`: any of `plate_inventory` (`[{plate, count}]`, plates TOTAL, loading uses pairs), `rest_targets` (`{bar,warmup,work,amrap,supplemental,accessory: seconds}`, merged key by key), `increments` (`{lift: lb}`, merged), `default_accessories` (`{accessory key: name, null clears}`), `rest_buzz`, `second_buzz_offset_s` (default 180), `keep_awake` | Re-plans future sessions only: a session snapshots TMs and settings when it starts, history keeps what was lifted, and a session in progress keeps its plates. |
 
 ### Proposal ids
@@ -84,6 +84,7 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 | `GET /history?include_deleted=&limit=&before_seq=` | Session summaries, newest first: `id`, `seq`, `session_key`, `block_key`, `wave`, `started_at`, `ended_at`, `status` (`done` / `in_progress` / `deleted`), `ended_early`, `minimum`, `note`, `sets_logged`, `sets_skipped`, `top_sets` (`lift`, `slot`, `weight`, `reps`, `e1rm`) |
 | `GET /history/{session_id}` | A summary plus `tms` (as prescribed), `prescription` (every lift set and accessory with the plate plan of that day and its `log`: `status` `logged`/`skipped`/`unlogged`, `weight`, `reps`), `added_accessories`, `aux_sets`, `proposals` it triggered, and `events`: its audit trail |
 | `GET /program` | position, TMs, pending proposals, block layout, recent sessions |
+| `GET /suggestions?status=pending\|accepted\|kept\|all` | the derived suggestions (below), read-only; `/state` carries the pending ones as `pending_suggestions` |
 | `GET /tm-proposals?status=pending\|accepted\|held\|superseded\|all` | proposals, read-only |
 | `GET /tm-history?lift=` | TM history rows (`idx`, `lift`, `tm`, `effective_from_seq`, `set_at` (null for the initial TMs), `source` `initial`/`accepted`/`manual`, `proposal_id`) |
 | `GET /events?after=&limit=` | the raw log in arrival order |
@@ -92,6 +93,13 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 | `GET /health` | liveness + `schema` |
 
 The next-session payload also carries `catalog` (the approved accessory list: `name`, `slot`, `equipment`, `start_weight`, `reps`, `reps_max`, `per_side`; every name is a valid `accessory_swapped` target) and `rack_rule` (`{equipment, lifts}`: no such equipment while one of those lifts is still to do). It is otherwise unchanged from sprint 1 (lifts with per-set weight, plate stacks and deltas, accessories) plus: `session_id`, `in_progress`, `settings` (everything but the plate inventory), `plates.inventory` (the inventory in force for that session), and per accessory `configured_name`, `added`; the accessory `name` already reflects the swap (in progress) or the default accessory setting.
+
+## Suggestions
+
+Derived on every read from the projection tables and the raw `set_logged` device times (`app/services/suggestions.py`); never stored, so they always agree with the log. A decided id (`suggestion_decided`, accept or keep) is no longer pending. Every suggestion carries `id`, `kind`, `title`, `was` / `now` (display strings), `detail`, and `apply` (the `settings_changed` payload an accept sends, or null).
+
+* **Accessory double progression** (`kind: "accessory"`, id `accessory:<name slug>:<session id>`). For each accessory name, take the newest finished session in which it was lifted. When every prescribed set was logged at one weight and hit the top of the rep range (`reps_max`, or `reps` when there is no range), suggest the next loadable weight for its equipment with reps back to the bottom of the range: PowerBlock 5-50 lb per hand with 2.5 lb adders (nothing past 50), pulley and barbell from the plate inventory in force (pulley base 0, plates in pairs split over two sides), bodyweight nothing. A swapped accessory follows its name (catalog rep range and equipment). Accept has no settings change: the accepted weight is returned as `accessory_next` (`{name: weight}`) in the next-session payload until that accessory is lifted again, and the app starts its stepper there. Keep dismisses that session's evidence; a later session that hits the top again is a new id.
+* **Rest targets** (`kind: "rest"`, id `rest:<kind>:<current s>:<proposed s>`, `apply: {rest_targets: {<kind>: s}}`). The gap between a logged set and the next logged set (device times) is the rest after the first set, filed under that set's kind (`bar`, `warmup`, `work`, `amrap`, `supplemental`, `accessory`). Only pairs of one exercise, or a main lift and its paired accessory, count; FSL straight into its partner has no timer and is skipped; gaps under 10 s or over 20 min are not rests. Per kind, the median over the last 3 finished sessions that have gaps of that kind (at least 4 gaps in all); when it differs from the target in force by 30 s or more, the proposal is the median rounded to 15 s. A log gap includes the time the next set took, so these medians run a little above the pure rest. Keep dismisses that exact proposal; a different median gives a new id.
 
 ## Projection rules
 
@@ -106,6 +114,5 @@ The cache tables (`sessions`, `set_logs`, `aux_sets`, `session_accessories`, `tm
 
 ## Not built (TODO, on purpose)
 
-* **Accessory double-progression bumps and rest-target suggestions.** The `suggestion_decided` event and its storage exist so the log format is stable, but the server derives no such suggestions yet. They need rest times and accessory top-of-range history in the log (a `rest` field on `set_logged`) and a rule per accessory; no half-built logic is shipped.
 * **Program switching** (Settings > Program). One program file is loaded at startup; events already carry `program_id` and sessions store it.
 * **Nightly export into the ESD vault and the cycle-end summary note** (consumers of `GET /export`).

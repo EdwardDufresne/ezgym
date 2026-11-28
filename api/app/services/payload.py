@@ -14,6 +14,7 @@ from ..program.config_types import ProgramConfig
 from ..program.position import position_for
 from ..program.prescription import AccessoryPrescription, LiftPrescription, prescribe_session
 from ..timeutil import iso_z
+from .suggestions import accessory_next
 from .state import current_tms, in_progress_session, inventory_from_settings, next_seq, read_settings
 
 PAYLOAD_VERSION = 1
@@ -121,6 +122,7 @@ def build_next_session(conn: sqlite3.Connection, program: ProgramConfig, *, now:
                   "label": scheme.label, "wave": pos.wave, "wave_number": pos.wave + 1,
                   "waves_in_block": pos.waves_in_block, "macro_cycle": pos.macro_cycle, "kind": pos.scheme_kind},
         "tms": body["tms"], "pending_proposal_count": pending,
+        "accessory_next": accessory_next(conn, program),
         "plates": {"bar": program.plates.bar, "inventory": plan_settings["plate_inventory"]},
         "settings": {k: v for k, v in settings.items() if k != "plate_inventory"},
         "lifts": body["lifts"], "accessories": body["accessories"],

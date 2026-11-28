@@ -54,7 +54,13 @@ Today (Start / Resume / Done for today with the next session; pending TM proposa
 - **Cover screen**: nothing sits in the camera band except the check (Done / Save) and Back / Cancel in the bottom-left zone x 12-206; the e2e test audits tap targets (72 cover, 48 open) and the band on every state it shoots.
 
 ## Not in this chunk
-History detail / correct / delete, Program timeline and TM history chart, Settings > plates / program / rest targets / increments / default accessories, swipe on the review rows, accessory double-progression and rest-target suggestions (the server does not derive them yet), HA hooks. Deploy (compose service, Traefik, forward-auth exemptions for manifest/icons) is chunk 5.
+History detail / correct / delete, Program timeline and TM history chart, Settings > plates / program / rest targets / increments / default accessories, HA hooks. Deploy (compose service, Traefik, forward-auth exemptions for manifest/icons) is chunk 5.
+
+## Suggestions and the review swipe
+- The server derives accessory bumps and rest-target changes (`docs/api-v2.md` "Suggestions") and sends them in `/state` as `pending_suggestions`; Today's review shows them next to the TM proposals (Accept / Keep), Workout complete lists everything still pending once synced.
+- Review rows swipe with `src/swipe.js` (`data-swipe="review"`, a 3-slot strip so both directions are open): right accepts, left holds or keeps, the buttons do the same, a short drag snaps back. The cover shows one row at a time and no hint line (no room).
+- An accepted accessory bump arrives as `accessory_next` in the next-session payload; `startWorkout` merges it over the remembered weights, so the stepper starts at the new weight.
+- Tests: `api/tests/test_suggestions.py`, `web/test/logic.test.mjs` (rows, swipe direction, accessory_next), `web/e2e/suggestions.test.cjs` (both sizes).
 
 ## Chunk 4 review fixes
 - Double taps: Start is guarded by an in-flight flag set before the first await; a second Complete within 400 ms of the last one (`DOUBLE_TAP_MS`, `w.lastCompleteAt`) is ignored. Automation that taps Complete faster must wait 450 ms.

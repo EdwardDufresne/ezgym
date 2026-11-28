@@ -17,6 +17,7 @@ from ..program.position import ProgramPosition, position_for
 from ..program.progression import epley_e1rm
 from ..timeutil import iso_z
 from .errors import ApiError
+from .suggestions import pending_suggestions
 
 RECENT_SESSIONS = 10
 STATUSES = ("pending", "accepted", "held", "superseded")
@@ -226,6 +227,7 @@ def app_state(conn: sqlite3.Connection, program: ProgramConfig, *, now: datetime
                 "current_session": None if cur is None else _summary(conn, program, cur),
                 "next_session": build_next_session(conn, program, now=now),
                 "tms": base["tms"], "pending_proposals": base["pending_proposals"],
+                "pending_suggestions": pending_suggestions(conn, program),
                 "settings": read_settings(conn), "recent_history": base["recent_sessions"]}
 
 
