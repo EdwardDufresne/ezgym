@@ -635,6 +635,7 @@ async function boot() {
       app.toast = { text: 'The workout screen could not be restored. Logged sets are safe.', until: now() + 8000 };
     }
   }
+  if (app.w && app.w.pendingAdd) await act({ type: 'dismiss' });   // an added accessory held for its Undo strip: the strip did not survive the reload, so send it
   await engine.refreshView();
   engine.flush();   // before the first render and independent of it: a render bug must never strand unsynced events
   backTrap = installBackTrap({ onBack });

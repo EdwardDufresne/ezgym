@@ -268,13 +268,17 @@ test('add accessory: its own card at the end, accessory_added then its slots; th
   let { w } = fresh();
   const row = rx.catalog.find((c) => c.name === 'Hammer curl');
   const o = R(w, { type: 'addAccessory', row });
-  assert.deepEqual(o.events.map((e) => [e.type, e.payload]), [['accessory_added', { key: 'hammer_curl', name: 'Hammer curl', sets: 3, reps: 10, reps_max: 12 }]]);
+  assert.equal(o.events.length, 0, 'the event is held while the Undo strip is open');
+  assert.deepEqual([o.w.pendingAdd.event.type, o.w.pendingAdd.event.payload], ['accessory_added', { key: 'hammer_curl', name: 'Hammer curl', sets: 3, reps: 10, reps_max: 12 }]);
+  assert.equal(o.w.undo.text, 'Added Hammer curl');
   const c = o.w.cards.at(-1);
   assert.deepEqual(c.steps.map((s) => s.slot), ['added:hammer_curl:1', 'added:hammer_curl:2', 'added:hammer_curl:3']);
   assert.equal(o.w.focus, 3); assert.equal(c.draft.weight, 25);
   assert.equal(R(o.w, { type: 'addAccessory', row }).events.length, 0);
+  assert.equal(R(o.w, { type: 'addAccessory', row }).w.cards.length, o.w.cards.length, 'the same exercise twice changes nothing');
   let x = run(o.w, { type: 'openCard' }, { type: 'complete' });
-  assert.equal(x.events[0].payload.slot, 'added:hammer_curl:1'); assert.equal(x.events[0].payload.weight, 25);
+  assert.deepEqual(x.events.map((e) => e.type).slice(0, 2), ['accessory_added', 'set_logged'], 'the held add goes out before the first set');
+  assert.equal(x.events[1].payload.slot, 'added:hammer_curl:1'); assert.equal(x.events[1].payload.weight, 25);
 });
 
 test('end early counts as done: unlogged prescribed sets become skipped events, unlogged AUX just disappears, then session_ended', () => {
@@ -513,4 +517,31 @@ test('cards: the glance line keeps the per-hand unit ("50/hand × 10" tight, "LB
   const lg = card(w, 'lateral_raise'); lg.steps.forEach((s) => { s.group = 'SEATED LEANING LATERAL RAISE, SLOW NEGATIVES'; });
   assert.ok(ringFor(w, lg).every((d) => d.group === ''), 'a group name over 20 characters is left off the arc');
   assert.ok(ringFor(w, card(w, 'squat')).some((d) => d.group === 'WARM-UP'));
+});
+
+test('undoing an added accessory drops the held event: nothing is ever sent, the card goes, focus returns', () => {
+  const { w } = fresh();
+  const row = rx.catalog.find((c) => c.name === 'Hammer curl');
+  const o = R(w, { type: 'addAccessory', row });
+  const n = o.w.cards.length;
+  const nav = R(R(o.w, { type: 'openCard' }).w, { type: 'cards' });
+  assert.equal(nav.events.length, 0); assert.ok(nav.w.pendingAdd, 'navigation keeps the event held');
+  const u = R(nav.w, { type: 'undo' });
+  assert.equal(u.events.length, 0); assert.equal(u.w.cards.length, n - 1); assert.equal(u.w.pendingAdd, null); assert.equal(u.w.undo, null);
+  assert.equal(u.w.screen, 'cards'); assert.equal(u.w.focus, w.focus);
+});
+
+test('an added accessory is sent when the strip closes, is dismissed, or anything is logged on it, always before its sets', () => {
+  const { w } = fresh();
+  const row = rx.catalog.find((c) => c.name === 'Hammer curl');
+  const o = R(w, { type: 'addAccessory', row });
+  const types = (r) => r.events.map((e) => e.type);
+  assert.deepEqual(types(R(o.w, { type: 'dismiss' })), ['accessory_added']);
+  assert.deepEqual(types(reduce(o.w, { type: 'buzzed', buzzes: 1 }, { now: clock + 9000, settings: {} })), ['accessory_added'], 'expired');
+  const lg = R(R(o.w, { type: 'openCard' }).w, { type: 'complete' });
+  assert.deepEqual(types(lg).slice(0, 2), ['accessory_added', 'set_logged']);
+  assert.equal(lg.w.pendingAdd, null); assert.equal(lg.w.undo, null);
+  assert.equal(types(R(o.w, { type: 'end' }))[0], 'accessory_added');
+  // a later undo can no longer remove it
+  assert.equal(R(lg.w, { type: 'undo' }).w.cards.length, o.w.cards.length);
 });
