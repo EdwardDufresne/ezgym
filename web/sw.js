@@ -14,7 +14,7 @@
  * The VERSION line is stamped by `node web/tools/stamp.mjs` (a hash of the precached files); the node
  * tests fail if it is stale. Never edit it by hand.
  */
-const VERSION = '1.0.0+f12de46f';
+const VERSION = '1.0.0+a38df411';
 const SHELL_CACHE = 'ezgym-shell-' + VERSION;
 const API_CACHE = 'ezgym-api-v1';
 const API_PATH = '/api/v2/';
@@ -129,6 +129,14 @@ const isGoodApi = (res) => res.ok && res.type !== 'opaqueredirect' && /json/i.te
 
 async function apiGet(request) {
   const cache = await caches.open(API_CACHE);
+  if (request.headers.get('x-ezgym-fresh')) {
+    // the page just changed something on the server and needs the answer to that, never an older cached one
+    try {
+      const res = await fetch(request);
+      if (isGoodApi(res)) cache.put(request.url, res.clone());
+      return res;
+    } catch { return Response.error(); }
+  }
   const cached = await cache.match(request.url);
   const net = fetch(request).then((res) => {
     if (isGoodApi(res) && !request.url.includes('/export')) cache.put(request.url, res.clone());

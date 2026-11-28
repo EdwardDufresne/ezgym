@@ -17,6 +17,12 @@ export function randomId() {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+/** Thrown by commit() when another window changed the workout since this one last read it. Nothing was written. */
+export class StaleError extends Error {
+  constructor(have, want) { super('workout changed in another window'); this.name = 'StaleError'; this.have = have; this.want = want; }
+}
+const REV = 'workoutRev';
+
 const clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
 
 export function createMemoryStore({ now = () => Date.now(), newId = randomId } = {}) {
@@ -27,8 +33,13 @@ export function createMemoryStore({ now = () => Date.now(), newId = randomId } =
     volatile: true,
     async get(key) { return clone(kv.get(key)); },
     async set(key, value) { kv.set(key, clone(value)); },
-    async commit({ set, del, events } = {}) {
+    async commit({ set, del, events, expectRev } = {}) {
       const entries = [];
+      if (expectRev !== undefined) {
+        const have = kv.get(REV) || 0;
+        if (have !== expectRev) throw new StaleError(have, expectRev);
+        kv.set(REV, have + 1);
+      }
       if (events && events.length) {
         const { events: evs, lastMs } = stampEvents(events, kv.get('lastAt') || 0, now(), newId);
         for (const e of evs) { const entry = { ...newEntry(e, now()), n: ++counter }; outbox.push(entry); entries.push(clone(entry)); }
@@ -69,31 +80,44 @@ export async function createIdbStore({ indexedDB = globalThis.indexedDB, name = 
     volatile: false,
     async get(key) { return req(db.transaction('kv').objectStore('kv').get(key)); },
     async set(key, value) { return this.commit({ set: { [key]: value } }).then(() => undefined); },
-    commit({ set, del, events } = {}) {
+    commit({ set, del, events, expectRev } = {}) {
       return new Promise((resolve, reject) => {
         const tx = db.transaction(['kv', 'outbox'], 'readwrite');
         const kv = tx.objectStore('kv'), ob = tx.objectStore('outbox');
         const entries = [];
+        let stale = null;
         const writeKv = () => {
           if (set) for (const [k, v] of Object.entries(set)) kv.put(v, k);
           if (del) for (const k of del) kv.delete(k);
         };
-        if (events && events.length) {
-          const last = kv.get('lastAt');
-          last.onsuccess = () => {
-            const { events: evs, lastMs } = stampEvents(events, last.result || 0, now(), newId);
-            for (const e of evs) {
-              const entry = newEntry(e, now());
-              entries.push(entry);
-              ob.add(entry).onsuccess = (ev) => { entry.n = ev.target.result; };
-            }
-            kv.put(lastMs, 'lastAt');
-            writeKv();
+        const body = () => {
+          if (events && events.length) {
+            const last = kv.get('lastAt');
+            last.onsuccess = () => {
+              const { events: evs, lastMs } = stampEvents(events, last.result || 0, now(), newId);
+              for (const e of evs) {
+                const entry = newEntry(e, now());
+                entries.push(entry);
+                ob.add(entry).onsuccess = (ev) => { entry.n = ev.target.result; };
+              }
+              kv.put(lastMs, 'lastAt');
+              writeKv();
+            };
+          } else writeKv();
+        };
+        if (expectRev !== undefined) {
+          // read-check-write inside one readwrite transaction: two windows can never both pass the check
+          const r = kv.get(REV);
+          r.onsuccess = () => {
+            const have = r.result || 0;
+            if (have !== expectRev) { stale = new StaleError(have, expectRev); try { tx.abort(); } catch { /* already finished */ } return; }
+            kv.put(have + 1, REV);
+            body();
           };
-        } else writeKv();
+        } else body();
         tx.oncomplete = () => resolve(entries);
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
+        tx.onerror = () => reject(stale || tx.error);
+        tx.onabort = () => reject(stale || tx.error || new Error('transaction aborted'));
       });
     },
     async outbox() { return (await req(db.transaction('outbox').objectStore('outbox').getAll())).sort((a, b) => a.n - b.n); },

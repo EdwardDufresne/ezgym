@@ -3,13 +3,13 @@
 // followed redirect would surface as an opaque TypeError, indistinguishable from being offline.
 export const API = new URL('api/v2/', globalThis.document ? document.baseURI : 'http://localhost/').href;
 
-async function call(path, { method = 'GET', body, timeoutMs = 15000, fetchFn = globalThis.fetch.bind(globalThis) } = {}) {
+async function call(path, { method = 'GET', body, timeoutMs = 15000, fresh = false, fetchFn = globalThis.fetch.bind(globalThis) } = {}) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const r = await fetchFn(API + path, {
       method, credentials: 'same-origin', redirect: 'manual', cache: 'no-store', signal: ctl.signal,
-      headers: body ? { 'content-type': 'application/json', accept: 'application/json' } : { accept: 'application/json' },
+      headers: { accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}), ...(fresh ? { 'x-ezgym-fresh': '1' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     const contentType = r.headers.get('content-type') || '';
@@ -25,5 +25,6 @@ async function call(path, { method = 'GET', body, timeoutMs = 15000, fetchFn = g
 }
 
 export const postEvents = (events, opts) => call('events', { ...opts, method: 'POST', body: { events } });
+// `fresh`: the service worker must not answer from its cache (it normally does after 3.5 s on a slow link)
 export const getState = (opts) => call('state', opts);
 export const getHistory = (opts) => call('history?limit=60', opts);

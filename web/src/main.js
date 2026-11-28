@@ -30,6 +30,7 @@ const app = {
   w: null, cache: null, history: [], historyLoaded: false, lastTop: {}, decided: {}, doneToday: null, lastStartedSeq: null, store: null,
   syncView: { kind: 'idle', pending: 0, rejected: 0, text: '', entries: [] }, bannerOn: false,
   version: '', updateWaiting: false,
+  rev: 0,          // the workoutRev this window last read or wrote: commit() refuses to save over a newer one (another window)
 };
 let engine, wake, backTrap, sw;
 let chain = Promise.resolve();
@@ -42,12 +43,46 @@ const programId = () => (app.cache && app.cache.program && app.cache.program.id)
 async function persist({ w, events = [], set = {}, del = [] }) {
   const kv = { ...set };
   if (w !== undefined) { kv.workout = w; kv.workoutActive = isActive(w); }
-  const entries = await app.store.commit({ set: kv, del, events });
+  // Any write that replaces or deletes the workout must come from the newest copy of it. Two windows
+  // (the installed app plus a browser tab) share one database; a stale one must never overwrite the other.
+  const guarded = w !== undefined || del.includes('workout');
+  let entries;
+  try {
+    entries = await app.store.commit({ set: kv, del, events, ...(guarded ? { expectRev: app.rev } : {}) });
+  } catch (err) {
+    if (err && err.name === 'StaleError') await reloadWorkout();   // nothing was written: show what the other window did
+    throw err;
+  }
+  if (guarded) { app.rev += 1; tell(); }
   if (w !== undefined) app.w = w;
   if (events.length) { engine.refreshView(); engine.kick(); }
   return entries;
 }
-const guard = (p) => p.catch((err) => { console.error(err); toast('Could not save. Try again.'); });
+let bc = null;
+function tell() { try { if (bc) bc.postMessage({ rev: app.rev }); } catch { /* optional */ } }
+/** Re-read the workout from the store (another window changed it, or a save was refused as stale). */
+async function reloadWorkout() {
+  const rev = (await app.store.get('workoutRev')) || 0;    // rev first: a newer workout with an older rev only causes one more refusal, never an overwrite
+  const saved = await app.store.get('workout');
+  app.rev = rev;
+  const r = saved ? restoreWorkout(saved) : { w: null };
+  app.w = r.w || null;
+  app.dialog = null; app.pick = null; app.adjustWeight = false;
+  if (!app.w) { if (app.view === 'workout' || app.view === 'complete') app.view = 'today'; app.nav = []; }
+  else if (app.w.ended) app.view = 'complete';
+  else if (app.view === 'complete') app.view = initialView(app.w);
+  app.doneToday = (await app.store.get('doneToday')) || app.doneToday;
+  if (isActive(app.w) && app.view === 'workout') wake.acquire(); else wake.release();
+  render();
+}
+/** If another window moved the workout on, pick that up. */
+function syncFromStore() {
+  chain = chain.then(async () => { if (((await app.store.get('workoutRev')) || 0) !== app.rev) await reloadWorkout(); }).catch((err) => console.error(err));
+}
+const guard = (p) => p.catch((err) => {
+  console.error(err);
+  toast(err && err.name === 'StaleError' ? 'This workout was changed in another window. Showing the latest.' : 'Could not save. Try again.');
+});
 function act(a) { chain = chain.then(() => guard(doAct(a))); return chain; }
 async function doAct(a) {
   if (!app.w) return;
@@ -69,7 +104,7 @@ async function doAct(a) {
 
 /* ---------- state from the server ---------- */
 async function refreshState() {
-  const { res, json } = await getState();
+  const { res, json } = await getState({ fresh: true });
   if (classifyResponse(res) === 'ok' && json && json.next_session) {
     app.cache = json;
     const pending = new Set((json.pending_proposals || []).map((p) => p.id));
@@ -109,7 +144,7 @@ async function doStart(rx) {
   if (app.w) return;
   const { w, events } = startWorkout(JSON.parse(JSON.stringify(rx)), { sessionId: randomId(), now: now(), accW, recents });
   app.doneToday = null; app.note = '';
-  await persist({ w, events, set: { lastStartedSeq: rx.seq }, del: ['doneToday'] });
+  await persist({ w, events, set: { lastStartedSeq: rx.seq }, del: ['doneToday', 'noteDraft'] });
   app.lastStartedSeq = rx.seq; app.view = 'workout'; app.adjustWeight = false; app.pick = null;
   wake.acquire(); render();
 }
@@ -123,7 +158,7 @@ async function finishDone() {
   app.dialog = null;
   const text = (app.note || '').trim();
   if (app.w && text) await doAct({ type: 'note', text });
-  await persist({ w: undefined, del: ['workout', 'workoutActive'] }); app.w = null; app.note = '';
+  await persist({ w: undefined, del: ['workout', 'workoutActive', 'noteDraft'] }); app.w = null; app.note = '';
   app.view = 'today'; render();
   engine.flush();
 }
@@ -208,7 +243,8 @@ root.addEventListener('click', (e) => {
   if (RING.has(a)) return act({ type: a });
   if (ACTIONS[a]) return ACTIONS[a](el);
 });
-root.addEventListener('input', (e) => { if (e.target && e.target.id === 'note') app.note = e.target.value; });
+// the summary note is kept on disk as you type, so a killed app does not lose it (boot sends it)
+root.addEventListener('input', (e) => { if (e.target && e.target.id === 'note') { app.note = e.target.value; app.store.set('noteDraft', app.note).catch(() => {}); } });
 
 /* swipes: the card deck, and lift to lift in the ring */
 attachSwipe(root, {
@@ -283,6 +319,7 @@ function render() {
 function tick() {
   const w = app.w;
   if (!w) return;
+  if (document.visibilityState === 'hidden') return;   // a window nobody is looking at must never save (it may hold an old copy of the workout)
   const t = now();
   if (w.undo && t > w.undo.until) { w.undo = null; act({ type: 'dismiss' }); return; }
   const bar = root.querySelector('.ez-toast__time');
@@ -326,10 +363,16 @@ async function boot() {
   app.decided = (await app.store.get('decided')) || {};
   app.doneToday = (await app.store.get('doneToday')) || null;
   app.lastStartedSeq = (await app.store.get('lastStartedSeq')) ?? null;
+  app.rev = (await app.store.get('workoutRev')) || 0;
   const saved = await app.store.get('workout');
   if (saved) {
     const r = restoreWorkout(saved);
-    if (r.w && r.w.ended) await persist({ del: ['workout', 'workoutActive'] });
+    if (r.w && r.w.ended) {
+      // killed on the summary screen: the note typed there is on disk (noteDraft). Queue it before the finished workout is cleared.
+      const draft = String((await app.store.get('noteDraft')) || '').trim();
+      const n = draft ? reduce(r.w, { type: 'note', text: draft }, { now: now(), settings: {}, newId: randomId }) : { events: [] };
+      await persist({ events: n.events || [], del: ['workout', 'workoutActive', 'noteDraft'] });
+    }
     else if (r.w) { app.w = r.w; app.view = initialView(r.w); if (r.repaired.length) await persist({ w: r.w }); }
     else app.toast = { text: 'The workout screen could not be restored. Logged sets are safe.', until: now() + 8000 };
   }
@@ -345,9 +388,10 @@ async function boot() {
   setInterval(tick, 500);
   setInterval(() => { if (engine.getView().pending && engine.getView().kind !== 'auth') engine.flush(); }, 30000);
   window.addEventListener('online', () => engine.flush());
+  try { bc = new BroadcastChannel('ezgym'); bc.onmessage = (m) => { if (m.data && m.data.rev !== app.rev) syncFromStore(); }; } catch { bc = null; }
   window.addEventListener('resize', render);
   // back in the foreground: sync a moment later, so the update gate (update.js) can ask a waiting worker to take over while the old one is not busy serving our requests
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { tick(); setTimeout(() => engine.flush(), 1500); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncFromStore(); tick(); setTimeout(() => engine.flush(), 1500); } });
   engine.flush();
   document.documentElement.dataset.ready = '1';
 }

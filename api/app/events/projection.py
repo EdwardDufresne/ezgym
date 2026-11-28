@@ -102,6 +102,7 @@ class _Session:
     settings: dict
     ended: bool = False
     ended_at: str | None = None
+    ended_key: tuple | None = None                # sort key of the FIRST session_ended: TMs decided before it are in force for its proposals
     ended_early: bool = False
     minimum: bool = False
     note: str | None = None
@@ -243,6 +244,8 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
             s.added.setdefault(p["key"], {"name": p["name"], "sets": p["sets"], "reps": p["reps"],
                                           "reps_max": p.get("reps_max"), "per_side": p.get("per_side", False)})
         elif t == "session_ended":
+            if not s.ended:
+                s.ended_key = e.key
             s.ended, s.ended_at = True, e.at
             s.ended_early, s.minimum, s.note = p.get("ended_early", False), p.get("minimum", False), p.get("note")
         elif t == "session_deleted":
@@ -316,7 +319,14 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
         loaded = _loaded_top_weights(program, rx, s.settings["plate_inventory"], logged) if logged else {}
         results = top_set_results(rx, logged, loaded)
         prog = program_with_increments(program, s.settings["increments"])
-        for p in derive_proposals(prog, pos, tms, results):
+        # Proposals are built on the TMs in force when the session ENDED, not when it started: a bump accepted while the
+        # session was under way must be part of the base, or the next block-end proposal re-proposes it and one bump is lost.
+        tms_end = dict(tms)
+        for d in accepted:
+            prop = proposals.get(d.payload["proposal"])
+            if prop is not None and s.ended_key is not None and d.key < s.ended_key:
+                tms_end[prop["lift"]] = decision_tm(d, prop)
+        for p in derive_proposals(prog, pos, tms_end, results):
             key = f"{p.reason}:{p.lift}:{s.id}"
             proposals[key] = {
                 "id": key, "lift": p.lift, "current_tm": float(p.current_tm), "proposed_tm": float(p.proposed_tm),
