@@ -27,3 +27,5 @@ async function call(path, { method = 'GET', body, timeoutMs = 15000, fetchFn = g
 export const postEvents = (events, opts) => call('events', { ...opts, method: 'POST', body: { events } });
 export const getState = (opts) => call('state', opts);
 export const getHistory = (opts) => call('history?limit=60', opts);
+export const getProgramBlock = (key, cycle, opts) => call(`program/blocks/${encodeURIComponent(key)}${cycle == null ? '' : '?macro_cycle=' + cycle}`, opts);
+export const getProgramLift = (lift, opts) => call(`program/lifts/${encodeURIComponent(lift)}`, opts);
