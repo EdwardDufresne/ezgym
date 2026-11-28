@@ -294,7 +294,9 @@ function onBack() {
 const DIALOGS = {
   leaveRing: (sm) => ['Back to the cards?', `${app.w ? app.w.cards[app.w.focus].name : 'The lift'} is saved where you left it${app.w && app.w.rest ? ' and the rest timer keeps running' : ''}.`, 'leaveRing', 'Back to cards', 'Stay here', false],
   leaveWorkout: (sm) => ['Leave the workout?', `It stays in progress (${sm.done} of ${sm.sets} sets done${sm.skipped ? `, ${sm.skipped} skipped` : ''}). Today shows Resume.`, 'goHome', 'Go to Today', 'Keep going', false],
-  end: (sm) => ['End the workout?', sm.sets - sm.done - sm.skipped > 0 ? `${sm.sets - sm.done - sm.skipped} ${sm.sets - sm.done - sm.skipped === 1 ? 'set' : 'sets'} not done will be marked skipped. The session still counts.` : 'All sets are logged.', 'end', 'End workout', 'Keep going', false, { ok: 'discardAsk', label: 'Discard workout' }],
+  end: (sm) => app.w && loggedCount(app.w) === 0
+    ? ['Nothing logged yet', `Discarding leaves no History entry and keeps ${app.w.title} next.`, 'discard', 'Discard workout', 'Keep going', false, { ok: 'end', label: 'End and count it' }]
+    : ['End the workout?', sm.sets - sm.done - sm.skipped > 0 ? `${sm.sets - sm.done - sm.skipped} ${sm.sets - sm.done - sm.skipped === 1 ? 'set' : 'sets'} not done will be marked skipped. The session still counts.` : 'All sets are logged.', 'end', 'End workout', 'Keep going', false, { ok: 'discardAsk', label: 'Discard workout' }],
   discard: (sm) => ['Discard this workout?', `Nothing from it is saved: no sets, no History entry, no training-max change.${app.w && loggedCount(app.w) ? ` ${loggedCount(app.w)} logged ${loggedCount(app.w) === 1 ? 'set' : 'sets'} will be thrown away.` : ''} You'll start ${app.w ? app.w.title : 'this session'} again next time.`, 'discard', 'Discard', 'Keep going', true],
   leaveComplete: () => ['Leave the summary?', 'Everything is saved on this phone. Done takes you to Today.', 'finishDone', 'Done', 'Stay on the summary', false],
   exitApp: () => ['Close ezgym?', isActive(app.w) ? 'Your workout stays in progress and resumes next time.' : 'Nothing is in progress.', 'exitApp', 'Close', 'Stay', false],

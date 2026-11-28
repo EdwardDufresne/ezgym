@@ -73,17 +73,18 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       // ---- 1. discard with nothing logged -> same session -> start again -> log -> end ----
       await click('start'); await until(async () => (await view()) === 'workout', 'workout');
       await click('endAsk'); await page.waitForTimeout(300);
-      assert.equal(await page.locator('[data-ok="discardAsk"]').count(), 1, 'End dialog offers Discard workout');
-      await shot('1-end-dialog');
-      await ok('discardAsk'); await page.waitForTimeout(300);
+      // nothing logged: Discard is the chalk primary and discards at once (nothing to lose); counting the empty session is the ghost button
       let t = await text();
-      assert.match(t, /Discard this workout\?/); assert.match(t, /Nothing from it is saved: no sets, no History entry, no training-max change\./);
-      assert.match(t, new RegExp(`You'll start ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} again next time\\.`)); assert.doesNotMatch(t, /logged set/);
-      await shot('2-confirm');
-      await page.goBack();                                                            // Android back cancels the confirm
-      await until(async () => !/Discard this workout\?/.test(await text()), 'back closed the confirm');
+      assert.match(t, /Nothing logged yet/); assert.match(t, new RegExp(`keeps ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} next\\.`));
+      assert.equal(await page.locator('[data-ok="discard"] .ez-btn--primary').count(), 1, 'Discard workout is the chalk primary');
+      assert.equal(await page.locator('[data-ok="end"] .ez-btn--primary').count(), 0, 'End is not the primary');
+      assert.equal(await page.locator('[data-ok="end"]').count(), 1, 'End and count it is still offered');
+      assert.equal(await page.locator('[data-ok="discardAsk"]').count(), 0, 'no second confirm when nothing is logged');
+      await shot('1-end-dialog');
+      await page.goBack();                                                            // Android back closes it
+      await until(async () => !/Nothing logged yet/.test(await text()), 'back closed the dialog');
       assert.equal(await view(), 'workout', 'Keep going leaves the workout alone');
-      await click('endAsk'); await ok('discardAsk'); await page.waitForTimeout(200);
+      await click('endAsk'); await page.waitForTimeout(200);
       await ok('discard');
       await until(async () => (await view()) === 'today' && !(await kvGet(page, 'workout')), 'back on Today, workout cleared');
       assert.equal(await kvGet(page, 'workoutActive'), undefined, 'update gate released');
@@ -104,8 +105,13 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       const title1 = await todayTitle();
       await click('start'); await until(async () => (await view()) === 'workout', 'workout 1');
       await logSets(2);
-      await click('endAsk'); await ok('discardAsk'); await page.waitForTimeout(300);
-      t = await text(); assert.match(t, /2 logged sets will be thrown away\./);
+      await click('endAsk'); await page.waitForTimeout(200);
+      assert.match(await text(), /End the workout\?/, 'with sets logged the normal End dialog is back');
+      await ok('discardAsk'); await page.waitForTimeout(300);
+      t = await text(); assert.match(t, /Discard this workout\?/); assert.match(t, /Nothing from it is saved: no sets, no History entry, no training-max change\./);
+      assert.match(t, /2 logged sets will be thrown away\./);
+      await page.goBack(); await until(async () => !/Discard this workout\?/.test(await text()), 'back closed the confirm');
+      await click('endAsk'); await ok('discardAsk'); await page.waitForTimeout(200);
       await shot('4-confirm-with-sets');
       await ok('discard');
       await until(async () => (await view()) === 'today' && !(await kvGet(page, 'workout')), 'today after discard 2');

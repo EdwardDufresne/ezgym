@@ -74,6 +74,8 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
         last = { c, s };
       }
       for (const c of w.cards) for (const s of c.steps) if (!s.aux && !/warm/i.test(String(s.ringKind || s.kind || s.slot || '')) && !c.log[s.id] && !(last && last.s === s)) c.log[s.id] = { status: 'skipped' };
+      { const k = Object.keys(w.cards[0].log).find((id) => w.cards[0].log[id].status === 'skipped');   // one logged set, so End shows the normal dialog (nothing logged = Discard first)
+        const st = w.cards[0].steps.find((x) => x.id === k); w.cards[0].log[k] = { status: 'done', weight: st.weight, reps: st.reps }; }
       w.screen = 'cards'; w.undo = null;
       await kvPut(page, 'workout', w);
       await open();
