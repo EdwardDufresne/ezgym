@@ -98,7 +98,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       // ---- Today: proposals and suggestions together ----
       await page.goto(rig.url); await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
       await until(() => page.locator('[data-a="start"]').count(), 'Start');
-      assert.match(await text(), new RegExp(`${total} left`));
+      assert.match(await text(), new RegExp(`${total} left`, "i"));
       await until(() => page.locator('[data-review]').count(), 'review rows');
       await shot('01-today'); await audit('today');
 
@@ -108,7 +108,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await click('cards'); await click('endAsk');
       await page.locator('[data-ok="end"]').click();
       await until(async () => (await view()) === 'complete', 'complete');
-      await until(async () => /Synced\./.test(await text()), 'synced');
+      await until(async () => /All synced/.test(await text()), 'synced');
       await until(() => page.locator('[data-proposal-list]').count(), 'pending items listed on Complete');
       const srv1 = await state();
       assert.equal(await page.locator('[data-proposal]').count(), srv1.pending_proposals.length + srv1.pending_suggestions.length, 'Complete lists what the server still has pending');

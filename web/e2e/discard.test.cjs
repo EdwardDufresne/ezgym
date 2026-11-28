@@ -51,7 +51,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
     const pending = async () => (await rows()).filter((e) => e.status === 'pending').length;
     const open = async () => { await page.goto(rig.url); await page.waitForFunction(() => document.documentElement.dataset.ready === '1'); };
     const todayTitle = async () => (await kvGet(page, 'state')).next_session.title;
-    const todayOffers = async (title) => { const t = await text(); return t.includes(title) && !/loads after your last sets sync/.test(t); };
+    const todayOffers = async (title) => { const t = await text(); return t.includes(title) && !/Start comes back once it syncs/.test(t); };
     const logged = async () => { const w = await kvGet(page, 'workout'); return w.cards.reduce((a, c) => a + Object.keys(c.log).length, 0); };
     /** Open the first card and log n sets, then go back to the cards. */
     async function logSets(n) {
@@ -73,17 +73,17 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       // ---- 1. discard with nothing logged -> same session -> start again -> log -> end ----
       await click('start'); await until(async () => (await view()) === 'workout', 'workout');
       await click('endAsk'); await page.waitForTimeout(300);
-      assert.equal(await page.locator('[data-ok="discardAsk"]').count(), 1, 'End dialog offers Discard workout');
-      await shot('1-end-dialog');
-      await ok('discardAsk'); await page.waitForTimeout(300);
+      // nothing logged (U1): Discard workout is the chalk primary and needs no second confirm; Ending is the quiet third button
+      assert.equal(await page.locator('[data-ok="discardAsk"]').count(), 0, 'no second confirm when nothing is lost');
+      assert.equal(await page.locator('.ez-dialog [data-ok="discard"] .ez-btn--primary').count(), 1, 'Discard workout is the chalk primary');
+      assert.equal(await page.locator('.ez-dialog [data-ok="end"]').count(), 1, 'End and count it stays available');
       let t = await text();
-      assert.match(t, /Discard this workout\?/); assert.match(t, /Nothing from it is saved: no sets, no History entry, no training-max change\./);
-      assert.match(t, new RegExp(`You'll start ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} again next time\\.`)); assert.doesNotMatch(t, /logged set/);
-      await shot('2-confirm');
-      await page.goBack();                                                            // Android back cancels the confirm
-      await until(async () => !/Discard this workout\?/.test(await text()), 'back closed the confirm');
+      assert.match(t, /Nothing logged yet/); assert.match(t, /Discarding leaves no History entry and keeps .+ next\./);
+      assert.match(await page.locator('[data-ok="discard"]').innerText(), /Discard workout/);
+      await shot('1-end-dialog');
+      await click('closeDialog'); await page.waitForTimeout(200);
       assert.equal(await view(), 'workout', 'Keep going leaves the workout alone');
-      await click('endAsk'); await ok('discardAsk'); await page.waitForTimeout(200);
+      await click('endAsk');
       await ok('discard');
       await until(async () => (await view()) === 'today' && !(await kvGet(page, 'workout')), 'back on Today, workout cleared');
       assert.equal(await kvGet(page, 'workoutActive'), undefined, 'update gate released');
@@ -104,8 +104,13 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       const title1 = await todayTitle();
       await click('start'); await until(async () => (await view()) === 'workout', 'workout 1');
       await logSets(2);
-      await click('endAsk'); await ok('discardAsk'); await page.waitForTimeout(300);
+      await click('endAsk'); await page.waitForTimeout(300);
+      // once anything is logged the usual dialog stays: End workout is the primary, Discard workout takes a second confirm
+      assert.match(await text(), /End the workout\?/);
+      assert.equal(await page.locator('.ez-dialog [data-ok="end"] .ez-btn--primary').count(), 1, 'End workout is the chalk primary with sets logged');
+      await ok('discardAsk'); await page.waitForTimeout(300);
       t = await text(); assert.match(t, /2 logged sets will be thrown away\./);
+      assert.match(await page.locator('[data-ok="discard"]').innerText(), /Discard workout/, 'the confirm button repeats verb and noun');
       await shot('4-confirm-with-sets');
       await ok('discard');
       await until(async () => (await view()) === 'today' && !(await kvGet(page, 'workout')), 'today after discard 2');
@@ -137,7 +142,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
     const ok = (k) => page.locator(`[data-a="dlgOk"][data-ok="${k}"]`).click();
     const logged = async () => { const w = await kvGet(page, 'workout'); return w.cards.reduce((a, c) => a + Object.keys(c.log).length, 0); };
     const todayTitle = async () => (await kvGet(page, 'state')).next_session.title;
-    const todayOffers = async (title) => { const t = await text(); return t.includes(title) && !/loads after your last sets sync/.test(t); };
+    const todayOffers = async (title) => { const t = await text(); return t.includes(title) && !/Start comes back once it syncs/.test(t); };
     try {
       await page.goto(rig.url); await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
       await until(async () => /Start workout/.test(await text()), 'Today with Start');
@@ -152,7 +157,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       const ob = await outboxRows(page);
       assert.deepEqual(ob.map((e) => e.event.type), ['session_started', 'set_logged', 'session_deleted'], 'the discard is queued behind the session it deletes');
       assert.ok(await todayOffers(title), 'offline Today offers the same session');
-      assert.equal(await page.locator('[data-a="start"]').count(), 1, 'Start is offered, not "loads after your last sets sync"');
+      assert.equal(await page.locator('[data-a="start"]').count(), 1, 'Start is offered, not "Start comes back once it syncs"');
       // start again, still offline, finish it
       await click('start'); await until(async () => (await view()) === 'workout', 'second offline start');
       await click('openCard'); await until(async () => (await screen()) === 'ring', 'ring 2');

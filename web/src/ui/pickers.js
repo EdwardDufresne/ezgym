@@ -24,7 +24,7 @@ export function renderPicker(app, cover) {
   if (!pk.more) {
     const alts = alternatives(w, ctx, pk.current), sl = slotOf(w.catalog, pk.current);
     meta = holder ? `No ${w.rule.equipment} while the ${holder} uses the rack` : `Best 3 for the ${sl ? sl.toLowerCase() : 'this'} slot`;
-    body = alts.map((o) => optHtml(o, 'swap')).join('') + `<div data-a="pickMore">${EZ().Option({ title: 'More…', meta: 'All slots, recent first', more: true })}</div>`;
+    body = alts.map((o) => optHtml(o, 'swap')).join('') + `<div data-a="pickMore">${EZ().Option({ title: 'More options', meta: 'All slots, recent first', more: true, icon: 'next' })}</div>`;
   } else {
     const order = tabOrder(w, w.catalog, pk.mode), tab = pk.tab || order[0], tr = trainedSlots(w, w.catalog);
     const rows = listSlot(w, ctx, pk.mode, tab, pk.current);

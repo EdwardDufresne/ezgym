@@ -32,7 +32,7 @@ const EZ = window.EZ;
 const app = {
   view: 'today', nav: [], dialog: null, toast: null, adjustWeight: false, pick: null, sheet: null, pendingProgram: null, reviewMore: false, note: '',
   w: null, cache: null, history: [], historyLoaded: false, lastTop: {}, decided: {}, doneToday: null, lastStartedSeq: null, store: null,
-  hd: null, hdData: null, hdSections: [], hundo: null,
+  hd: null, hdData: null, hdSections: [], hundo: null, pendingDec: [],
   syncView: { kind: 'idle', pending: 0, rejected: 0, text: '', entries: [] }, bannerOn: false,
   version: '', updateWaiting: false,
   prog: { blocks: {}, lifts: {} }, progBlockKey: null, progLiftKey: null, progOpen: null, progCv: 'blocks',
@@ -201,6 +201,12 @@ const loadBlock = (key) => loadProg('blocks', key, () => getProgramBlock(key, ap
 const loadLift = (key) => loadProg('lifts', key, () => getProgramLift(key));
 
 /* ---------- actions ---------- */
+/** Today has no Start because it is waiting for a sync: the last workout is not on the server yet, or a program switch is queued. */
+function todayWaiting() {
+  if (app.view !== 'today' || (app.w && !app.w.ended) || !app.cache) return false;
+  const rx = app.cache.next_session;
+  return nextIsStale(app.cache, app.lastStartedSeq) || !!(rx && app.cache.settings && app.cache.settings.program && rx.program_id !== app.cache.settings.program);
+}
 function toast(text) { app.toast = { text, until: now() + 4000 }; render(); }
 function signIn() { window.location.assign(new URL('./?signin=' + now(), window.location.href).href); }
 let starting = false;   // set before the first await: a second tap on Start while the first is saving must not create a second session
@@ -268,14 +274,46 @@ async function discard() {
   wake.release(); render();
   engine.flush();
 }
+/** A TM / suggestion decision is held for the 8 s Undo strip before its event is appended (the log stays append-only, ADR 0002).
+    The held decisions live in the store (`pendingDecisions`), so a reload or a killed app still commits them: boot sends them. */
+const DEC_MS = 8000;
+const decText = (r, accept) => {
+  const nm = r.kind === 'tm' ? `${String(r.title).replace(/ training max$/, '')} TM` : r.title;
+  return accept ? `${nm} ${r.was} → ${r.now} accepted` : `${nm} ${r.kind === 'tm' ? 'held' : 'kept'} at ${r.was}`;
+};
 async function decide(id, accept) {
   const r = reviewOf(app).find((x) => x.id === id);
   if (!r) return;
   const decided = { ...app.decided, [id]: accept ? 'accept' : 'hold' };
-  app.decided = decided;
-  await persist({ events: [decisionEvent(r, accept, programId())], set: { decided } });
+  const pendingDec = [...app.pendingDec, { id, event: decisionEvent(r, accept, programId()), text: decText(r, accept), until: now() + DEC_MS }];
+  app.decided = decided; app.pendingDec = pendingDec;
+  await persist({ set: { decided, pendingDecisions: pendingDec } });
   render();
 }
+/** Append the held decisions that are `due` (expired, dismissed, or all of them at boot). */
+async function commitDecisions(due) {
+  const ids = new Set(due.map((d) => d.id));
+  if (!ids.size) return;
+  const rest = app.pendingDec.filter((d) => !ids.has(d.id));
+  const mine = app.pendingDec.filter((d) => ids.has(d.id));
+  app.pendingDec = rest;
+  await persist({ events: mine.map((d) => d.event), set: { pendingDecisions: rest } });
+  render();
+}
+async function undoDecision() {
+  const d = decShown();
+  if (!d) return;
+  const rest = app.pendingDec.filter((x) => x.id !== d.id);
+  const decided = { ...app.decided }; delete decided[d.id];
+  app.pendingDec = rest; app.decided = decided;
+  await persist({ set: { decided, pendingDecisions: rest } });
+  render();
+}
+/** The decision the Undo strip is showing: the newest held one, while it is still inside its 8 s and nothing else owns the strip. */
+const decShown = () => {
+  const d = app.pendingDec[app.pendingDec.length - 1];
+  return d && now() <= d.until && !(app.w && app.w.undo) && !(app.hundo && now() <= app.hundo.until) ? d : null;
+};
 /* ---------- History: corrections, delete, restore (all events; the outbox shows them as "Not synced" until sent) ---------- */
 async function hdSave() {
   const ed = app.hd && app.hd.edit;
@@ -340,7 +378,13 @@ const ACTIONS = {
     if (el.dataset.id === active) return;
     app.pendingProgram = el.dataset.id; app.dialog = 'switchProgram'; render();
   },
-  syncNow: (el) => (app.syncView.kind === 'auth' || (el && el.dataset.signin) ? signIn() : engine.flush()),
+  syncNow: (el) => {
+    if (app.syncView.kind === 'auth' || (el && el.dataset.signin)) return signIn();
+    const waiting = todayWaiting();
+    const p = engine.flush();
+    // Today is waiting on a sync: say what the attempt did
+    return waiting ? Promise.resolve(p).then(() => toast(app.syncView.kind === 'auth' ? 'Sign in to sync' : todayWaiting() ? 'Still offline' : 'Synced')) : p;
+  },
   signin: signIn,
   retryRejected: () => guard(engine.retryRejected()),
   reviewYes: (el) => guard(decide(el.dataset.id, true)),
@@ -383,6 +427,8 @@ root.addEventListener('click', (e) => {
     if (idx >= 0) return act({ type: 'open', i: idx });
   }
   if (app.dialog && e.target.classList.contains('ez-scrim')) { app.dialog = null; return render(); }
+  if (decShown() && e.target.closest('.ez-toast__x')) return guard(commitDecisions(app.pendingDec));
+  if (decShown() && e.target.closest('.ez-toast__act')) return guard(undoDecision());
   if (hundoShown() && e.target.closest('.ez-toast__x')) { app.hundo = null; return render(); }
   if (hundoShown() && e.target.closest('.ez-toast__act')) return guard(restoreSession(app.hundo.id, false));
   if (e.target.closest('.ez-toast__x') && app.w && app.w.undo) return act({ type: 'dismiss' });
@@ -450,8 +496,11 @@ function onBack() {
 const DIALOGS = {
   leaveRing: (sm) => ['Back to the cards?', `${app.w ? app.w.cards[app.w.focus].name : 'The lift'} is saved where you left it${app.w && app.w.rest ? ' and the rest timer keeps running' : ''}.`, 'leaveRing', 'Back to cards', 'Stay here', false],
   leaveWorkout: (sm) => ['Leave the workout?', `It stays in progress (${sm.done} of ${sm.sets} sets done${sm.skipped ? `, ${sm.skipped} skipped` : ''}). Today shows Resume.`, 'goHome', 'Go to Today', 'Keep going', false],
-  end: (sm) => ['End the workout?', sm.sets - sm.done - sm.skipped > 0 ? `${sm.sets - sm.done - sm.skipped} ${sm.sets - sm.done - sm.skipped === 1 ? 'set' : 'sets'} not done will be marked skipped. The session still counts.` : 'All sets are logged.', 'end', 'End workout', 'Keep going', false, { ok: 'discardAsk', label: 'Discard workout' }],
-  discard: (sm) => ['Discard this workout?', `Nothing from it is saved: no sets, no History entry, no training-max change.${app.w && loggedCount(app.w) ? ` ${loggedCount(app.w)} logged ${loggedCount(app.w) === 1 ? 'set' : 'sets'} will be thrown away.` : ''} You'll start ${app.w ? app.w.title : 'this session'} again next time.`, 'discard', 'Discard', 'Keep going', true],
+  end: (sm) => app.w && loggedCount(app.w) === 0
+    // nothing logged (an accidental Start): Discard is the safe primary and needs no second confirm, since nothing is lost
+    ? ['Nothing logged yet', `Discarding leaves no History entry and keeps ${app.w.title} next.`, 'discard', 'Discard workout', 'Keep going', false, { ok: 'end', label: 'End and count it' }]
+    : ['End the workout?', sm.sets - sm.done - sm.skipped > 0 ? `${sm.sets - sm.done - sm.skipped} ${sm.sets - sm.done - sm.skipped === 1 ? 'set' : 'sets'} not done will be marked skipped. The session still counts.` : 'All sets are logged.', 'end', 'End workout', 'Keep going', false, { ok: 'discardAsk', label: 'Discard workout' }],
+  discard: (sm) => ['Discard this workout?', `Nothing from it is saved: no sets, no History entry, no training-max change.${app.w && loggedCount(app.w) ? ` ${loggedCount(app.w)} logged ${loggedCount(app.w) === 1 ? 'set' : 'sets'} will be thrown away.` : ''} You'll start ${app.w ? app.w.title : 'this session'} again next time.`, 'discard', 'Discard workout', 'Keep going', true],
   leaveComplete: () => ['Leave the summary?', 'Everything is saved on this phone. Done takes you to Today.', 'finishDone', 'Done', 'Stay on the summary', false],
   deleteSession: () => {
     const d = app.hdData, n = setCountOf(app.hdSections || []);
@@ -474,6 +523,7 @@ function renderToasts(c, t) {
   const u = app.w && app.w.undo && t <= app.w.undo.until ? app.w.undo : null;
   if (u) h += `<div class="toast-wrap undo">${EZ.Toast({ text: u.text, action: 'Undo', size: 'slim', left: Math.max(0, (u.until - t) / 8000) })}</div>`;
   else if (hundoShown()) h += `<div class="toast-wrap undo">${EZ.Toast({ text: app.hundo.text, action: 'Undo', size: 'slim', left: Math.max(0, (app.hundo.until - t) / HUNDO_MS) })}</div>`;
+  else if (decShown()) { const d = decShown(); h += `<div class="toast-wrap undo" data-decision-strip>${EZ.Toast({ text: d.text, action: 'Undo', size: 'slim', left: Math.max(0, (d.until - t) / DEC_MS) })}</div>`; }
   else if (app.toast) h += `<div class="toast-wrap">${EZ.Toast({ text: app.toast.text, dismiss: false })}</div>`;
   return h;
 }
@@ -483,7 +533,9 @@ function render() {
   root.className = c ? 'cover' : 'open';
   if (app.toast && t > app.toast.until) app.toast = null;
   const inWorkout = app.view === 'workout' && app.w;
-  app.bannerOn = app.syncView.kind !== 'idle' && !inWorkout && app.view !== 'complete';
+  // a Today with no Start (waiting for a sync) always says why: the count plus Offline / Sign in to sync, even when the queue looks empty
+  const waitBanner = app.syncView.kind === 'idle' && todayWaiting();
+  app.bannerOn = (app.syncView.kind !== 'idle' || waitBanner) && !inWorkout && app.view !== 'complete';
   let body;
   if (inWorkout) body = (app.w.screen === 'ring' ? renderRing(app, c, t) : renderCards(app, c, t)) + (app.pick ? renderPicker(app, c) : '');
   else if (app.view === 'complete' && app.w) body = renderComplete(app, c, t);
@@ -498,7 +550,7 @@ function render() {
   else body = renderToday(app, c, t);
   const sc = root.querySelector('.screen'), keep = sc ? sc.scrollTop : 0;
   const pl = root.querySelector('.pk-list'), pkeep = pl ? pl.scrollTop : 0;
-  root.innerHTML = (app.bannerOn ? syncBanner(app.syncView, c) : '') + body + renderToasts(c, t) + renderDialog();
+  root.innerHTML = (app.bannerOn ? syncBanner(waitBanner ? { kind: 'unsynced', pending: 0, rejected: 0, text: 'Waiting for the server', action: 'sync', actionLabel: 'Sync now' } : app.syncView, c) : '') + body + renderToasts(c, t) + renderDialog();
   const sc2 = root.querySelector('.screen'); if (sc2 && keep) sc2.scrollTop = keep;
   const pl2 = root.querySelector('.pk-list'); if (pl2 && pkeep) pl2.scrollTop = pkeep;
   afterPicker(root); afterHistory(root);
@@ -514,6 +566,10 @@ function tick() {
     if (t > app.hundo.until) { app.hundo = null; render(); }
     else { const hb = root.querySelector('.ez-toast__time'); if (hb && !(app.w && app.w.undo)) hb.style.setProperty('--ez-left', Math.max(0, (app.hundo.until - t) / HUNDO_MS)); }
   }
+  const due = app.pendingDec.filter((d) => t > d.until);
+  if (due.length) guard(commitDecisions(due));
+  const ds = decShown();
+  if (ds) { const hb = root.querySelector('.ez-toast__time'); if (hb) hb.style.setProperty('--ez-left', Math.max(0, (ds.until - t) / DEC_MS)); }
   const w = app.w;
   if (!w) return;
   if (w.undo && t > w.undo.until) { w.undo = null; act({ type: 'dismiss' }); return; }
@@ -556,6 +612,8 @@ async function boot() {
   app.cache = (await app.store.get('state')) || null;
   app.history = (await app.store.get('history')) || []; app.lastTop = lastTops(app.history); app.historyLoaded = app.history.length > 0;
   app.decided = (await app.store.get('decided')) || {};
+  app.pendingDec = (await app.store.get('pendingDecisions')) || [];
+  if (app.pendingDec.length) await commitDecisions(app.pendingDec).catch((err) => console.error(err));   // the strip did not survive the reload: send what was decided
   app.doneToday = (await app.store.get('doneToday')) || null;
   app.lastStartedSeq = (await app.store.get('lastStartedSeq')) ?? null;
   app.rev = (await app.store.get('workoutRev')) || 0;

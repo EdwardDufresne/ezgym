@@ -8,15 +8,15 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 [data-a] { cursor: pointer; }
 
 /* sync banner: one strip at the top of every screen while something is not synced */
-.banner { position: absolute; left: 0; right: 0; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--line-strong, #333); background: var(--surface-2); color: var(--ink); font: inherit; text-align: left; width: 100%; box-sizing: border-box; }
-.cover .banner { min-height: 48px; }
+.banner { position: absolute; left: 0; right: 0; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--line-strong, #333); background: var(--surface-2); color: var(--ink); font: inherit; text-align: left; width: 100%; box-sizing: border-box; }
+.cover .banner { min-height: 72px; }
 .banner .meta { color: var(--ink-2); }
 .banner b { font-weight: 600; }
 .banner .act { margin-left: auto; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .banner.is-auth { background: var(--surface-3); }
 .screen { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
-.screen.has-banner { top: 40px; }
-.cover .screen.has-banner { top: 48px; }
+.screen.has-banner { top: 48px; }
+.cover .screen.has-banner { top: 72px; }
 
 /* shared */
 .stack { display: flex; flex-direction: column; gap: 16px; padding: 24px 16px 24px; box-sizing: border-box; }
@@ -78,8 +78,10 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 /* Today: the inline review rows */
 .rv { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 .cover .rv { gap: 6px; padding-top: 0; }
-.rv-row { display: flex; align-items: center; gap: 8px; padding: 0 0 0 12px; min-height: 56px; border-radius: var(--radius-m); }
-.rv-row.is-cover { min-height: 72px; gap: 12px; padding-left: 14px; }
+.rv-row { display: flex; align-items: center; gap: 16px; padding: 0; min-height: 56px; border-radius: var(--radius-m); }
+.rv-row.is-cover { min-height: 72px; gap: 24px; }
+.rv-b { flex-direction: column; align-items: center; gap: 2px; }
+.rv-cap { font-size: 11px; line-height: 12px; color: var(--ink-2); }
 .rv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rv-b { flex: none; display: flex; }
 .rv-vals { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
@@ -199,7 +201,7 @@ span.cards-rest { display: inline-flex; flex-direction: row; align-items: baseli
 /* the 8 s undo strip keeps full tap targets (the design system's slim strip is 40 px) */
 .toast-wrap .ez-toast--slim .ez-toast__act { min-height: 48px; }
 .cover .toast-wrap .ez-toast--slim { min-height: 80px; }
-.cover .toast-wrap .ez-toast--slim .ez-toast__act, .cover .toast-wrap .ez-toast__x { min-height: 72px; }
+.cover .toast-wrap .ez-toast--slim .ez-toast__act, .cover .toast-wrap .ez-toast__x { min-height: 72px; min-width: 72px; }
 /* ---------- Program tab ---------- */
 /* sub-screens have no tab bar; on the cover nothing may sit under y 409 (the camera band), so the scroll area stops there */
 .cover .screen.sub { bottom: 156px; }
@@ -304,3 +306,11 @@ span.cards-rest { display: inline-flex; flex-direction: row; align-items: baseli
 .cv-plates .ez-pp, .cv-plates :is(.ez-pp--plate-5, .ez-pp--plate-2-5, .ez-pp--plate-1-25) { min-width: 0; width: 48px; height: 32px; padding: 0; font-size: 18px; line-height: 20px; }
 .cv-plates.is-dense .ez-plates { grid-template-columns: repeat(4, 36px); }
 .cv-plates.is-dense .ez-pp, .cv-plates.is-dense :is(.ez-pp--plate-5, .ez-pp--plate-2-5, .ez-pp--plate-1-25) { width: 36px; }
+
+/* Today with storage unavailable: an inert, visibly-off Start slot (not a button) and the way out, red only as a 2 px edge */
+.start-off { display: flex; align-items: center; justify-content: center; min-height: 72px; border-radius: var(--radius-m); background: var(--surface-2); color: var(--ink-3); font: 600 18px/24px var(--font-sans); }
+.start-off-why { margin: 0; padding-left: 12px; border-left: 2px solid var(--red); color: var(--ink-2); }
+/* Workout complete: every tile has the same 28 px title row, so a PR chip cannot push the numbers off the baseline */
+.cp-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 28px; }
+/* the swap sheet's More row is a filled option like its neighbours */
+.ez-opt--more { background: var(--surface-3); box-shadow: none; min-height: 72px; }

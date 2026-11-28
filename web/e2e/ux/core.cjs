@@ -234,7 +234,7 @@ function bigProgram() {
   return { file: path.join(dir, 'long.toml'), empty };
 }
 
-async function openApp(page, rig, ready = '[data-a="start"], [data-a="resumeWorkout"], [data-a="retryLoad"]') {
+async function openApp(page, rig, ready = '[data-a="start"], [data-a="resumeWorkout"], [data-a="retryLoad"], [data-waiting]') {
   await page.goto(rig.url);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
   if (ready) await until(() => page.locator(ready).count(), 'app content');

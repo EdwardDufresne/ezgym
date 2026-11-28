@@ -74,6 +74,8 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
         last = { c, s };
       }
       for (const c of w.cards) for (const s of c.steps) if (!s.aux && !/warm/i.test(String(s.ringKind || s.kind || s.slot || '')) && !c.log[s.id] && !(last && last.s === s)) c.log[s.id] = { status: 'skipped' };
+      // one set really logged, so the usual End dialog applies (with nothing logged it is the discard-first dialog, see discard.test.cjs)
+      { const c0 = w.cards[0], s0 = c0.steps.find((s) => !s.aux && !/warm/i.test(String(s.ringKind || s.kind || s.slot || '')) && !(last && last.s === s)); if (s0) c0.log[s0.id] = { status: 'done', weight: 45, reps: 5 }; }
       w.screen = 'cards'; w.undo = null;
       await kvPut(page, 'workout', w);
       await open();
@@ -114,7 +116,8 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       rig.flags.down = true;
       await open();
       assert.equal(await page.locator('[data-a="start"]').count(), 0, 'no Start while the next session is stale');
-      assert.match(await text(), /loads after your last sets sync/);
+      assert.match(await text(), /Start comes back once it syncs/);
+      assert.equal(await page.locator('.banner').count(), 1, 'the sync banner always shows on a waiting Today'); assert.equal(await page.locator('[data-a="openPrint"]').count() >= 1, true);
       await shot('unrestorable-stale-today');
       rig.flags.down = false;
       void serverEvents;
@@ -135,7 +138,8 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 15000 });
       await until(() => page.locator('[data-storage-unavailable]').count(), 'storage unavailable message');
       assert.equal(await page.locator('[data-a="start"]').count(), 0, 'Start is blocked');
-      assert.match(await page.locator('#app').innerText(), /Storage unavailable/);
+      assert.match(await page.locator('#app').innerText(), /Can't save on this phone/);
+      assert.equal(await page.locator('[data-a="start"]').count(), 0, 'Start stays inert'); assert.match(await page.locator('[data-storage-unavailable]').innerText(), /Close and reopen ezgym/);
       await page.screenshot({ path: path.join(SHOTS, `${size}-storage-unavailable.png`) });
     } finally { await browser.close(); await rig.stop(); }
   });

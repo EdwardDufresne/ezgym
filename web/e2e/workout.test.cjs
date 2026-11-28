@@ -264,7 +264,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
         // the review row sits in the first view, with its title and values, above the tab strip
         const sb = await page.locator('[data-a="start"]').first().boundingBox(); assert.ok(sb.y + sb.height <= 337, 'Start above the tab strip');
         const rb = await page.locator('[data-review]').first().boundingBox(); assert.ok(rb.y + rb.height <= 337, 'the review row is above the tab strip');
-        assert.match(today, /2 left/);
+        assert.match(today, /2 left/i);
       }
       assert.match(today, /training max/i);
       const lab = await page.locator('[data-review]').first().innerText();
@@ -326,7 +326,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await ctx.setOffline(false);
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
       await until(async () => (await pending()) === 0, 'drained');
-      await until(async () => /Synced\./.test(await page.locator('#app').innerText()), 'synced line');
+      await until(async () => /All synced/.test(await page.locator('#app').innerText()), 'synced line');
       await click('finishDone');
       await until(async () => (await view()) === 'today', 'today');
       const ev = (await (await fetch(rig.apiUrl + 'events?limit=500')).json()).events;

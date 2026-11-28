@@ -232,7 +232,7 @@ async function browse(o) {
     const st = await kvGet(page, 'state');
     await kvPut(page, 'lastStartedSeq', st.next_session.seq);
     rig.flags.down = true;
-    await t.open('[data-a="retryLoad"]');
+    await t.open('[data-waiting]');
     await t.state('today', 'stale-next-session-pending', { workout: true, notes: 'next session loads after your last sets sync' });
     await kvPut(page, 'lastStartedSeq', null); rig.flags.down = false;
     await t.open();
@@ -244,7 +244,7 @@ async function browse(o) {
     await until(() => page.locator('.ez-dialog').count(), 'switch dialog 2');
     await t.click('dlgOk');
     await t.back(); await until(async () => (await t.view()) === 'today', 'today after switch');
-    await until(() => page.locator('[data-a="retryLoad"]').count(), 'program switched card', 6000).catch(() => {});
+    await until(() => page.locator('[data-waiting]').count(), 'program switched card', 6000).catch(() => {});
     if (/program switched/i.test(await t.text())) await t.state('today', 'program-switched', { workout: true, notes: 'switch queued offline: the first session of the new program loads once synced' });
     else t.missing('today', 'program-switched', 'the switch did not leave Today in the "Program switched" state; screen shows: ' + (await t.text()).replace(/\s+/g, ' ').slice(0, 160), { workout: true });
     rig.flags.down = false;
@@ -268,9 +268,7 @@ async function workoutA(o) {
     await t.click('prev'); await t.click('prev'); await t.click('prev'); await page.waitForTimeout(350);
     // End workout / Discard dialogs (workout barely started)
     await t.click('endAsk'); await until(() => page.locator('.ez-dialog').count(), 'end dialog');
-    await S('dialog', 'end-workout', 'End the workout? with the not-done count');
-    await t.click('dlgOk', '[data-ok="discardAsk"]'); await until(async () => /Discard this workout\?/.test(await t.text()), 'discard dialog');
-    await S('dialog', 'discard-confirm', 'Discard this workout? (destructive button)');
+    await S('dialog', 'end-workout-nothing-logged', 'Nothing logged yet: Discard workout is the chalk primary');
     await t.click('closeDialog');
     // ---- squat ----
     await t.click('openCard'); await until(async () => (await t.screen()) === 'ring', 'ring');
@@ -319,6 +317,12 @@ async function workoutA(o) {
     // mid-workout cards with rest running
     await f.toCards();
     await S('cards', 'mid-workout-rest-running', 'squat card partly done, rest timer in the header');
+    // End workout / Discard dialogs once sets are logged
+    await t.click('endAsk'); await until(() => page.locator('.ez-dialog').count(), 'end dialog');
+    await S('dialog', 'end-workout', 'End the workout? with the not-done count');
+    await t.click('dlgOk', '[data-ok="discardAsk"]'); await until(async () => /Discard this workout\?/.test(await t.text()), 'discard dialog');
+    await S('dialog', 'discard-confirm', 'Discard this workout? (destructive button)');
+    await t.click('closeDialog');
     await f.advanceTo('one_arm_row:5', { amrapPlus: 0 });
     const wAfter = await f.wk();
     void wAfter;

@@ -707,7 +707,7 @@ async function playSession(browser, size, vp, issues, log) {
   {
     const t = await text();
     ck(/Workout complete/.test(t) && /ended early/.test(t), `${size} Workout complete says ended early`);
-    ck(/Synced\./.test(t), `${size} Workout complete says Synced.`);
+    ck(/All synced/.test(t), `${size} Workout complete says All synced`);
     const wn = /(\d+) working sets logged · (\d+) skipped/.exec(t);
     const works = [...exp.entries()].filter(([k, v]) => v.status === 'logged' && !/:(bar|warmup):/.test(k)).length;
     const skippedN = [...exp.values()].filter((v) => v.status === 'skipped').length;
@@ -716,7 +716,7 @@ async function playSession(browser, size, vp, issues, log) {
     ck(/Squat/.test(t) && /Bench/i.test(t), `${size} Complete lists squat and bench results`);
     ck(/205 × 9/.test(t), `${size} Complete shows the squat top set 205 × 9`);
     ck(/152\.5 × 7/.test(t), `${size} Complete shows the bench top set 152.5 × 7`);
-    ck(/proposed for next time/i.test(t), `${size} Complete lists the server's proposals once synced`);
+    ck(/proposals/i.test(t), `${size} Complete lists the server's proposals once synced`);
   }
   // Android back on Complete asks, Stay
   await page.evaluate(() => history.back()); await sleep(300);

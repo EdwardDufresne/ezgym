@@ -72,7 +72,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
 
       await page.goto(rig.url); await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
       await until(() => page.locator('[data-a="start"]').count(), 'Start');
-      assert.match(await page.locator('#app').innerText(), new RegExp(`${total} left`));
+      assert.match(await page.locator('#app').innerText(), new RegExp(`${total} left`, 'i'));
       await until(() => rows().count(), 'review rows');
       await shot('1-today-review');
       if (size === 'open') assert.match(await page.locator('[data-swipe-hint]').innerText(), /Swipe/);
@@ -126,18 +126,71 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await click('cards'); await click('endAsk');
       await page.locator('[data-ok="end"]').click();
       await until(async () => (await view()) === 'complete', 'complete');
-      await until(async () => /Synced\./.test(await page.locator('#app').innerText()), 'synced');
+      await until(async () => /All synced/.test(await page.locator('#app').innerText()), 'synced');
       assert.ok(left > 0, 'something is left to list: ' + left);
       {
         await until(() => page.locator('[data-proposal-list]').count(), 'suggestions listed on Complete');
         const srv = await (await fetch(rig.apiUrl + 'state')).json();
         assert.equal(await page.locator('[data-proposal]').count(), srv.pending_proposals.length + srv.pending_suggestions.length, 'Complete lists what the server still has pending');
         assert.ok(await page.locator('[data-proposal]').count() >= 1);
-        assert.match(await page.locator('[data-proposal-list]').innerText(), /proposed for next time/i);
+        assert.match(await page.locator('[data-proposal-list]').innerText(), /proposals/i);
       }
       await page.waitForTimeout(300); await shot('5-complete');
       await click('finishDone');
       await until(async () => (await view()) === 'today', 'today');
+      assert.deepEqual(errors, [], 'no page errors');
+    } finally { await browser.close(); await rig.stop(); }
+  });
+}
+
+// U5: Accept / Hold are held for the 8 s Undo strip; the log stays append-only, so the event is only appended when the strip is done.
+for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { width: 480, height: 565 }]]) {
+  test(`proposal decisions: Undo strip, delayed append, survives a reload, ${size} screen ${vp.width}x${vp.height}`, async () => {
+    const rig = await harness.start({ webDir: WEB });
+    const browser = await chromium.launch();
+    const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+    const shot = (name) => page.screenshot({ path: path.join(SHOTS, `${size}-sg-undo-${name}.png`) });
+    const decisions = async () => (await (await fetch(rig.apiUrl + 'events?limit=1000')).json()).events.filter((e) => e.type === 'tm_proposal_decided' || e.type === 'suggestion_decided');
+    const open = async () => { await page.goto(rig.url); await page.waitForFunction(() => document.documentElement.dataset.ready === '1'); };
+    try {
+      await seed(rig.apiUrl);
+      await open();
+      await until(() => page.locator('[data-review]').count(), 'review rows');
+      const first = async () => page.locator('[data-review]').first().getAttribute('data-id');
+      const id1 = await first();
+      assert.match(await page.locator('[data-a="reviewNo"]').first().getAttribute('aria-label'), /^Hold /, 'accessible name says what the button does');
+      assert.match(await page.locator('[data-a="reviewYes"]').first().getAttribute('aria-label'), /^Accept /);
+      assert.match(await page.locator('.rv-cap').first().innerText(), /hold/i, 'visible HOLD / ACCEPT labels');
+      const gap = await page.evaluate(() => { const b = [...document.querySelectorAll('.rv-row [data-a]')].slice(0, 2).map((e) => e.getBoundingClientRect()); return Math.round(b[1].left - b[0].right); });
+      assert.ok(gap >= (size === 'open' ? 16 : 24), `gap between Hold and Accept is ${gap}`);
+
+      // accept: row goes, the strip names it, nothing is appended yet; Undo brings it back and appends nothing
+      await page.locator('[data-a="reviewYes"]').first().click();
+      await until(() => page.locator('[data-decision-strip]').count(), 'undo strip');
+      assert.match(await page.locator('[data-decision-strip]').innerText(), / accepted|kept at/);
+      assert.equal(await page.locator(`[data-review="${id1}"]`).count(), 0, 'row hidden');
+      await shot('strip');
+      assert.equal((await decisions()).length, 0, 'nothing appended while the strip is open');
+      await page.locator('[data-decision-strip] .ez-toast__act').click();
+      await until(() => page.locator(`[data-review="${id1}"]`).count(), 'row back after Undo');
+      await page.waitForTimeout(9000);
+      assert.equal((await decisions()).length, 0, 'an undone decision never reaches the log');
+
+      // hold, then let the strip run out: exactly one event
+      await page.locator('[data-a="reviewNo"]').first().click();
+      assert.match(await page.locator('[data-decision-strip]').innerText(), /held at|kept at/);
+      await until(async () => (await decisions()).length === 1, 'decision appended after the strip', 14000);
+      assert.equal((await decisions())[0].payload.decision === 'hold' || (await decisions())[0].payload.decision === 'keep', true);
+
+      // a reload inside the 8 s still sends it
+      const id2 = await first();
+      await page.locator('[data-a="reviewYes"]').first().click();
+      await until(() => page.locator('[data-decision-strip]').count(), 'strip 2');
+      await open();
+      await until(async () => (await decisions()).length === 2, 'decision sent after the reload');
+      assert.equal(await page.locator(`[data-review="${id2}"]`).count(), 0, 'and it stays decided');
       assert.deepEqual(errors, [], 'no page errors');
     } finally { await browser.close(); await rig.stop(); }
   });
