@@ -2,7 +2,7 @@
 // this file wires them to IndexedDB, the network, the service worker and the DOM.
 import { openStore, randomId } from './store.js';
 import { createEngine } from './sync.js';
-import { postEvents, getState, getHistory } from './api.js';
+import { postEvents, getState, getHistory, getHistoryDetail } from './api.js';
 import { classifyResponse } from './logic/outbox.js';
 import { startWorkout, reduce, isActive, summary } from './logic/session.js';
 import { restoreWorkout, initialView } from './logic/draft.js';
@@ -19,7 +19,9 @@ import { renderRing, stepIndexFromRing } from './ui/ring.js';
 import { renderCards } from './ui/cards.js';
 import { renderPicker, newPick, afterPicker } from './ui/pickers.js';
 import { renderComplete } from './ui/complete.js';
-import { renderHistory, renderProgram } from './ui/lists.js';
+import { renderProgram } from './ui/lists.js';
+import { renderHistory, renderHistoryDetail, renderDeleted, afterHistory } from './ui/history.js';
+import { overlayList, overlayEntries, startEdit, stepEdit, correctionEvents, findRow, setCountOf, deleteEvent, restoreEvent, dayLabel, UNDO_MS as HUNDO_MS } from './logic/history.js';
 import { renderSettings } from './ui/settings.js';
 
 const root = document.getElementById('app');
@@ -27,6 +29,7 @@ const EZ = window.EZ;
 const app = {
   view: 'today', nav: [], dialog: null, toast: null, adjustWeight: false, pick: null, reviewMore: false, reviewOpen: false, note: '',
   w: null, cache: null, history: [], historyLoaded: false, lastTop: {}, decided: {}, doneToday: null, lastStartedSeq: null, store: null,
+  hd: null, hdData: null, hdSections: [], hundo: null,
   syncView: { kind: 'idle', pending: 0, rejected: 0, text: '', entries: [] }, bannerOn: false,
   version: '', updateWaiting: false,
 };
@@ -77,15 +80,48 @@ async function refreshState() {
     await app.store.commit({ set: { state: json, decided } });
     render();
   }
-  await refreshHistory();
+  if (!(await refreshHistory())) throw new Error('history not refreshed');
 }
 async function refreshHistory() {
   const { res, json } = await getHistory();
-  if (classifyResponse(res) !== 'ok' || !json) return;
+  if (classifyResponse(res) !== 'ok' || !json) return false;
   const list = Array.isArray(json) ? json : json.sessions || json.history || [];
   app.history = list; app.historyLoaded = true; app.lastTop = lastTops(list);
   await app.store.set('history', list);
   render();
+  let ok = true;
+  // Awaited: the engine drops its overlay of sent events only once the list AND the open detail are fresh.
+  if (app.hd && app.view === 'historyDetail') { try { ok = await loadDetail(app.hd.id); } catch { ok = false; } }
+  prefetchDetails(list).catch(() => {});
+  return ok;
+}
+/* ---------- History detail: cached on the phone so a session opens offline ---------- */
+async function loadDetail(id) {
+  const key = 'detail:' + id;
+  if (app.hd && app.hd.id === id && !app.hdData) {
+    const cached = await app.store.get(key);
+    if (cached && app.hd && app.hd.id === id) { app.hdData = cached; render(); }
+  }
+  const { res, json } = await getHistoryDetail(id);
+  const ok = classifyResponse(res) === 'ok' && !!json && !!json.prescription;
+  if (ok) {
+    await app.store.set(key, json);
+    if (app.hd && app.hd.id === id) app.hdData = json;
+  }
+  if (app.hd && app.hd.id === id) { app.hd.loading = false; render(); }
+  return ok;
+}
+let prefetching = false;
+async function prefetchDetails(list) {
+  if (prefetching) return;
+  prefetching = true;
+  try {
+    for (const h of list.filter((x) => x.status === 'done').slice(0, 8)) {
+      const { res, json } = await getHistoryDetail(h.id);
+      if (classifyResponse(res) !== 'ok' || !json || !json.prescription) return;
+      await app.store.set('detail:' + h.id, json);
+    }
+  } finally { prefetching = false; }
 }
 function lastTops(list) {
   const out = {};
@@ -134,6 +170,36 @@ async function decide(id, accept) {
   await persist({ events: [decisionEvent(r, accept, programId())], set: { decided } });
   render();
 }
+/* ---------- History: corrections, delete, restore (all events; the outbox shows them as "Not synced" until sent) ---------- */
+async function hdSave() {
+  const ed = app.hd && app.hd.edit;
+  if (!ed) return;
+  const f = findRow(app.hdSections, ed.id);
+  app.hd.edit = null;                  // before the first await: a second tap on Save finds nothing to save
+  if (f) {
+    const events = correctionEvents(ed, f.row, { sessionId: app.hd.id, programId: programId(), newId: randomId });
+    if (events.length) { await persist({ events }); await engine.refreshView(); }
+  }
+  render();
+}
+async function deleteSession() {
+  app.dialog = null;
+  const id = app.hd && app.hd.id;
+  if (!id) return render();
+  await persist({ events: [deleteEvent({ id }, programId())] });
+  await engine.refreshView();
+  app.hd = null; app.view = app.nav.pop() || 'history';
+  app.hundo = { id, text: 'Session deleted', until: now() + HUNDO_MS };
+  render();
+}
+async function restoreSession(id, fromList) {
+  app.hundo = null;
+  await persist({ events: [restoreEvent(id, programId())] });
+  await engine.refreshView();
+  if (fromList) { const left = overlayList(app.history, overlayEntries(app.syncView)).deleted.length; if (!left) app.view = app.nav.pop() || 'history'; toast('Session restored'); } else render();
+}
+const hundoShown = () => !!(app.hundo && now() <= app.hundo.until && !(app.w && app.w.undo));
+
 function openPicker(mode) { app.pick = newPick(app.w, mode); render(); }
 
 const ACTIONS = {
@@ -141,8 +207,16 @@ const ACTIONS = {
   resumeWorkout: () => { app.view = 'workout'; app.adjustWeight = false; wake.acquire(); return doAct({ type: 'view', view: 'workout' }); },
   retryLoad: () => engine.flush(),
   openSettings: () => { app.nav.push(app.view); app.view = 'settings'; render(); },
-  popScreen: () => { app.view = app.nav.pop() || 'today'; render(); },
-  tab: (el) => { app.view = el.dataset.tab; app.nav = []; if (app.view === 'history') refreshHistory(); render(); },
+  popScreen: () => { app.view = app.nav.pop() || 'today'; if (app.view !== 'historyDetail') app.hd = null; render(); },
+  tab: (el) => { app.view = el.dataset.tab; app.nav = []; app.hd = null; if (app.view === 'history') refreshHistory(); render(); },
+  openSession: (el) => { app.toast = null; app.hundo = null; app.nav.push(app.view); app.view = 'historyDetail'; app.hd = { id: el.dataset.id, edit: null, loading: true }; app.hdData = null; render(); return guard(loadDetail(el.dataset.id)); },
+  hdRetry: () => { app.hd = { ...app.hd, loading: true }; render(); return guard(loadDetail(app.hd.id)); },
+  openDeleted: () => { app.toast = null; app.hundo = null; app.nav.push(app.view); app.view = 'deleted'; render(); },
+  hdEdit: (el) => { const e = startEdit(app.hdSections, el.dataset.id); if (e && app.hd) { app.hd.edit = e; render(); } },
+  hdCancel: () => { if (app.hd) app.hd.edit = null; render(); },
+  hdSave: () => guard(hdSave()),
+  askDelete: () => { app.dialog = 'deleteSession'; render(); },
+  restoreSession: (el) => guard(restoreSession(el.dataset.id, true)),
   syncNow: (el) => (app.syncView.kind === 'auth' || (el && el.dataset.signin) ? signIn() : engine.flush()),
   signin: signIn,
   retryRejected: () => guard(engine.retryRejected()),
@@ -171,6 +245,7 @@ const DIALOG_OK = {
   leaveRing: () => act({ type: 'cards' }).then(() => { app.dialog = null; render(); }),
   end: () => act({ type: 'end' }),
   finishDone: () => guard(finishDone()),
+  deleteSession: () => guard(deleteSession()),
   exitApp: () => { if (mayClose('exitApp', app.view)) { app.dialog = null; backTrap.close(); } },
 };
 
@@ -180,6 +255,8 @@ root.addEventListener('click', (e) => {
     if (idx >= 0) return act({ type: 'open', i: idx });
   }
   if (app.dialog && e.target.classList.contains('ez-scrim')) { app.dialog = null; return render(); }
+  if (hundoShown() && e.target.closest('.ez-toast__x')) { app.hundo = null; return render(); }
+  if (hundoShown() && e.target.closest('.ez-toast__act')) return guard(restoreSession(app.hundo.id, false));
   if (e.target.closest('.ez-toast__x') && app.w && app.w.undo) return act({ type: 'dismiss' });
   if (e.target.closest('.ez-toast__act') && app.w && app.w.undo) return act({ type: 'undo' });
   if (app.w && app.view === 'workout' && app.w.screen === 'cards' && !app.dialog && !app.pick && !e.target.closest('[data-a]')) {
@@ -192,6 +269,12 @@ root.addEventListener('click', (e) => {
   if (a === 'weight' || a === 'reps') {
     const b = e.target.closest('.ez-step__btn'); if (!b) return;
     return act({ type: 'step', field: a, dir: b === el.querySelectorAll('.ez-step__btn')[0] ? -1 : 1 });
+  }
+  if (a === 'hweight' || a === 'hreps') {
+    const b = e.target.closest('.ez-step__btn'), f = b && app.hd && app.hd.edit && findRow(app.hdSections, app.hd.edit.id);
+    if (!f) return;
+    app.hd.edit = stepEdit(app.hd.edit, f.row, a === 'hreps' ? 'reps' : 'weight', b === el.querySelectorAll('.ez-step__btn')[0] ? -1 : 1, (app.hdData && app.hdData.plates && app.hdData.plates.inventory) || []);
+    return render();
   }
   if (a === 'offset') {
     const b = e.target.closest('.ez-step__btn'); if (!b) return;
@@ -218,12 +301,13 @@ attachSwipe(root, {
 /* ---------- Android back ---------- */
 function onBack() {
   const w = app.w, c = w && w.cards[w.focus];
-  const r = routeBack({ dialog: app.dialog, sheet: app.pick ? app.pick.mode : null, sheetMore: !!(app.pick && app.pick.more && app.pick.mode === 'swap'), view: app.view, screen: w ? w.screen : 'cards', editing: !!(c && c.editing), navDepth: app.nav.length });
+  const r = routeBack({ dialog: app.dialog, sheet: app.pick ? app.pick.mode : null, sheetMore: !!(app.pick && app.pick.more && app.pick.mode === 'swap'), view: app.view, screen: w ? w.screen : 'cards', editing: !!(c && c.editing), navDepth: app.nav.length, hdEdit: !!(app.hd && app.hd.edit) });
   switch (r.type) {
     case 'closeDialog': app.dialog = null; return render();
     case 'closeSheet': app.pick = null; return render();
     case 'pickBack': app.pick = { ...app.pick, more: false }; return render();
     case 'cancelEdit': return act({ type: 'cancelEdit' });
+    case 'cancelHdEdit': app.hd.edit = null; return render();
     case 'ask': app.dialog = r.dialog; return render();
     case 'pop': return ACTIONS.popScreen();
     case 'tab': app.view = r.to; app.nav = []; return render();
@@ -237,6 +321,10 @@ const DIALOGS = {
   leaveWorkout: (sm) => ['Leave the workout?', `It stays in progress (${sm.done} of ${sm.sets} sets done${sm.skipped ? `, ${sm.skipped} skipped` : ''}). Today shows Resume.`, 'goHome', 'Go to Today', 'Keep going', false],
   end: (sm) => ['End the workout?', sm.sets - sm.done - sm.skipped > 0 ? `${sm.sets - sm.done - sm.skipped} sets not done will be marked skipped. The session still counts.` : 'All sets are logged.', 'end', 'End workout', 'Keep going', false],
   leaveComplete: () => ['Leave the summary?', 'Everything is saved on this phone. Done takes you to Today.', 'finishDone', 'Done', 'Stay on the summary', false],
+  deleteSession: () => {
+    const d = app.hdData, n = setCountOf(app.hdSections || []);
+    return ['Delete this session?', `${d ? dayLabel(d.started_at) + ' · Session ' + d.session_key + '. ' : ''}Its ${n} working sets leave History and training max proposals are worked out again without them. You can restore it from Recently deleted.`, 'deleteSession', 'Delete session', 'Keep session', true];
+  },
   exitApp: () => ['Close ezgym?', isActive(app.w) ? 'Your workout stays in progress and resumes next time.' : 'Nothing is in progress.', 'exitApp', 'Close', 'Stay', false],
 };
 function renderDialog() {
@@ -249,6 +337,7 @@ function renderToasts(c, t) {
   let h = '';
   const u = app.w && app.w.undo && t <= app.w.undo.until ? app.w.undo : null;
   if (u) h += `<div class="toast-wrap undo">${EZ.Toast({ text: u.text, action: 'Undo', size: 'slim', left: Math.max(0, (u.until - t) / 8000) })}</div>`;
+  else if (hundoShown()) h += `<div class="toast-wrap undo">${EZ.Toast({ text: app.hundo.text, action: 'Undo', size: 'slim', left: Math.max(0, (app.hundo.until - t) / HUNDO_MS) })}</div>`;
   else if (app.toast) h += `<div class="toast-wrap">${EZ.Toast({ text: app.toast.text, dismiss: false })}</div>`;
   return h;
 }
@@ -263,6 +352,8 @@ function render() {
   else if (app.view === 'complete' && app.w) body = renderComplete(app, c, t);
   else if (app.view === 'settings') body = renderSettings(app, c);
   else if (app.view === 'history') body = renderHistory(app, c);
+  else if (app.view === 'historyDetail') body = renderHistoryDetail(app, c);
+  else if (app.view === 'deleted') body = renderDeleted(app, c);
   else if (app.view === 'program') body = renderProgram(app, c);
   else body = renderToday(app, c, t);
   const sc = root.querySelector('.screen'), keep = sc ? sc.scrollTop : 0;
@@ -270,16 +361,20 @@ function render() {
   root.innerHTML = (app.bannerOn ? syncBanner(app.syncView, c) : '') + body + renderToasts(c, t) + renderDialog();
   const sc2 = root.querySelector('.screen'); if (sc2 && keep) sc2.scrollTop = keep;
   const pl2 = root.querySelector('.pk-list'); if (pl2 && pkeep) pl2.scrollTop = pkeep;
-  afterPicker(root);
+  afterPicker(root); afterHistory(root);
   root.dataset.view = app.view === 'workout' && !app.w ? 'today' : app.view;
   root.dataset.screen = inWorkout ? app.w.screen : '';
 }
 
 /* ---------- ticker: rest timer text and buzz, undo bar ---------- */
 function tick() {
+  const t = now();
+  if (app.hundo) {
+    if (t > app.hundo.until) { app.hundo = null; render(); }
+    else { const hb = root.querySelector('.ez-toast__time'); if (hb && !(app.w && app.w.undo)) hb.style.setProperty('--ez-left', Math.max(0, (app.hundo.until - t) / HUNDO_MS)); }
+  }
   const w = app.w;
   if (!w) return;
-  const t = now();
   if (w.undo && t > w.undo.until) { w.undo = null; act({ type: 'dismiss' }); return; }
   const bar = root.querySelector('.ez-toast__time');
   if (bar && w.undo) bar.style.setProperty('--ez-left', Math.max(0, (w.undo.until - t) / 8000));

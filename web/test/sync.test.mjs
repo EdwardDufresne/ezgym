@@ -164,3 +164,22 @@ test('Retry rejected re-queues parked events and they sync once the server accep
   await r.engine.retryRejected();
   assert.equal((await r.store.outbox()).length, 0);
 });
+
+test('accepted events stay in `sent` (for the screens overlay) until the refresh succeeds', async () => {
+  let fail = true, seen;
+  const store = createMemoryStore({ now: () => t0, newId: () => 'ev' + Math.random() });
+  const engine = createEngine({
+    store, random: () => 0.5, send: async (evs) => accept(evs),
+    onRefresh: async () => { seen = engine.getView().sent.length; if (fail) throw new Error('offline'); },
+    schedule: () => ({}), cancel: () => {}, onChange: () => {},
+  });
+  await store.commit({ events: drafts(2) });
+  await engine.flush();
+  assert.equal(seen, 2, 'overlay still present while the refresh runs');
+  assert.equal(engine.getView().entries.length, 0);
+  assert.equal(engine.getView().sent.length, 2, 'refresh failed: overlay kept');
+  fail = false;
+  await store.commit({ events: drafts(1) });
+  await engine.flush();
+  assert.equal(engine.getView().sent.length, 0, 'cleared after a successful refresh');
+});

@@ -6,11 +6,13 @@
 import { planBatch, classifyResponse, applyResults, applyBadBatch, nextRetryDelay, syncView, pendingOf, requeueRejected } from './logic/outbox.js';
 
 export function createEngine({ store, send, onRefresh, schedule = (fn, ms) => setTimeout(fn, ms), cancel = (t) => clearTimeout(t), random = Math.random, onChange = () => {} }) {
-  const st = { auth: false, offline: false, syncing: false, failures: 0, lastError: '', entries: [], single: false, warnings: [] };
+  const st = { auth: false, offline: false, syncing: false, failures: 0, lastError: '', entries: [], single: false, warnings: [], sent: [] };
   let inflight = null, timer = null, again = false;
 
   const view = () => syncView(st);
-  const emit = () => onChange({ ...view(), entries: st.entries, warnings: st.warnings, lastError: st.lastError });
+  // `sent`: accepted by the server but not yet refreshed from it. The screens keep laying these over the cached data so a
+  // correction or delete never flickers back to the old values between the ack and the refreshed GET.
+  const emit = () => onChange({ ...view(), entries: st.entries, sent: st.sent, warnings: st.warnings, lastError: st.lastError });
 
   async function reload() { st.entries = await store.outbox(); }
 
@@ -38,6 +40,7 @@ export function createEngine({ store, send, onRefresh, schedule = (fn, ms) => se
         }
         const r = applyResults(batch, json && json.results);
         await store.outboxApply(r);
+        for (const e of batch) if (r.removes.includes(e.n)) st.sent.push(e);
         st.warnings = st.warnings.concat(r.warnings);
         st.single = false;
         await reload();
@@ -47,7 +50,10 @@ export function createEngine({ store, send, onRefresh, schedule = (fn, ms) => se
     } finally {
       st.syncing = false; await reload(); emit();
     }
-    if (pendingOf(st.entries).length === 0 && !st.auth && onRefresh) { try { await onRefresh(); } catch { /* the cached state stays */ } }
+    if (pendingOf(st.entries).length === 0 && !st.auth) {
+      if (!onRefresh) { st.sent = []; emit(); }
+      else { try { await onRefresh(); st.sent = []; emit(); } catch { /* the cached state stays, and so does the overlay of what was sent */ } }
+    }
   }
 
   /** Single-flight: a call while a flush runs schedules exactly one more pass. */
@@ -61,7 +67,7 @@ export function createEngine({ store, send, onRefresh, schedule = (fn, ms) => se
     flush,
     kick() { return flush(); },
     async refreshView() { await reload(); emit(); },
-    getView: () => ({ ...view(), entries: st.entries, warnings: st.warnings, lastError: st.lastError }),
+    getView: () => ({ ...view(), entries: st.entries, sent: st.sent, warnings: st.warnings, lastError: st.lastError }),
     async retryRejected() {
       await reload();
       const r = requeueRejected(st.entries);

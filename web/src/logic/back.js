@@ -5,11 +5,12 @@
 //   ring          -> ask "Back to the cards?" (the lift is saved where it is)
 //   cards         -> ask "Leave the workout?" (to Today, the workout stays in progress)
 //   complete      -> ask
+//   history set being corrected -> cancel the correction (before the sub-screen pops)
 //   sub-screen    -> pop;  tab root -> Today;  only Today (the root) may close, after a confirm.
 
 /**
- * @param {{dialog: string|null, sheet: string|null, sheetMore: boolean, view: string, screen: string, editing: boolean, navDepth: number}} s
- * view: 'today' | 'history' | 'program' | 'workout' | 'complete' | 'settings'
+ * @param {{dialog: string|null, sheet: string|null, sheetMore: boolean, view: string, screen: string, editing: boolean, hdEdit?: boolean, navDepth: number}} s
+ * view: 'today' | 'history' | 'historyDetail' | 'deleted' | 'program' | 'workout' | 'complete' | 'settings'
  */
 export function routeBack(s) {
   if (s.dialog) return { type: 'closeDialog' };
@@ -19,6 +20,7 @@ export function routeBack(s) {
     return { type: 'ask', dialog: 'leaveWorkout' };
   }
   if (s.view === 'complete') return { type: 'ask', dialog: 'leaveComplete' };
+  if (s.view === 'historyDetail' && s.hdEdit) return { type: 'cancelHdEdit' };
   if (s.navDepth > 0) return { type: 'pop' };
   if (s.view !== 'today') return { type: 'tab', to: 'today' };
   return { type: 'ask', dialog: 'exitApp' };
