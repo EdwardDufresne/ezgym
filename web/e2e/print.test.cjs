@@ -111,23 +111,17 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       const wBefore = JSON.stringify(await kv(page, 'workout'));
       const outbox = () => page.evaluate(() => new Promise((resolve) => { const o = indexedDB.open('ezgym'); o.onsuccess = () => { const q = o.result.transaction('outbox').objectStore('outbox').getAll(); q.onsuccess = () => { o.result.close(); resolve(q.result.length); }; }; }));
       const nBefore = await outbox();
-      if (size === 'open') await page.locator('.abs [data-a="openPrint"]').first().click();
-      else { await page.goBack(); await until(async () => (await page.locator('[data-a="dlgOk"]').count()) > 0, 'leave dialog'); await page.locator('[data-a="dlgOk"][data-ok="goHome"]').click(); await until(async () => (await view()) === 'today', 'today mid-workout'); await page.locator('[data-a="openPrint"]').first().click(); }
+      {   // Print is not on the in-workout cards header (Today and History keep it): leave to Today, the workout stays active
+        await page.goBack(); await until(async () => (await page.locator('[data-a="dlgOk"]').count()) > 0, 'leave dialog'); await page.locator('[data-a="dlgOk"][data-ok="goHome"]').click(); await until(async () => (await view()) === 'today', 'today mid-workout'); await page.locator('[data-a="openPrint"]').first().click(); }
       await until(async () => (await view()) === 'print', 'print mid-workout');
       assert.match(await page.locator('[data-print-sheet] .pp-head p').first().innerText(), /in progress/);
       await shot('workout');
       assert.equal(JSON.stringify(await kv(page, 'workout')).replace(/"view":"[a-z]+"/, ''), wBefore.replace(/"view":"[a-z]+"/, ''), 'opening the sheet leaves the workout as it was');
       await page.goBack();
-      if (size === 'open') {
-        await until(async () => (await view()) === 'workout' && (await screen()) === 'cards', 'back on the cards');
-        assert.equal(JSON.stringify(await kv(page, 'workout')), wBefore, 'the workout is exactly as it was');
-        assert.equal(await outbox(), nBefore, 'no events were produced');
-      } else {
-        await until(async () => (await view()) === 'today', 'back on Today');
-        assert.equal(await outbox(), nBefore);
-        await page.locator('[data-a="resumeWorkout"]').first().click();
-        await until(async () => (await view()) === 'workout', 'resumed');
-      }
+      await until(async () => (await view()) === 'today', 'back on Today');
+      assert.equal(await outbox(), nBefore, 'no events were produced');
+      await page.locator('[data-a="resumeWorkout"]').first().click();
+      await until(async () => (await view()) === 'workout', 'resumed');
       assert.deepEqual(errors, []);
     } finally {
       await browser.close(); await rig.stop();

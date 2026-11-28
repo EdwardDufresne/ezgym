@@ -14,7 +14,7 @@
  * The VERSION line is stamped by `node web/tools/stamp.mjs` (a hash of the precached files); the node
  * tests fail if it is stale. Never edit it by hand.
  */
-const VERSION = '1.0.0+e6f718d2';
+const VERSION = '1.0.0+8c9f9993';
 const SHELL_CACHE = 'ezgym-shell-' + VERSION;
 const API_CACHE = 'ezgym-api-v1';
 const API_PATH = '/api/v2/';

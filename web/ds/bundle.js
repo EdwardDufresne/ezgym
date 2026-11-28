@@ -18,6 +18,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     skip: '<path d="M5 5l9 7-9 7z"/><path d="M18 5v14"/>',
+    'skip-all': '<path d="M2.5 6l7 6-7 6z"/><path d="M10.5 6l7 6-7 6z"/><path d="M21 5v14"/>',
     swap: '<path d="M4 8h15M15 4l4 4-4 4"/><path d="M20 16H5M9 12l-4 4 4 4"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>',
@@ -292,10 +293,11 @@
     }
     var lw = function (l) { return l.text.length * 8 + 1; };
     var autoH = Math.round(Math.min(150, W * 0.36)), minH = 56, H, lrows, srows, topPad;
+    var showLbl = p.labels !== false;   // false: no weight under each plate (the PlateList beside the graphic carries the numbers)
     var tries = p.height ? [[2, 3], [2, 2], [1, 2], [1, 1]] : [[2, 3]];
     for (var ti = 0; ti < tries.length; ti++) {
       srows = steps ? rows(marks, function () { return BADGE; }, tries[ti][0]) : 0;
-      lrows = rows(labels, lw, tries[ti][1]);
+      lrows = showLbl ? rows(labels, lw, tries[ti][1]) : 0;
       topPad = steps ? srows * SROW + 4 : 8;
       H = p.height ? Math.min(autoH, Math.round(p.height - topPad - 10 - lrows * LROW)) : autoH;
       if (H >= minH) break;
@@ -319,7 +321,7 @@
       out += '<rect class="' + cls('hb-fill', bump ? 'hb-body' : 'hb-' + d.fill, it.mode && 'is-' + it.mode) + '" x="' + it.x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + it.t.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + rx + '"/>';
       if (bump && it.mode !== 'remove') { var bw = Math.max(3, it.t * 0.4); out += '<rect class="hb-band hb-' + d.fill + '" x="' + (it.x + (it.t - bw) / 2).toFixed(1) + '" y="' + (y + h * 0.08).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (h * 0.84).toFixed(1) + '" rx="1.5"/>'; }
     });
-    labels.forEach(function (l) {
+    (showLbl ? labels : []).forEach(function (l) {
       var y = bottom + 18 + l.row * LROW;
       if (Math.abs(l.cx - l.x) > 2 || l.row) out += '<path class="hb-lead" d="M' + l.x.toFixed(1) + ' ' + (bottom + 2) + ' L' + l.cx.toFixed(1) + ' ' + (y - 14) + '"/>';
       out += '<text class="' + cls('hb-lbl', l.w && PLATES[l.w] && PLATES[l.w].d === 1 && !l.mode && 'hb-lbl--' + PLATES[l.w].fill, l.mode && 'is-' + l.mode) + '" x="' + l.cx.toFixed(1) + '" y="' + y + '" text-anchor="middle">' + l.text + '</text>';

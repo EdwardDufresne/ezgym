@@ -144,6 +144,13 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       const sec = (x) => { const [m, s] = x.split(':').map(Number); return m * 60 + s; };
       const t2 = await page.locator('.ez-timer__t').innerText();
       assert.ok(sec(t2) >= sec(t1) && sec(t2) - sec(t1) < 15, `timer continued ${t1} -> ${t2}`);
+      // the rest timer is a hero number on the cards too (and Print is not in the in-workout header)
+      await click('cards'); await until(async () => (await screen()) === 'cards', 'cards mid-rest');
+      const chip = page.locator('[data-cards-rest]').first();
+      assert.match((await chip.innerText()).replace(/\s+/g, ' '), /^(REST|Rest) \d:\d\d/i, 'rest shows on the cards header');
+      assert.ok(parseFloat(await chip.locator('b').evaluate((e) => getComputedStyle(e).fontSize)) >= 28, 'rest on the cards is num-md or larger');
+      assert.equal(await page.locator('[data-a="openPrint"]').count(), 0, 'no Print button while a workout runs');
+      await click('openCard'); await until(async () => (await screen()) === 'ring', 'ring after the cards check');
 
       // ---- offline mid-workout ----
       await ctx.setOffline(true);

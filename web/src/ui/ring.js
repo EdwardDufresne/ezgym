@@ -7,6 +7,8 @@ import { restView, mmss } from '../logic/rest.js';
 
 const EZ = () => window.EZ;
 const weightText = (step, weight) => (step.equipment === 'bodyweight' ? 'BW' : weight == null ? '—' : fmtW(weight));
+/** "50/hand" for a PowerBlock weight in a tight line (the bare number reads like a barbell load). */
+const handText = (step, weight) => weightText(step, weight) + (step.equipment === 'powerblock' && weight != null ? '/hand' : '');
 const unitOf = (step) => (step.equipment === 'powerblock' ? 'lb / hand' : 'lb');
 
 function centre(w, card, step, cover, now) {
@@ -14,7 +16,7 @@ function centre(w, card, step, cover, now) {
   if (card.done) return `<span class="caps muted">All sets logged</span><span class="label">Tap a dot to correct a set</span>`;
   const amrapLbl = step.amrap ? (step.amrapText || 'AMRAP') : '';
   if (rv && !card.editing) {
-    const nextLine = `<span class="caps muted">Next · ${esc(step.label)}</span><span class="ez-num ${cover ? 'num-sm' : 'num-md'}">${weightText(step, d.weight)} × ${d.reps}${step.amrap && d.reps === step.reps ? '+' : ''}</span>`;
+    const nextLine = `<span class="caps muted">Next · ${esc(step.label)}</span><span class="ez-num num-md" data-next-set>${handText(step, d.weight)} × ${d.reps}${step.amrap && d.reps === step.reps ? '+' : ''}</span>`;
     return EZ().TimerDisplay({ elapsed: mmss(rv.elapsed), target: mmss(rv.target), over: mmss(Math.max(0, rv.elapsed - rv.target)), state: rv.paused ? 'paused' : rv.over ? 'over' : 'resting' }) +
       (cover ? `<span class="wt-btn is-next" data-a="toggleWeight" role="button" aria-label="Change the next set's weight or reps" data-weight>${nextLine}<span class="wt-hint caps">${EZ().icon('plus', 14)} change</span></span>` : nextLine) +
       (amrapLbl ? `<span class="caps" style="color:var(--amrap)">${esc(amrapLbl)}</span>` : '');
@@ -27,14 +29,17 @@ function centre(w, card, step, cover, now) {
   return `<span class="caps" style="color:${card.editing ? 'var(--ink)' : step.amrap ? 'var(--amrap)' : 'var(--ink-3)'}">${esc(lbl)}</span>` +
     (cover ? `<span class="wt-btn" data-a="toggleWeight" role="button" aria-label="Change the weight" data-weight><span class="ez-num num-xl">${weightText(step, d.weight)}</span><span class="wt-hint caps">lb ±</span></span>` : `<span class="ez-num num-hero" data-weight>${weightText(step, d.weight)}</span>`) +
     `<span style="display:flex;align-items:baseline;gap:6px"><span class="meta muted">${step.equipment === 'bodyweight' ? '' : unitOf(step) + ' '}×</span><span class="ez-num ${cover ? 'num-md' : 'num-lg'}" style="color:${rc}">${reps}</span></span>` +
-    (step.amrap && !cover ? `<span class="caps" style="color:${missed ? 'var(--red)' : 'var(--amrap)'}">${missed ? 'missed' : 'beat ' + step.reps}</span>` : '') + rt;
+    (step.amrap ? `<span class="amrap-tgt" style="color:${missed ? 'var(--red)' : 'var(--amrap)'}"><span class="meta">${missed ? 'missed · min' : 'beat'}</span><span class="ez-num num-md" data-amrap-target>${step.reps}</span></span>` : '') + rt;
 }
 
 function repsStepper(step, d, size) {
-  return A('reps', EZ().Stepper({ kind: step.amrap ? 'amrap' : 'reps', size, value: d.reps, min: step.reps, target: step.reps, unit: step.repsMax ? `reps · ${step.reps}–${step.repsMax}` : 'reps', step: 1, label: 'Reps' }), ' data-field="reps"');
+  const range = step.repsMax ? `${step.reps}–${step.repsMax}` : '';
+  // cover: one short line ("10–12" or "reps"); open: "reps each arm · 10–12" for one-arm work. The AMRAP target ("beat 5") lives in the ring centre, so the pill reads "5+".
+  const unit = size === 'cover' ? range || 'reps' : step.perSide ? `reps each arm${range ? ' · ' + range : ''}` : range ? `reps · ${range}` : 'reps';
+  return A('reps', EZ().Stepper({ kind: step.amrap ? 'amrap' : 'reps', size, value: d.reps, min: step.reps, target: null, unit, step: 1, label: 'Reps' }), ' data-field="reps"');
 }
 function weightStepper(step, d) {
-  return A('weight', EZ().Stepper({ kind: 'weight', size: 'compact', value: weightText(step, d.weight), unit: unitOf(step) + (step.perSide ? ' · each side' : ''), step: step.stepW, label: 'Weight' }), ' data-field="weight"');
+  return A('weight', EZ().Stepper({ kind: 'weight', size: 'compact', value: weightText(step, d.weight), unit: unitOf(step), step: step.stepW, label: 'Weight' }), ' data-field="weight"');
 }
 
 /** The heaviest per-side load of this card's sets of the same equipment, so the plate scale stays put between sets. */
@@ -50,16 +55,18 @@ function platePanel(w, card, step, cover) {
   const d = card.draft;
   if (card.done) return '';
   const eq = step.equipment;
-  if (eq === 'bodyweight') return `<span class="caps muted">Bodyweight</span><span class="label">${esc(step.name)}</span>`;
+  if (eq === 'bodyweight') return `<span class="caps muted">Bodyweight</span><span class="label pn-name">${esc(step.name)}</span>`;
   if (eq === 'powerblock') {
-    if (d.weight == null || !EZ().PowerBlock) return `<span class="caps muted">PowerBlock</span><span class="label">${esc(step.name)}</span>${step.perSide ? '<span class="meta muted">one side at a time</span>' : ''}`;
-    return `<div style="--ez-pb-scale:${cover ? .7 : 1}">${EZ().PowerBlock({ weight: d.weight, caption: !cover })}</div>` + (cover ? `<span class="meta muted2">${esc(powerBlockWords(d.weight))}</span>` : '');
+    if (d.weight == null || !EZ().PowerBlock) return `<span class="caps muted">PowerBlock</span><span class="label pn-name">${esc(step.name)}</span>${step.perSide ? '<span class="meta muted">one side at a time</span>' : ''}`;
+    return (cover ? '' : '<span class="caps muted">PowerBlock · per hand</span>') + `<div class="pb-zone" style="--ez-pb-scale:${cover ? .7 : 1}">${EZ().PowerBlock({ weight: d.weight, caption: !cover })}</div>` + (cover ? `<span class="meta muted2">${esc(powerBlockWords(d.weight))}</span>` : '');
   }
   const plates = platesFor(w, step, d.weight);
   const cap = eq === 'pulley' ? 'Pulley · per side' : 'On the bar · per side';
-  if (cover) return `<span class="caps muted">${eq === 'pulley' ? 'Pulley · per side' : 'Per side'}</span><span class="${plates.length > 2 ? 'cv-plates' : ''}">${EZ().PlateList({ plates, size: plates.length > 2 ? null : 'lg', empty: eq === 'pulley' ? 'No plates' : 'Empty bar' })}</span>`;   // 3+ plates: compact chips, so all of them fit the 156 x 96 panel
+  const empty = eq === 'pulley' ? 'No plates' : 'Empty bar';
+  if (cover) return `<span class="caps muted">${eq === 'pulley' ? 'Pulley · per side' : 'Per side'}</span><span class="cv-plates${plates.length > 6 ? ' is-dense' : ''}">${EZ().PlateList({ plates, empty })}</span>`;   // a fixed 3-column grid of 48 x 32 pills, so five plates never leave an orphan on a second row
   return `<div style="display:flex;flex-direction:column;gap:2px;width:100%"><span class="caps muted">${cap}</span>` +
-    EZ().HalfBar({ plates, fitTo: fitPlates(card, step), variant: eq === 'pulley' ? 'pulley' : 'bar', width: 379, height: 152, caption: false }) + '</div>';
+    EZ().HalfBar({ plates, fitTo: fitPlates(card, step), variant: eq === 'pulley' ? 'pulley' : 'bar', width: 379, height: 100, caption: false, labels: false }) +
+    `<span class="rg-plates" data-plate-pills>${EZ().PlateList({ plates, size: 'lg', empty })}</span></div>`;
 }
 
 /** Six fixed slots, always in the same place; dimmed when they do not apply, never moved. */
@@ -70,7 +77,7 @@ function actions(w, card, step, cover) {
   return [
     paused ? IB('resume', 'play', 'Resume', true, { active: true }) : IB('pause', 'pause', 'Pause', !!w.rest),
     IB('skip', 'skip', 'Skip', !done && !ed && !step.aux),
-    IB('skipWarmups', 'skip', 'Skip warm-ups', warmLeft),
+    IB('skipWarmups', 'skip-all', 'Skip warm-ups', warmLeft),
     IB('addSet', 'plus', '+ Set', !ed),
     IB('deleteAux', 'close', 'Delete set', !done && !!step.aux, { tone: 'red' }),
     IB('openSwap', 'swap', 'Swap', !done && !!step.accessory),
@@ -93,7 +100,7 @@ export function renderRing(app, cover, now) {
     h += `<div class="abs" style="left:16px;top:76px;width:379px;height:379px">${rg}${syncPill(app.syncView)}<div class="abs" style="inset:21%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center">${centre(w, card, step, false, now)}</div></div>`;
     h += `<div class="abs" style="left:16px;right:16px;top:467px;display:flex;flex-direction:column;gap:8px">${card.done ? '' : (bw ? '' : weightStepper(step, card.draft)) + repsStepper(step, card.draft, 'compact')}</div>`;
     h += `<div class="abs" style="left:16px;right:16px;top:${bw ? 540 : 600}px;bottom:174px;display:flex;align-items:center;min-height:0;overflow:hidden">${platePanel(w, card, step, false)}</div>`;
-    h += `<div class="abs acts" style="left:8px;right:8px;bottom:100px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;align-items:start">${actions(w, card, step, false).join('')}</div>`;
+    h += `<div class="abs acts" style="left:8px;right:8px;bottom:100px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:start">${actions(w, card, step, false).join('')}</div>`;
     h += `<div class="abs" style="left:16px;right:16px;bottom:24px;display:flex;gap:12px">` +
       A('back', EZ().Button({ label: 'Back', icon: 'back', variant: 'secondary', size: 'lg' }), card.cur === 0 && !card.done ? ' class="dis"' : '') +
       (card.done ? A('cards', EZ().Button({ label: 'Back to cards', icon: 'check', variant: 'primary', size: 'lg', block: true }), ' style="flex:1;display:flex"')

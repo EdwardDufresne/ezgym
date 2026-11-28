@@ -483,3 +483,34 @@ test('discard: the cached next session goes back to the discarded workout\'s own
   // without the reset, the guard would have blocked Start
   assert.equal(nextIsStale(d.cache, rx.seq), true);
 });
+
+test('an AMRAP set sent as kind "amrap" is a work set with amrap=true: labels run Set 1-3, Top set and results include it', async () => {
+  const rx2 = JSON.parse(JSON.stringify(rx));
+  const sq = rx2.lifts[0];
+  const a = sq.sets.find((s) => s.slot === 'squat:work:3');
+  Object.assign(a, { slot: 'squat:amrap:1', kind: 'amrap', n: 1, amrap: true, label: null });
+  const { w } = startWorkout(rx2, { sessionId: 'S9', now: T0 });
+  const works = card(w, 'squat').steps.filter((s) => s.sec === 'work');
+  assert.deepEqual(works.map((s) => s.label), ['Set 1', 'Set 2', 'Set 3']);
+  assert.deepEqual(works.map((s) => s.kind), ['work', 'work', 'work']);
+  assert.equal(works[2].amrap, true); assert.equal(works[2].ringKind, 'amrap'); assert.equal(works[2].slot, 'squat:amrap:1');
+  const { cardFacts } = await import('../src/ui/cards.js');
+  assert.match(cardFacts(card(w, 'squat'), {}).top, /205 × 5\+/);
+  const { liftResults } = await import('../src/logic/results.js');
+  const lr = liftResults(w, []).find((x) => x.lift === 'squat');
+  assert.equal(lr.amrap, true);
+});
+
+test('cards: the glance line keeps the per-hand unit ("50/hand × 10" tight, "LB / HAND" under "50 × 10"); a long accessory name stays off the ring arc', async () => {
+  const { nextLine } = await import('../src/ui/cards.js');
+  const { w } = fresh();
+  const lat = card(w, 'lateral_raise');
+  lat.draft = { weight: 50, reps: 10 };
+  const n = nextLine(lat);
+  assert.equal(n.short, '50 × 15'); assert.equal(n.tight, '50/hand × 15'); assert.equal(n.unit, 'lb / hand'); assert.match(n.text, /50 lb \/ hand × 15/);
+  const sq = nextLine(card(w, 'squat'));
+  assert.equal(sq.unit, null); assert.equal(sq.tight, '45 × 5');
+  const lg = card(w, 'lateral_raise'); lg.steps.forEach((s) => { s.group = 'SEATED LEANING LATERAL RAISE, SLOW NEGATIVES'; });
+  assert.ok(ringFor(w, lg).every((d) => d.group === ''), 'a group name over 20 characters is left off the arc');
+  assert.ok(ringFor(w, card(w, 'squat')).some((d) => d.group === 'WARM-UP'));
+});

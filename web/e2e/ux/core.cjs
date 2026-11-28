@@ -135,6 +135,8 @@ function measureInPage({ cover, band }) {
     for (const n of centre.querySelectorAll('.ez-num')) if (!n.closest('.ez-timer') && n !== tm) addNum('next-set', n);
   }
   for (const n of document.querySelectorAll('.ez-card .ez-num')) addNum('card', n);
+  addNum('amrap-target', document.querySelector('[data-amrap-target]'));       // "beat N" in the ring centre (open and cover)
+  addNum('cards-rest', document.querySelector('[data-cards-rest] b'));          // the rest timer on the cards header (open chip, cover line)
   for (const n of document.querySelectorAll('.cp-res .ez-num.num-lg, .cp-res .ez-num.num-md')) addNum('result', n);
 
   /* ---- text contrast: every visible text node, colour vs the background it really sits on */
@@ -193,8 +195,8 @@ async function measure(page, size) {
 /* ------------------------------------------------------------------------------------------------ the floors */
 /** The thresholds (see ux-floors.test.cjs for how they were chosen). Font floors in rendered CSS px, per size. */
 const FONT_FLOOR = {
-  open: { weight: 40, reps: 28, rest: 40, 'next-set': 28, card: 28, result: 28 },
-  cover: { weight: 40, reps: 28, rest: 40, 'next-set': 28, card: 28, result: 28 },
+  open: { weight: 40, reps: 28, rest: 40, 'next-set': 28, card: 28, result: 28, 'amrap-target': 28, 'cards-rest': 28 },
+  cover: { weight: 40, reps: 28, rest: 40, 'next-set': 28, card: 28, result: 28, 'amrap-target': 28, 'cards-rest': 28 },
 };
 const CONTRAST_FLOOR = 4.5;
 

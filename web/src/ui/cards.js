@@ -1,6 +1,6 @@
 // The lift cards: a swipeable deck, one card per lift (design A: the mini ring), then the Add accessory card.
 import { A, esc, fmtW, syncPill } from './common.js';
-import { ringFor, summary, isWarm } from '../logic/session.js';
+import { ringFor, summary, isWarm, shortName } from '../logic/session.js';
 import { powerBlockWords } from '../logic/plates.js';
 import { untrainedSlots } from '../logic/catalog.js';
 import { restView, mmss } from '../logic/rest.js';
@@ -42,8 +42,11 @@ export function nextLine(card) {
   if (card.done) return null;
   const s = card.steps[card.cur], started = Object.keys(card.log).length > 0;
   const w = card.draft && card.draft.weight != null ? card.draft.weight : s.weight;
-  const text = (s.equipment === 'bodyweight' ? 'Bodyweight' : w == null ? '—' : fmtW(w) + (s.equipment === 'powerblock' ? ' lb / hand' : '')) + ' × ' + s.reps + (s.amrap ? '+' : '');
-  return { label: (started ? 'Next set · ' : 'First set · ') + s.label, text, plates: s.accessory ? null : s.plates, pb: s.equipment === 'powerblock' && w != null ? powerBlockWords(w) : null };
+  const reps = ' × ' + s.reps + (s.amrap ? '+' : ''), hand = s.equipment === 'powerblock' && w != null;
+  const text = (s.equipment === 'bodyweight' ? 'Bodyweight' : w == null ? '—' : fmtW(w) + (s.equipment === 'powerblock' ? ' lb / hand' : '')) + reps;
+  // short: the glance form for the mini ring ("50 × 10"; the unit goes on its own caps line); tight: the cover form that keeps "/hand"
+  const short = (s.equipment === 'bodyweight' ? 'BW' : w == null ? '—' : fmtW(w)) + reps, tight = (s.equipment === 'bodyweight' ? 'BW' : w == null ? '—' : fmtW(w) + (hand ? '/hand' : '')) + reps;
+  return { short, tight, unit: hand ? 'lb / hand' : null, label: (started ? 'Next set · ' : 'First set · ') + s.label, text, plates: s.accessory ? null : s.plates, pb: s.equipment === 'powerblock' && w != null ? powerBlockWords(w) : null };
 }
 
 function cardHtml(w, card, cover, last) {
@@ -53,12 +56,14 @@ function cardHtml(w, card, cover, last) {
   const nl = nextLine(card);
   const nextLab = nl ? nl.label.split(' · ')[0] : '';
   const resClr = p.done && p.resultTone === 'green' ? 'var(--green)' : 'var(--ink)';
-  const nextText = nl ? (cover ? nl.text.replace(' lb / hand', ' lb').replace('Bodyweight', 'BW') : nl.text) : '—';
-  const big = `<div class="caps muted">${p.done ? 'Today' : nextLab}</div><div class="ez-num ${cover ? 'num-md' : 'num-lg'}" style="color:${resClr};white-space:nowrap">${p.done ? esc(p.result) : esc(nextText)}</div>`;
+  const nextText = nl ? (cover ? nl.tight : nl.short) : '—';
+  const bigText = p.done ? p.result : nextText;
+  const bigSize = cover || bigText.length > 9 ? 'num-md' : 'num-lg';   // 28 px once the string would touch the ring's markers
+  const big = `<div class="caps muted">${p.done ? 'Today' : nextLab}</div><div class="ez-num ${bigSize}" style="color:${resClr};white-space:nowrap">${esc(bigText)}</div>` + (!cover && !p.done && nl && nl.unit ? `<div class="caps muted">${nl.unit}</div>` : '');
   const topAm = p.topAmrap ? ' is-amrap' : '';
   if (cover) {
     return `<article class="${cls}">${head}<div style="display:flex;align-items:center;gap:12px;flex:1;min-height:0"><div style="width:172px;flex:none">${EZ().SetRing({ sets: p.sets, id: 'c' + card.key, labels: false })}</div>` +
-      `<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div>${big}</div><div style="display:flex;flex-direction:column;gap:6px"><div><div class="caps muted" style="white-space:nowrap">Top set</div><div class="ez-num num-sm${topAm}" style="white-space:nowrap">${esc(p.top)}</div></div></div></div></div></article>`;
+      `<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div>${big}</div><div style="display:flex;flex-direction:column;gap:6px"><div><div class="caps muted" style="white-space:nowrap">Top set</div><div class="ez-num num-md${topAm}" style="white-space:nowrap">${esc(p.top)}</div></div></div></div></div></article>`;
   }
   const facts = `<dl class="ez-card__facts"><div><dt class="caps">Top set</dt><dd class="ez-num num-md${topAm}">${esc(p.top)}</dd></div><div><dt class="caps">${p.done ? 'Today' : 'Last time'}</dt><dd class="ez-num num-md${p.done && p.resultTone ? ' is-' + p.resultTone : ''}">${esc(p.done ? p.result : p.last)}</dd></div></dl>`;
   return `<article class="${cls}">${head}<div class="ring-wrap">${EZ().SetRing({ sets: p.sets, id: 'c' + card.key, labels: false, centre: `<div style="display:flex;flex-direction:column;align-items:center;gap:4px">${big}</div>` })}</div>${facts}</article>`;
@@ -71,14 +76,17 @@ export function renderCards(app, cover, now) {
   const dots = `<div style="display:flex;gap:10px;justify-content:center" aria-hidden="true">${w.cards.concat([0]).map((_, i) => `<span style="width:${i === w.focus ? 24 : 8}px;height:8px;border-radius:999px;background:${i === w.focus ? 'var(--ink)' : 'var(--line-strong)'}"></span>`).join('')}</div>`;
   const F = w.focus < n ? w.cards[w.focus] : null, nl = F ? nextLine(F) : null;
   const started = F && Object.keys(F.log).length > 0;
-  const primary = !F ? 'Add accessory' : F.done ? 'Open ' + F.name : started ? 'Continue ' + F.name : 'Start ' + F.name;
-  const block = w.rx.block ? `${w.rx.block.name}, week ${w.rx.block.wave_number}` : '';
+  const cta = F ? (F.accessory ? shortName(F.name).toLowerCase() : F.name) : '';   // "Start lateral raise": one line, never a paragraph
+  const primary = !F ? 'Add accessory' : F.done ? 'Open ' + cta : started ? 'Continue ' + cta : 'Start ' + cta;
+  const block = w.rx.block ? `${w.rx.block.name} wk ${w.rx.block.wave_number}` : '';
   const rv = restView(w.rest, now);
-  const restLine = rv ? `<span class="meta cards-rest ${rv.over ? 'is-over' : ''}" data-cards-rest>Rest <b class="ez-num">${mmss(rv.elapsed)}</b>${rv.paused ? ' · paused' : ''}</span>` : '';
+  // the rest timer is one of the three hero numbers: a chip on the open header, the header line itself on the cover. [data-cards-rest] b is ticked by main.js.
+  const restChip = rv ? `<div class="cards-rest ${rv.over ? 'is-over' : ''}" data-cards-rest><span class="caps">${rv.paused ? 'Paused' : 'Rest'}</span><span class="cards-rest__t"><b class="ez-num num-md">${mmss(rv.elapsed)}</b><span class="meta">/ ${mmss(rv.target)}</span></span></div>` : '';
+  const restCover = rv ? `<span class="cards-rest ${rv.over ? 'is-over' : ''}" data-cards-rest><span class="meta">${rv.paused ? 'Paused' : 'Rest'}</span> <b class="ez-num num-md">${mmss(rv.elapsed)}</b></span>` : '';
   let h = '';
   if (!cover) {
-    h += `<header class="abs" style="left:16px;right:16px;top:16px;display:flex;align-items:center;gap:12px"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><h1 class="title" style="margin:0">${esc(w.title)}</h1>` +
-      `<span class="meta muted">${esc(block)} · ${sm.done} of ${sm.sets} sets${sm.skipped ? ` · ${sm.skipped} skipped` : ''}</span>${restLine}</div>${A('openPrint', EZ().Button({ label: 'Print', variant: 'ghost' }))}${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</header>`;
+    h += `<header class="abs cards-head" style="left:16px;right:16px;top:12px;height:72px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><h1 class="title" style="margin:0">${esc(w.title)}</h1>` +
+      `<span class="meta muted cards-sub">${esc(block)}${block ? ' · ' : ''}${sm.done}/${sm.sets}${sm.skipped ? ` · ${sm.skipped} skipped` : ''}</span></div>${restChip}${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</header>`;
     h += syncPill(app.syncView).replace('class="sync-pill', 'class="sync-pill cards-pill');
     h += `<div class="abs deck" data-swipe="deck" style="top:100px;left:0;right:0;height:540px"><div class="track" data-swipe-track data-x="${x}" style="transform:translateX(${x}px)">${cards}</div></div>`;
     h += `<nav class="abs" style="left:16px;right:16px;top:656px;display:flex;align-items:center;justify-content:space-between">${A('prev', EZ().Button({ label: '', icon: 'back', variant: 'secondary' }), w.focus === 0 ? ' class="dis"' : '')}${dots}${A('next', EZ().Button({ label: '', icon: 'next', variant: 'secondary' }), w.focus === n ? ' class="dis"' : '')}</nav>`;
@@ -88,12 +96,12 @@ export function renderCards(app, cover, now) {
     h += `<div class="abs" style="left:16px;right:16px;bottom:24px">${A('openCard', EZ().Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', size: 'lg', block: true }))}</div>`;
   } else {
     h += `<header class="abs" style="left:12px;right:16px;top:8px;display:flex;align-items:center;gap:12px"><div class="endc">${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</div>` +
-      `<div style="flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="heading">${esc(w.title)} · ${sm.done}/${sm.sets}</span>${dots}</div></header>`;
+      `<div style="flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:6px">${restCover || `<span class="heading">${esc(w.title)} · ${sm.done}/${sm.sets}</span>`}${dots}</div></header>`;
     h += syncPill(app.syncView).replace('class="sync-pill', 'class="sync-pill cards-pill');
     h += `<div class="abs deck" data-swipe="deck" style="top:88px;left:0;right:0;height:240px"><div class="track" data-swipe-track data-x="${x}" style="transform:translateX(${x}px)">${cards}</div>` +
-      `<div class="abs arrow" style="left:2px;top:60px">${A('prev', EZ().Button({ label: '', icon: 'back', variant: 'secondary' }), w.focus === 0 ? ' class="dis"' : '')}</div>` +
-      `<div class="abs arrow" style="right:2px;top:60px">${A('next', EZ().Button({ label: '', icon: 'next', variant: 'secondary' }), w.focus === n ? ' class="dis"' : '')}</div></div>`;
-    h += `<div class="abs cvbtn" style="left:86px;width:308px;top:334px">${A('openCard', EZ().Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', block: true }))}</div>`;
+      `<div class="abs arrow is-l">${A('prev', EZ().Button({ label: '', icon: 'back', variant: 'secondary' }), w.focus === 0 ? ' class="dis"' : '')}</div>` +
+      `<div class="abs arrow is-r">${A('next', EZ().Button({ label: '', icon: 'next', variant: 'secondary' }), w.focus === n ? ' class="dis"' : '')}</div></div>`;
+    h += `<div class="abs cvbtn" style="left:66px;width:${W}px;top:334px">${A('openCard', EZ().Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', block: true }))}</div>`;
   }
   return h;
 }

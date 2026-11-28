@@ -41,8 +41,8 @@ const catalogRow = (catalog, name) => (catalog || []).find((o) => o.name === nam
 const equipmentOf = (acc, catalog) => acc.equipment || (catalogRow(catalog, acc.name) || {}).equipment || 'bodyweight';
 
 function liftStep(lift, set) {
-  const kind = set.kind;
-  const amrap = !!(set.amrap || (set.label && set.label.kind === 'amrap'));   // week-1 calibration sets are AMRAP @ 2 RIR with amrap=false
+  const amrap = !!(set.amrap || set.kind === 'amrap' || (set.label && set.label.kind === 'amrap'));
+  const kind = set.kind === 'amrap' ? 'work' : set.kind;   // an AMRAP set is a work set with amrap=true, so labels, Top set and PR ranking see it   // week-1 calibration sets are AMRAP @ 2 RIR with amrap=false
   const ringKind = kind === 'supplemental' ? 'fsl' : kind === 'work' && amrap ? 'amrap' : kind;
   return {
     id: set.slot, slot: set.slot, aux: false, auxId: null, accessory: false, accKey: null,
@@ -95,6 +95,8 @@ export function buildCards(rx, { catalog = [], accW = {} } = {}) {
       if (supp[k]) steps.push(supp[k]);
       for (const a of partners) if (a.slots[k]) steps.push(accStep(a, k, catalog, supp[k] ? 'supplemental' : null, accW));
     }
+    let workN = 0;
+    for (const s of steps) if (s.kind === 'work') s.n = ++workN;   // the server's AMRAP set restarts n at 1; the labels run Set 1, 2, 3
     cards.push(newCard({ key: lift.lift, name: lift.name, accessory: false, main: true, steps }));
   }
   for (const a of rx.accessories || []) {
@@ -483,7 +485,7 @@ export function ringFor(w, card) {
   return card.steps.map((s, i) => {
     const lg = card.log[s.id];
     const state = i === card.cur && !card.done ? 'current' : lg ? (lg.status === 'skipped' ? 'skipped' : lg.status === 'missed' ? 'missed' : 'done') : 'todo';
-    return { kind: s.ringKind, group: s.group, weight: s.weight || 45, state };
+    return { kind: s.ringKind, group: s.group && s.group.length > 20 ? '' : s.group, weight: s.weight || 45, state };   // a long accessory name stays off the arc (the ring already says which set)
   });
 }
 

@@ -11,7 +11,7 @@ The vector half-bar: one sleeve of the bar with its plates, heaviest innermost, 
 - `fitTo` – the heaviest per-side load of the lift. Plate thickness is scaled so that load fills the sleeve, so the scale stays put from set to set.
 - `height` – optional px budget for the whole SVG (step row + plates + label rows). Plates take what the rows leave. If that falls under 56 px the rows are cut back first (4 attempts: 2 step rows and 3 label rows, then 2/2, 1/2, 1/1), items sliding sideways instead, before the plates shrink further (floor 36 px). Without `height` the plates are `min(150, 0.36 × width)` tall.
 - `variant: 'pulley'` draws the pulley carriage instead of the bar and starts at 0 lb.
-- `steps: false` hides the numbers; `caption: false` drops the figcaption (total lb).
+- `steps: false` hides the numbers; `caption: false` drops the figcaption (total lb). `labels: false` drops the weight under each plate and the space it takes, for when a PlateList sits beside the graphic.
 
 ## Rows
 
