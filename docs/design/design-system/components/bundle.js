@@ -259,7 +259,7 @@
     var x = x0;
     plates.forEach(function (w, i) {
       var t = thick(w), mode = isNew[i] ? 'add' : '';
-      items.push({ w: w, x: x, t: t, mode: mode }); labels.push({ x: x + t / 2, text: fmtW(w), mode: mode });
+      items.push({ w: w, x: x, t: t, mode: mode }); labels.push({ x: x + t / 2, text: fmtW(w), w: w, mode: mode });
       if (mode) marks.push({ x: x + t / 2, w: w, kind: 'add' });
       x += t + GAP;
     });
@@ -268,7 +268,7 @@
       remove.forEach(function (w, i) {
         var t = thick(w), slot = Math.max(gslot, t + 4), sx = gx + (slot - t) / 2;
         var it = { w: w, x: sx, t: t, mode: 'remove' }; gItems.push(it);
-        gLabels.push({ x: sx + t / 2, text: fmtW(w), mode: 'remove' });
+        gLabels.push({ x: sx + t / 2, text: fmtW(w), w: w, mode: 'remove' });
         gMarks.push({ x: sx + t / 2, kind: 'remove', n: remove.length - i });
         gx += slot;
       });
@@ -314,12 +314,15 @@
     if (remove.length) out += '<path class="hb-off" d="M' + (sleeveEnd + 4) + ' ' + cy + ' h12 m-5 -5 l5 5 -5 5"/>';
     items.forEach(function (it) {
       var d = PLATES[it.w] || PLATES[5], h = H * d.d, y = cy - h / 2;
-      out += '<rect class="' + cls('hb-fill hb-' + d.fill, it.mode && 'is-' + it.mode) + '" x="' + it.x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + it.t.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + (d.d === 1 ? 3 : 2) + '"/>';
+      // a bumper is a black disc; its weight shows as the colour of the lettering, so the side view carries a coloured band down the face
+      var bump = d.d === 1, rx = d.d === 1 ? 3 : 2;
+      out += '<rect class="' + cls('hb-fill', bump ? 'hb-body' : 'hb-' + d.fill, it.mode && 'is-' + it.mode) + '" x="' + it.x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + it.t.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + rx + '"/>';
+      if (bump && it.mode !== 'remove') { var bw = Math.max(3, it.t * 0.4); out += '<rect class="hb-band hb-' + d.fill + '" x="' + (it.x + (it.t - bw) / 2).toFixed(1) + '" y="' + (y + h * 0.08).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (h * 0.84).toFixed(1) + '" rx="1.5"/>'; }
     });
     labels.forEach(function (l) {
       var y = bottom + 18 + l.row * LROW;
       if (Math.abs(l.cx - l.x) > 2 || l.row) out += '<path class="hb-lead" d="M' + l.x.toFixed(1) + ' ' + (bottom + 2) + ' L' + l.cx.toFixed(1) + ' ' + (y - 14) + '"/>';
-      out += '<text class="' + cls('hb-lbl', l.mode && 'is-' + l.mode) + '" x="' + l.cx.toFixed(1) + '" y="' + y + '" text-anchor="middle">' + l.text + '</text>';
+      out += '<text class="' + cls('hb-lbl', l.w && PLATES[l.w] && PLATES[l.w].d === 1 && !l.mode && 'hb-lbl--' + PLATES[l.w].fill, l.mode && 'is-' + l.mode) + '" x="' + l.cx.toFixed(1) + '" y="' + y + '" text-anchor="middle">' + l.text + '</text>';
       if (l.mode === 'remove') out += '<line class="hb-strike" x1="' + (l.cx - lw(l) / 2 + 3).toFixed(1) + '" y1="' + (y - 5) + '" x2="' + (l.cx + lw(l) / 2 - 3).toFixed(1) + '" y2="' + (y - 5) + '"/>';
     });
     if (steps) marks.forEach(function (m) {
