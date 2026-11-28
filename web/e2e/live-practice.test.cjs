@@ -172,11 +172,12 @@ async function playSession(browser, size, vp, issues, log) {
           const inZone = r.left >= 11.5 && r.right <= 206.5;
           if (!inZone || !el.closest('.band')) out.push(`${name}: in the camera band at x ${Math.round(r.left)}-${Math.round(r.right)} y ${Math.round(r.top)}-${Math.round(r.bottom)}`);
         }
-        if (!el.closest('.dis') && !el.closest('.ez-ring') && !el.closest('.ez-tab') && !el.closest('nav') && !el.classList.contains('ez-tab')) boxes.push({ name, r: { l: r.left, t: r.top, rr: r.right, b: r.bottom } });
+        if (!el.closest('.dis') && !el.closest('.ez-ring') && !el.closest('.ez-tab') && !el.closest('nav') && !el.classList.contains('ez-tab')) boxes.push({ name, toast: !!el.closest('.ez-toast'), r: { l: r.left, t: r.top, rr: r.right, b: r.bottom } });
       }
       for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
         const a = boxes[i].r, b = boxes[j].r, w = Math.min(a.rr, b.rr) - Math.max(a.l, b.l), h = Math.min(a.b, b.b) - Math.max(a.t, b.t);
-        if (w > 3 && h > 3) out.push(`overlap: ${boxes[i].name} x ${boxes[j].name} (${Math.round(w)}x${Math.round(h)})`);
+        // an undo strip sits over the header for its 8 s by design: only controls on the same layer must not overlap
+        if (w > 3 && h > 3 && boxes[i].toast === boxes[j].toast) out.push(`overlap: ${boxes[i].name} x ${boxes[j].name} (${Math.round(w)}x${Math.round(h)})`);
       }
       // clipped text: a leaf element whose content is wider/taller than its box and is clipped
       for (const el of document.querySelectorAll('#app *')) {
@@ -522,7 +523,7 @@ async function playSession(browser, size, vp, issues, log) {
   // the last squat set opens the bench ring in place, the rest timer carrying on and naming the lift; the deck is one tap on Cards
   await until(async () => (await screen()) === 'ring' && (await wk()).focus === 1, 'bench ring after squat');
   await sleep(400);
-  ck(/NEXT · BENCH PRESS ·/i.test(await page.locator('#app').innerText()), `${size} the rest line names the next lift`);
+  ck(/NEXT · (EMPTY BAR|WARM-UP 1)\s*BENCH PRESS/i.test(await page.locator('#app').innerText()), `${size} the rest line names the next lift`);
   ck(!!(await restNow()), `${size} the rest timer carries on into the bench ring`);
   await shot('ring-bench-after-squat'); await audit('bench ring right after squat');
   await act('cards'); await until(async () => (await screen()) === 'cards', 'cards after squat');
@@ -735,7 +736,7 @@ async function playSession(browser, size, vp, issues, log) {
     ck(/Squat/.test(t) && /Bench/i.test(t), `${size} Complete lists squat and bench results`);
     ck(/205 × 9/.test(t), `${size} Complete shows the squat top set 205 × 9`);
     ck(/152\.5 × 7/.test(t), `${size} Complete shows the bench top set 152.5 × 7`);
-    ck(/proposals? to review/i.test(t), `${size} Complete folds the server's proposals into one line once synced`);
+    ck(/proposals? · review on Today/i.test(t), `${size} Complete folds the server's proposals into one line once synced`);
   }
   // Android back on Complete asks, Stay
   await page.evaluate(() => history.back()); await sleep(300);
@@ -827,7 +828,8 @@ async function playSession(browser, size, vp, issues, log) {
   const bExp = Math.round((152.5 * (1 + 9 / 30) * 0.85) / 2.5) * 2.5;
   ck(tmOf(bnP) === bExp, `${size} bench calibration (152.5 x 7) -> ${bExp}, server proposes ${tmOf(bnP)}`);
   // events of this session
-  const all = (await getJson('events?limit=500')).events;
+  const all = [];   // page through the whole log: a practice server keeps every earlier run, so one page can stop short of this one
+  for (let cur = 0; ;) { const pg = await getJson(`events?after=${cur}&limit=1000`); all.push(...pg.events); if (pg.events.length < 1000) break; cur = pg.cursor; }
   const mine = all.filter((e) => e.session_id === sid);
   const count = (t) => mine.filter((e) => e.type === t).length;
   for (const t of Object.keys(ev)) ck(count(t) === ev[t], `${size} event ${t}: server ${count(t)} vs expected ${ev[t]}`);
