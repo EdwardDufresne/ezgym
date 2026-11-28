@@ -254,12 +254,16 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       assert.match(today, /done for today/i); assert.match(today, /Session B/);
       assert.ok(await page.locator('[data-a="start"]').first().isVisible(), 'Start stays visible');
       if (size === 'cover') {
-        assert.match(today, /Review 2 proposals/); assert.equal(await page.locator('[data-review]').count(), 0, 'collapsed on the cover');
+        // the review row sits in the first view, with its title and values, above the tab strip
         const sb = await page.locator('[data-a="start"]').first().boundingBox(); assert.ok(sb.y + sb.height <= 337, 'Start above the tab strip');
-        await click('reviewOpen'); await page.waitForTimeout(200); await shot('22b-today-review-open');
-      } else assert.match(today, /training max/i);
+        const rb = await page.locator('[data-review]').first().boundingBox(); assert.ok(rb.y + rb.height <= 337, 'the review row is above the tab strip');
+        assert.match(today, /2 left/);
+      }
+      assert.match(today, /training max/i);
       const lab = await page.locator('[data-review]').first().innerText();
-      assert.match(lab, /Accept/); assert.match(lab, /Hold/);
+      assert.match(lab, /training max/i);
+      assert.equal(await page.locator('[data-a="reviewYes"]').first().getAttribute('aria-label') !== null, true);
+      assert.match(await page.locator('[data-a="reviewNo"]').first().getAttribute('aria-label'), /^Hold /);
 
       // ---- review: Accept squat, Hold bench; they reach the server and the rows go ----
       await page.locator('[data-a="reviewYes"]').first().click();

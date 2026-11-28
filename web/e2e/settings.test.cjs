@@ -95,6 +95,10 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       for (const id of ['sync', 'feedback', 'rest', 'plates', 'incs', 'accs', 'program', 'data', 'app']) assert.equal(await page.locator(`[data-sec="${id}"]`).count(), 1, `section ${id}`);
       assert.equal(await page.locator('a[href="api/v2/export"]').count(), 1, 'JSON export link kept');
       assert.equal(await page.locator('a[href="api/v2/export.csv"]').count(), 1, 'CSV export link kept');
+      for (const href of ['api/v2/export', 'api/v2/export.csv']) {            // plain anchors are outside the audit's selector, so check them here
+        const bb = await page.locator(`a[href="${href}"]`).boundingBox();
+        assert.ok(Math.min(bb.width, bb.height) >= (size === 'cover' ? 72 : 48) - 0.5, `${href} is a full-size tap target (${Math.round(bb.width)}x${Math.round(bb.height)})`);
+      }
 
       // ---- rest targets (15 s steps, m:ss): squat work 3:30 -> 3:45; a lift without an override starts from the global 3:00 ----
       assert.equal(await val('rest:squat:work'), '3:30');

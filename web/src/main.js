@@ -29,7 +29,7 @@ import { applySettings, overlayPending, restRows, restChange, stepRest, plateCha
 const root = document.getElementById('app');
 const EZ = window.EZ;
 const app = {
-  view: 'today', nav: [], dialog: null, toast: null, adjustWeight: false, pick: null, sheet: null, pendingProgram: null, reviewMore: false, reviewOpen: false, note: '',
+  view: 'today', nav: [], dialog: null, toast: null, adjustWeight: false, pick: null, sheet: null, pendingProgram: null, reviewMore: false, note: '',
   w: null, cache: null, history: [], historyLoaded: false, lastTop: {}, decided: {}, doneToday: null, lastStartedSeq: null, store: null,
   hd: null, hdData: null, hdSections: [], hundo: null,
   syncView: { kind: 'idle', pending: 0, rejected: 0, text: '', entries: [] }, bannerOn: false,
@@ -290,7 +290,6 @@ const ACTIONS = {
   reviewYes: (el) => guard(decide(el.dataset.id, true)),
   reviewNo: (el) => guard(decide(el.dataset.id, false)),
   reviewMore: () => { app.reviewMore = !app.reviewMore; render(); },
-  reviewOpen: () => { app.reviewOpen = !app.reviewOpen; render(); },
   endAsk: () => { app.dialog = 'end'; render(); },
   closeDialog: () => { app.dialog = null; render(); },
   toggleWeight: () => { app.adjustWeight = !app.adjustWeight; render(); },

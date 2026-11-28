@@ -58,6 +58,7 @@ test('chart is to scale: higher e1RM is higher on screen, x follows the session 
   const k1 = (m.dots[0].y - m.dots[1].y) / (260 - 239.2), k2 = (m.dots[1].y - m.dots[2].y) / (275 - 260);
   assert.ok(Math.abs(k1 - k2) < 1e-6);
   assert.match(m.tmPath, /^M[\d.]+ [\d.]+H[\d.]+V[\d.]+/);
+  assert.ok(m.tmPath.endsWith(`H${(m.width - m.pad.r).toFixed(1)}`), 'the TM line runs on to the right edge');
 });
 
 test('chart: a TM that moved since the last session closes the line one step later', () => {
@@ -70,6 +71,14 @@ test('chart: one point still draws', () => {
   const m = chartModel([{ seq: 0, e1rm: 239.2, tm: 240 }], 240);
   assert.equal(m.dots.length, 1);
   assert.ok(Number.isFinite(m.dots[0].x) && Number.isFinite(m.dots[0].y));
+  assert.ok(m.dots[0].x > m.pad.l && m.dots[0].x < m.width - m.pad.r, 'a lone point is not pinned to the axis');
+  assert.match(m.tmPath, /^M[\d.]+ [\d.]+H[\d.]+$/, 'a lone session still draws a TM line');
+});
+
+test('chart: a TM bump after the last session ends as a run to the edge, not a zero-length step', () => {
+  const m = chartModel([{ seq: 0, e1rm: 240, tm: 240 }, { seq: 1, e1rm: 250, tm: 240 }], 250);
+  const tail = m.tmPath.match(/H([\d.]+)V([\d.]+)H([\d.]+)$/);
+  assert.ok(tail && Number(tail[3]) > Number(tail[1]), 'the new level has length');
 });
 
 test('tm chain keeps the last values', () => assert.deepEqual(tmChain([{ tm: 1 }, { tm: 2 }, { tm: 3 }, { tm: 4 }], 3), [2, 3, 4]));

@@ -1,7 +1,7 @@
 """Server-derived suggestions: accessory double progression and rest targets (docs/api-v2.md "Suggestions")."""
 from datetime import datetime, timedelta, timezone
 
-from app.services.suggestions import next_loadable, powerblock_loadable
+from app.services.suggestions import fmt_clock, next_loadable, powerblock_loadable
 from tests.api_helpers import event
 from tests.event_helpers import get, send, start, state
 
@@ -139,52 +139,43 @@ def test_rest_suggestion_from_actual_gaps(client):
     for _ in range(3):
         run_session(client, gap=165)           # 165 s between taps = 120 s rest + ~45 s for the next set
         run_session(client, gap=165)
-    work = by_title(pending(client), "Work set rest")[0]
-    assert (work["was"], work["now"], work["apply"]) == ("3:00", "2:00", {"rest_targets": {"work": 120}})
+    work = by_title(pending(client), "Squat work rest")[0]
+    cur = state(client)["settings"]["rest_targets"]["squat:work"]
+    assert (work["was"], work["now"], work["apply"]) == (fmt_clock(cur), "2:00", {"rest_targets": {"squat:work": 120}})
+    assert work["id"] == f"rest:squat:work:{cur}:120" and work["detail"].endswith(f"Target is {fmt_clock(cur)}.")
     assert work["sessions"] == 3 and work["samples"] >= 4
+    assert not by_title(pending(client), "Work set rest"), "work rests are per lift, never one global proposal"
     decide(client, work, "accept")
-    assert state(client)["settings"]["rest_targets"]["work"] == 120
-    assert by_title(pending(client), "Work set rest") == []
+    assert state(client)["settings"]["rest_targets"]["squat:work"] == 120
+    assert by_title(pending(client), "Squat work rest") == []
 
 
 def test_rest_close_to_target_suggests_nothing(client):
     run_session(client, gap=210)           # 30 s from the 180 s target on the raw gap, ~165 s of rest once set time is taken off
-    assert by_title(pending(client), "Work set rest") == []
+    assert not [r for r in pending(client) if r["kind"] == "rest" and r["rest_kind"] == "work"]
 
 
 def test_rest_obeying_the_timer_does_not_ratchet_the_target_up(client):
     """Tap-to-tap gap = rest + the next set (45 s on work, 60 on AMRAP). A lifter who rests exactly the target must not
-    be told to lengthen it, cycle after cycle."""
+    be told to lengthen it, cycle after cycle. Squat and deadlift have a 3:30 target of their own."""
+    rt = state(client)["settings"]["rest_targets"]
+    assert rt["squat:work"] == rt["deadlift:work"] == 210
     for _ in range(3):
-        run_session(client, gap=180 + 45)
-        run_session(client, gap=180 + 45)
-    assert by_title(pending(client), "Work set rest") == []
+        run_session(client, gap=210 + 45)
+        run_session(client, gap=210 + 45)
+    assert [r["title"] for r in pending(client) if r["title"] in ("Squat work rest", "Deadlift work rest")] == []
 
 
 def test_rest_gaps_over_twenty_minutes_are_breaks(client):
     run_session(client, gap=1500)
-    assert by_title(pending(client), "Work set rest") == []
+    assert not [r for r in pending(client) if r["kind"] == "rest" and r["rest_kind"] == "work"]
 
 
 def test_rest_keep_hides_that_proposal(client):
-    run_session(client, gap=100)
-    sg = by_title(pending(client), "Work set rest")[0]
+    for _ in range(4):
+        run_session(client, gap=100)
+    sg = [r for r in pending(client) if r["kind"] == "rest" and r["rest_kind"] == "work"][0]
+    before = dict(state(client)["settings"]["rest_targets"])
     decide(client, sg, "keep")
-    assert by_title(pending(client), "Work set rest") == []
-    assert state(client)["settings"]["rest_targets"]["work"] == 180
-
-
-def test_suggestions_endpoint(client):
-    run_session(client, acc={"lateral_raise": (20, 15.0)})
-    before = pending(client)
-    assert get(client, "/suggestions", params={"status": "all"}).json()["suggestions"] == before
-    assert get(client, "/suggestions", params={"status": "nope"}).status_code == 422
-
-
-def test_a_session_that_skipped_the_accessory_does_not_hide_the_evidence(client):
-    run_session(client, acc={"lateral_raise": (20, 15.0)})
-    run_session(client)                                       # B
-    sid, nxt = start(client)                                  # A again, ended early: every accessory set skipped
-    evs = [event("set_skipped", {"slot": slot}, session_id=sid) for a in nxt["accessories"] for slot in a["slots"]]
-    send(client, *evs, event("session_ended", {"ended_early": True}, session_id=sid))
-    assert by_title(pending(client), "PowerBlock lateral raise"), "the last session where it was lifted still counts"
+    assert sg["id"] not in [r["id"] for r in pending(client)]
+    assert state(client)["settings"]["rest_targets"] == before

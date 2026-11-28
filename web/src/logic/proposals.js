@@ -3,7 +3,7 @@
 // Suggestions (rest targets, accessory bumps; the server does not derive them yet) take Accept / Keep.
 // Every decision is one event; the phone hides the row at once (decided ids are kept locally) and the server
 // stays the only place proposals are derived.
-const LIFT_NAME = { squat: 'Squat', bench: 'Bench press', deadlift: 'Deadlift', press: 'Overhead press' };
+const LIFT_NAME = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift', press: 'Press' };
 const REASON = { calibration: 'Week-1 calibration', cycle_end: 'End of the cycle', tm_test_fail: 'TM test' };
 const r2 = (n) => Math.round(n * 100) / 100;
 

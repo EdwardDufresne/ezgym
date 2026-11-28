@@ -105,8 +105,9 @@ export function chartModel(points, currentTm, { width = 340, height = 176, pad =
   const tail = currentTm != null && pts[pts.length - 1].tm !== currentTm;
   // the TM line: a step per session at the TM in force then, and a final step to today's TM when it has moved since
   const tmSteps = pts.map((p) => ({ seq: p.seq, tm: p.tm }));
-  if (tail) tmSteps.push({ seq: lastSeq + 1, tm: currentTm });
-  const xMin = pts[0].seq, xMax = Math.max(lastSeq + (tail ? 1 : 0), xMin + 1);
+  if (tail) tmSteps.push({ seq: lastSeq + 0.5, tm: currentTm });
+  // half a slot of room each side, so a lone point is not pinned to the axis, and the TM line always runs on to the right edge
+  const xMin = pts[0].seq - 0.5, xMax = lastSeq + (tail ? 1 : 0.5);
   const ys = [...pts.map((p) => p.e1rm), ...tmSteps.map((t) => t.tm)].filter((v) => v != null);
   const lo = Math.min(...ys), hi = Math.max(...ys);
   const step = niceStep(Math.max(hi - lo, 10), 4);
@@ -122,10 +123,12 @@ export function chartModel(points, currentTm, { width = 340, height = 176, pad =
     const x = X(t.seq), y = Y(t.tm);
     d += i === 0 ? `M${x.toFixed(1)} ${y.toFixed(1)}` : `H${x.toFixed(1)}V${y.toFixed(1)}`;
   });
+  d += `H${X(xMax).toFixed(1)}`;
   const dots = pts.map((p) => ({ x: X(p.seq), y: Y(p.e1rm), seq: p.seq, e1rm: p.e1rm, date: p.date }));
   const line = dots.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
-  const xTicks = [{ x: X(xMin), label: `#${xMin + 1}` }];
-  if (lastSeq !== xMin) xTicks.push({ x: X(lastSeq), label: `#${lastSeq + 1}` });
+  const first = pts[0].seq;
+  const xTicks = [{ x: X(first), label: `#${first + 1}` }];
+  if (lastSeq !== first) xTicks.push({ x: X(lastSeq), label: `#${lastSeq + 1}` });
   return { width, height, pad, ticks, tmPath: d, e1rmPath: line, dots, xTicks, yMin, yMax, tmEnd: { x: X(xMax), y: Y(tmSteps[tmSteps.length - 1].tm), tm: tmSteps[tmSteps.length - 1].tm } };
 }
 

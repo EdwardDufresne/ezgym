@@ -7,7 +7,7 @@ pending. The server is the only place that derives them; the phone only shows an
 
 Ids carry the evidence, so "keep dismisses until the evidence changes" falls out of the id:
   accessory:<name slug>:<session id>        the session whose sets hit the top of the rep range
-  rest:<kind>:<current s>:<proposed s>      the target in force and the proposal; a different median gives a new id
+  rest:<key>:<current s>:<proposed s>      key = lift:kind for work/FSL ("squat:work"), else the kind; the target in force and the proposal; a different median gives a new id
 """
 import json
 import re
@@ -32,6 +32,7 @@ REST_ROUND_S = 15
 SET_DURATION_S = {"bar": 20, "warmup": 30, "work": 45, "amrap": 60, "supplemental": 45, "accessory": 40}
 GAP_MIN_S, GAP_MAX_S = 10, 20 * 60     # a gap outside this is a batch-logged set or a break, not a rest
 REST_LOOKBACK_SESSIONS = 8
+PER_LIFT_KINDS = ("work", "supplemental")
 REST_LABEL = {"bar": "Empty-bar", "warmup": "Warm-up", "work": "Work set", "amrap": "AMRAP set",
               "supplemental": "FSL set", "accessory": "Accessory"}
 
@@ -227,7 +228,9 @@ def _rest_samples(conn: sqlite3.Connection, program: ProgramConfig, sessions: li
             gap = (datetime.fromisoformat(tb.replace("Z", "+00:00")) - datetime.fromisoformat(ta.replace("Z", "+00:00"))).total_seconds()
             if GAP_MIN_S <= gap <= GAP_MAX_S:
                 rest = max(gap - SET_DURATION_S.get(b["kind"], 0), 0)
-                out.setdefault(a["kind"], {}).setdefault(s["id"], []).append(round(rest))
+                # work and FSL rests have a target per lift (Settings), so they are measured per lift
+                key = f"{a['exercise']}:{a['kind']}" if a["kind"] in PER_LIFT_KINDS and a["exercise"] in program.lifts else a["kind"]
+                out.setdefault(key, {}).setdefault(s["id"], []).append(round(rest))
     return out
 
 
@@ -236,8 +239,12 @@ def rest_suggestions(conn: sqlite3.Connection, program: ProgramConfig, settings:
     samples = _rest_samples(conn, program, sessions)
     order = {s["id"]: i for i, s in enumerate(sessions)}
     out = []
-    for kind, label in REST_LABEL.items():
-        per = samples.get(kind)
+    keys = [(kind, kind, label) for kind, label in REST_LABEL.items()]
+    for lift_key, lift in program.lifts.items():
+        for kind in PER_LIFT_KINDS:
+            keys.append((f"{lift_key}:{kind}", kind, f"{lift.name} {'FSL' if kind == 'supplemental' else 'work'}"))
+    for key, kind, label in keys:
+        per = samples.get(key)
         if not per:
             continue
         ids = sorted(per, key=order.get)[-REST_SESSIONS:]
@@ -245,17 +252,18 @@ def rest_suggestions(conn: sqlite3.Connection, program: ProgramConfig, settings:
         if len(gaps) < REST_MIN_SAMPLES:
             continue
         median = statistics.median(gaps)
-        current = int(settings["rest_targets"].get(kind, 0))
+        targets = settings["rest_targets"]
+        current = int(targets.get(key, targets.get(kind, 0)))
         proposed = int(round(median / REST_ROUND_S)) * REST_ROUND_S
         if abs(median - current) < REST_DIFF_S or proposed == current or proposed <= 0:
             continue
         out.append({
-            "id": f"rest:{kind}:{current}:{proposed}", "kind": "rest", "title": f"{label} rest", "rest_kind": kind,
+            "id": f"rest:{key}:{current}:{proposed}", "kind": "rest", "title": f"{label} rest", "rest_kind": kind,
             "was": fmt_clock(current), "now": fmt_clock(proposed), "current": current, "proposed": proposed,
             "detail": f"Median {fmt_clock(int(round(median)))} between sets over the last {len(ids)} session{'s' if len(ids) > 1 else ''} "
                       f"({len(gaps)} rests). Target is {fmt_clock(current)}.",
             "samples": len(gaps), "sessions": len(ids), "median": float(median),
-            "apply": {"rest_targets": {kind: proposed}}})
+            "apply": {"rest_targets": {key: proposed}}})
     return out
 
 

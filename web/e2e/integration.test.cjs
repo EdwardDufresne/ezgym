@@ -98,7 +98,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       // ---- Today: proposals and suggestions together ----
       await page.goto(rig.url); await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
       await until(() => page.locator('[data-a="start"]').count(), 'Start');
-      if (cover) { assert.match(await text(), new RegExp(`Review ${total} proposals`)); await click('reviewOpen'); }
+      assert.match(await text(), new RegExp(`${total} left`));
       await until(() => page.locator('[data-review]').count(), 'review rows');
       await shot('01-today'); await audit('today');
 
@@ -143,7 +143,6 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
 
       // ---- Today shows the new proposal ----
       await tab('today');
-      if (cover && (await page.locator('[data-review]').count()) === 0) await click('reviewOpen').catch(() => {});
       await until(async () => (await text()).includes(String(squat1.proposed_tm)) || (await page.locator('[data-review]').count()) > 0, 'Today shows proposals');
       await shot('06-today-after-correction');
 

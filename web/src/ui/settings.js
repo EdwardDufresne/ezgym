@@ -57,7 +57,9 @@ export function renderSettings(app, cover) {
     toggle('toggleHaStart', ha.start !== false, 'On start', 'Gym mode and "lifting" on the house dashboard') +
     toggle('toggleHaEnd', ha.end !== false, 'On finish', 'Turn gym mode off again') +
     toggle('toggleHaRest', ha.rest !== false, 'Rest over', 'Notify the next set and plates'), 'ha');
-  const data = section('Data', '', `<a class="label" style="color:var(--ink)" href="api/v2/export" target="_blank" rel="noopener">Download export (JSON)</a><a class="label" style="color:var(--ink)" href="api/v2/export.csv" target="_blank" rel="noopener">Download export (CSV)</a>`, 'data');
+  // design-system buttons rendered as links, so a download is a real 48/72 px target (the DS Button markup, an <a> in place of the <button>)
+  const dl = (label, href) => EZ().Button({ label, variant: 'secondary', size: cover ? 'cover' : null, block: true }).replace('<button type="button"', `<a href="${href}" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box"`).replace('</button>', '</a>');
+  const data = section('Data', 'Everything you have logged, as a file.', dl('Download export (JSON)', 'api/v2/export') + dl('Download export (CSV)', 'api/v2/export.csv'), 'data');
   const appSec = section('App', '', `<span class="body" data-version>Version ${esc(app.version || '…')}</span>${app.updateWaiting ? '<span class="meta muted2">A newer version is ready. It applies the next time you open the app, never during a workout.</span>' : ''}`, 'app');
 
   return `<div class="screen in-settings${app.bannerOn ? ' has-banner' : ''}"><div class="stack">` +

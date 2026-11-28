@@ -72,7 +72,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
 
       await page.goto(rig.url); await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
       await until(() => page.locator('[data-a="start"]').count(), 'Start');
-      if (size === 'cover') { assert.match(await page.locator('#app').innerText(), new RegExp(`Review ${total} proposals`)); await click('reviewOpen'); }
+      assert.match(await page.locator('#app').innerText(), new RegExp(`${total} left`));
       await until(() => rows().count(), 'review rows');
       await shot('1-today-review');
       if (size === 'open') assert.match(await page.locator('[data-swipe-hint]').innerText(), /Swipe/);
