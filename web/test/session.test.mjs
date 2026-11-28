@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildCards, startWorkout, reduce, firstOpen, summary, ringFor, isActive, stepsOf, nextUndone, platesFor } from '../src/logic/session.js';
+import { nextIsStale } from '../src/ui/today.js';
+import { loggedCount, discardWorkout } from '../src/logic/session.js';
 import { restView, buzzDue, newRest, mmss } from '../src/logic/rest.js';
 import { restoreWorkout, initialView } from '../src/logic/draft.js';
 
@@ -446,4 +448,38 @@ test('chaos: the deck cannot move while the ring is open, and a saved ring on th
   const bad = JSON.parse(JSON.stringify(w)); bad.focus = bad.cards.length; bad.screen = 'ring';
   const r = restoreWorkout(bad);
   assert.equal(r.w.screen, 'cards'); assert.equal(r.w.focus, bad.cards.length); assert.ok(r.repaired.includes('screen'));
+});
+
+test('discard: the one event is session_deleted for the active session; nothing else is queued', () => {
+  let { w } = fresh();
+  const r = run(w, { type: 'complete' });
+  assert.ok(loggedCount(r.w) >= 1);
+  const d = discardWorkout(r.w, state);
+  assert.deepEqual(d.events.map((e) => [e.type, e.session_id, e.program_id]), [['session_deleted', 'S1', rx.program_id]]);
+  assert.deepEqual(d.events[0].payload, { reason: 'discarded' });
+});
+
+test('discard: loggedCount counts logged sets only (none at the start, skipped ones never)', () => {
+  const { w } = fresh();
+  assert.equal(loggedCount(w), 0);
+  const a = run(w, { type: 'complete' });
+  assert.equal(loggedCount(a.w), 1);
+  const b = run(a.w, { type: 'skip' });
+  assert.equal(loggedCount(b.w), 1);
+});
+
+test('discard: the cached next session goes back to the discarded workout\'s own prescription, and Today is not stale', () => {
+  const { w } = fresh();
+  const advanced = { ...state, next_session: { ...state.next_session, seq: rx.seq + 1, title: 'Session B' }, tms: { x: 1 } };
+  const d = discardWorkout(w, advanced);
+  assert.equal(d.cache.next_session.seq, rx.seq);
+  assert.deepEqual(d.cache.next_session, rx);
+  assert.equal(d.cache.tms.x, 1);                          // the rest of the cache is kept
+  assert.notEqual(d.cache.next_session, w.rx);             // a copy, not the live workout's object
+  assert.equal(advanced.next_session.seq, rx.seq + 1);     // the input is not mutated
+  assert.equal(nextIsStale(d.cache, d.lastStartedSeq), false);
+  assert.equal(discardWorkout({ ...w, seq: 5 }, null).lastStartedSeq, 4);
+  assert.equal(discardWorkout({ ...w, seq: 0 }, null).lastStartedSeq, null);
+  // without the reset, the guard would have blocked Start
+  assert.equal(nextIsStale(d.cache, rx.seq), true);
 });
