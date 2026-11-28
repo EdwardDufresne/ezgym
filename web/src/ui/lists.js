@@ -6,12 +6,20 @@ const EZ = () => window.EZ;
 const LIFT = { squat: 'Squat', bench: 'Bench press', deadlift: 'Deadlift', press: 'Overhead press' };
 const day = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return ''; } };
 
+/** The same definition as Today and Complete: working sets lifted, skipped sets named apart, warm-ups never counted.
+ *  An older server (no working_sets_done) only has the all-sets count, and the line says so. */
+export function setsLine(h) {
+  if (h.working_sets_done == null) return `${h.sets_logged} sets logged incl. warm-ups${h.sets_skipped ? ` · ${h.sets_skipped} skipped` : ''}`;
+  const skipped = h.working_sets_skipped || 0;
+  return `${h.working_sets_done} working sets logged${skipped ? ` · ${skipped} skipped` : ''}`;
+}
+
 export function renderHistory(app, cover) {
   const list = (app.history || []).filter((h) => h.status !== 'deleted');
   const rows = list.map((h) => {
     const tops = (h.top_sets || []).map((t) => `${LIFT[t.lift] || t.lift} ${fmtW(t.weight)} × ${t.reps}`).join(' · ');
     return `<article class="hist-row" data-session="${esc(h.id)}"><div class="row sp"><span class="label">Session ${esc(h.session_key)} · #${h.seq + 1}</span><span class="meta muted">${esc(day(h.started_at))}</span></div>` +
-      `<span class="meta muted2">${h.sets_logged} sets logged incl. warm-ups${h.sets_skipped ? ` · ${h.sets_skipped} skipped` : ''}${h.status === 'in_progress' ? ' · in progress' : ''}${h.ended_early ? ' · ended early' : ''}</span>` +
+      `<span class="meta muted2">${setsLine(h)}${h.status === 'in_progress' ? ' · in progress' : ''}${h.ended_early ? ' · ended early' : ''}</span>` +
       (tops ? `<span class="ez-num num-sm">${esc(tops)}</span>` : '') + (h.note ? `<span class="meta muted2">“${esc(h.note)}”</span>` : '') + '</article>';
   }).join('');
   const body = list.length ? rows : `<p class="body muted2">${app.historyLoaded ? 'No sessions yet. The first one shows here once it has synced.' : 'History loads when there is a connection.'}</p>`;

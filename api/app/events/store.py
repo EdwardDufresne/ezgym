@@ -153,7 +153,7 @@ def validate_semantics(proj: Projection, program: ProgramConfig, ev, payload: di
     elif t == "aux_set_added":
         if payload["aux_id"] in proj.all_aux_ids[sid]:
             raise _reject("aux_exists", f"aux set {payload['aux_id']} already exists")
-    elif t == "aux_set_deleted":
+    elif t in ("aux_set_deleted", "aux_set_corrected"):
         if payload["aux_id"] not in proj.all_aux_ids[sid]:
             raise _retry("unknown_aux_set", f"aux set {payload['aux_id']} is not known yet")
     elif t == "accessory_swapped":

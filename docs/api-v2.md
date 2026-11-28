@@ -61,6 +61,7 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 | `set_skipped` | `slot`, `reason` (optional) | A skipped set derives nothing. |
 | `set_unskipped` | `slot` | The slot's last logged value, if any, counts again. |
 | `aux_set_added` | `aux_id` (uuid), `exercise`, `reps`, `weight` (optional), `note` (optional) | An extra set outside the prescription. Never counts toward progress. |
+| `aux_set_corrected` | `aux_id`, and `reps` and/or `weight` (`weight: null` clears it) | Partial replacement of an AUX set, same rules as `set_corrected`. `retry` (`unknown_aux_set`) until its `aux_set_added` has arrived. The app sends this instead of delete + add when you edit a logged AUX set. |
 | `aux_set_deleted` | `aux_id` | |
 | `accessory_swapped` | `accessory` (key), `to` (its name, one of its configured alternatives, or any catalog name) | Swapping back to the configured name is allowed. |
 | `accessory_added` | `key` (`[a-z0-9_]{1,32}`), `name`, `sets`, `reps`, `reps_max` (optional), `per_side` (optional) | Slots `added:<key>:1..sets`. |
@@ -81,7 +82,7 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 |---|---|
 | `GET /state` | One snapshot with everything the client needs after a sync: `server` (`cursor`, event count, `schema`), `program`, `position`, `blocks`, `completed_sessions`, `current_session` (the in-progress session summary or null), `next_session` (the full prescription payload with plate plans, below), `tms` (per lift: `tm`, `effective_from_seq`, `set_at`, `source`), `pending_proposals`, `settings`, `recent_history` (last 10 session summaries) |
 | `GET /sessions/next` | Just the `next_session` payload, with `ETag` / `If-None-Match` (304). If a session is in progress it is that session, rebuilt from the TMs and plates frozen when it started (`in_progress: true`, `session_id`). Otherwise the next session with TMs and settings in force now (`session_id: null`). |
-| `GET /history?include_deleted=&limit=&before_seq=` | Session summaries, newest first: `id`, `seq`, `session_key`, `block_key`, `wave`, `started_at`, `ended_at`, `status` (`done` / `in_progress` / `deleted`), `ended_early`, `minimum`, `note`, `sets_logged`, `sets_skipped`, `top_sets` (`lift`, `slot`, `weight`, `reps`, `e1rm`) |
+| `GET /history?include_deleted=&limit=&before_seq=` | Session summaries, newest first: `id`, `seq`, `session_key`, `block_key`, `wave`, `started_at`, `ended_at`, `status` (`done` / `in_progress` / `deleted`), `ended_early`, `minimum`, `note`, `sets_logged`, `sets_skipped` (both count every set, warm-ups included, kept for compatibility), `working_sets_done`, `working_sets_skipped`, `warmups_done`, `warmups_skipped` (the definition the app shows: working sets are everything but bar and warm-up sets; AUX sets are in none), `top_sets` (`lift`, `slot`, `weight`, `reps`, `e1rm`) |
 | `GET /history/{session_id}` | A summary plus `tms` (as prescribed), `prescription` (every lift set and accessory with the plate plan of that day and its `log`: `status` `logged`/`skipped`/`unlogged`, `weight`, `reps`), `added_accessories`, `aux_sets`, `proposals` it triggered, and `events`: its audit trail |
 | `GET /program` | position, TMs, pending proposals, block layout, recent sessions |
 | `GET /tm-proposals?status=pending\|accepted\|held\|superseded\|all` | proposals, read-only |

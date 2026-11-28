@@ -118,6 +118,8 @@ class Driver:
             return
         aux = self.uid()
         self.send("aux_set_added", {"aux_id": aux, "exercise": "Dips", "reps": self.rng.randint(1, 20)}, sid)
+        if self.rng.random() < 0.5:
+            self.send("aux_set_corrected", self.rng.choice([{"reps": self.rng.randint(0, 20)}, {"weight": None}, {"reps": 3, "weight": 25.0}]) | {"aux_id": aux}, sid)
         if self.rng.random() < 0.4:
             self.send("aux_set_deleted", {"aux_id": aux}, sid)
 
@@ -207,7 +209,7 @@ def test_the_driver_exercises_the_interesting_paths(tmp_path):
             _DRIVERS[seed].run(STEPS)
         kinds |= {e["type"] for e in _DRIVERS[seed].log}
     assert kinds == {"session_started", "set_logged", "set_corrected", "set_skipped", "set_unskipped", "aux_set_added",
-                     "aux_set_deleted", "accessory_swapped", "accessory_added", "session_ended", "session_deleted",
+                     "aux_set_corrected", "aux_set_deleted", "accessory_swapped", "accessory_added", "session_ended", "session_deleted",
                      "session_restored", "tm_proposal_decided", "suggestion_decided", "settings_changed"}
 
 
