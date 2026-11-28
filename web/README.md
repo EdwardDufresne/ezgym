@@ -31,7 +31,7 @@ The e2e test serves a temp copy of `web/` (so it can ship a "new version" mid-te
 | `src/store.js`, `sync.js`, `api.js` | IndexedDB (kv + outbox), the sync engine, fetch wrappers |
 | `src/platform.js`, `update.js` | wake lock, vibrate, Android back trap; service worker registration and the update gate |
 | `src/swipe.js` | the swipe helper (pure `decide` + DOM `attach`) for the card deck and lift-to-lift swipes in the ring |
-| `src/ui/` | screens as HTML strings built from `window.EZ` (design system in `ds/`): `today`, `cards`, `ring`, `pickers`, `complete`, `history` (History list, session detail, Recently deleted), `lists` (Program: read-only), `settings` |
+| `src/ui/` | screens as HTML strings built from `window.EZ` (design system in `ds/`): `today`, `cards`, `ring`, `pickers`, `complete`, `history` (History list, session detail, Recently deleted), `program` (Program tab: timeline, block sessions, lift TM history and e1RM chart; data from `GET /program/blocks/{key}`, `/program/sessions/{seq}`, `/program/lifts/{lift}`), `settings` |
 
 ## How the safety rules are met
 - **Every set is saved the moment it is logged.** One IndexedDB transaction writes the workout state and appends the event to the outbox (`store.commit`), so they cannot disagree after a crash. Events get a client UUID and a strictly increasing `at`.
@@ -63,7 +63,7 @@ List (grouped by block and week: date, session, main AMRAP results, working-set 
 - Cover: rows are 72 px, the editor shows two steppers side by side, Save / Cancel (or Back) sit in the camera-band zone.
 
 ## Not in this chunk
-Program timeline and TM history chart, Settings > plates / program / rest targets / increments / default accessories, swipe on the review rows, accessory double-progression and rest-target suggestions (the server does not derive them yet), HA hooks. Deploy (compose service, Traefik, forward-auth exemptions for manifest/icons) is chunk 5.
+Settings > plates / program / rest targets / increments / default accessories, swipe on the review rows, accessory double-progression and rest-target suggestions (the server does not derive them yet), HA hooks. Deploy (compose service, Traefik, forward-auth exemptions for manifest/icons) is chunk 5.
 
 ## Chunk 4 review fixes
 - Double taps: Start is guarded by an in-flight flag set before the first await; a second Complete within 400 ms of the last one (`DOUBLE_TAP_MS`, `w.lastCompleteAt`) is ignored. Automation that taps Complete faster must wait 450 ms.

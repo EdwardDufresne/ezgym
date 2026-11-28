@@ -275,6 +275,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await shot('24-history');
       await page.locator('[data-a="tab"][data-tab="program"]').click();
       await page.waitForTimeout(200); await shot('25-program');
+      if (vp.height < 700) await page.locator('[data-a="progCv"]').click();   // on the cover the training maxes sit behind "Maxes"
       assert.match(await page.locator('#app').innerText(), /Squat/);
       await page.locator('[data-a="tab"][data-tab="today"]').click();
       assert.deepEqual(errors, [], 'no page errors');

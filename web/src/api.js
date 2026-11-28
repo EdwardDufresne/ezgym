@@ -28,3 +28,5 @@ export const postEvents = (events, opts) => call('events', { ...opts, method: 'P
 export const getState = (opts) => call('state', opts);
 export const getHistory = (opts) => call('history?limit=60&include_deleted=true', opts);
 export const getHistoryDetail = (id, opts) => call('history/' + encodeURIComponent(id), opts);
+export const getProgramBlock = (key, cycle, opts) => call(`program/blocks/${encodeURIComponent(key)}${cycle == null ? '' : '?macro_cycle=' + cycle}`, opts);
+export const getProgramLift = (lift, opts) => call(`program/lifts/${encodeURIComponent(lift)}`, opts);

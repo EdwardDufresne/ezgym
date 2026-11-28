@@ -2,7 +2,8 @@
 // this file wires them to IndexedDB, the network, the service worker and the DOM.
 import { openStore, randomId } from './store.js';
 import { createEngine } from './sync.js';
-import { postEvents, getState, getHistory, getHistoryDetail } from './api.js';
+import { postEvents, getState, getHistory, getHistoryDetail, getProgramBlock, getProgramLift } from './api.js';
+import { prefetchProgram } from './logic/program.js';
 import { classifyResponse } from './logic/outbox.js';
 import { startWorkout, reduce, isActive, summary } from './logic/session.js';
 import { restoreWorkout, initialView } from './logic/draft.js';
@@ -19,9 +20,9 @@ import { renderRing, stepIndexFromRing } from './ui/ring.js';
 import { renderCards } from './ui/cards.js';
 import { renderPicker, newPick, afterPicker } from './ui/pickers.js';
 import { renderComplete } from './ui/complete.js';
-import { renderProgram } from './ui/lists.js';
 import { renderHistory, renderHistoryDetail, renderDeleted, afterHistory } from './ui/history.js';
 import { overlayList, overlayEntries, startEdit, stepEdit, correctionEvents, findRow, setCountOf, deleteEvent, restoreEvent, dayLabel, UNDO_MS as HUNDO_MS } from './logic/history.js';
+import { renderProgram, renderProgramBlock, renderProgramLift } from './ui/program.js';
 import { renderSettings } from './ui/settings.js';
 
 const root = document.getElementById('app');
@@ -32,6 +33,7 @@ const app = {
   hd: null, hdData: null, hdSections: [], hundo: null,
   syncView: { kind: 'idle', pending: 0, rejected: 0, text: '', entries: [] }, bannerOn: false,
   version: '', updateWaiting: false,
+  prog: { blocks: {}, lifts: {} }, progBlockKey: null, progLiftKey: null, progOpen: null, progCv: 'blocks',
 };
 let engine, wake, backTrap, sw;
 let chain = Promise.resolve();
@@ -79,8 +81,19 @@ async function refreshState() {
     app.decided = decided;
     await app.store.commit({ set: { state: json, decided } });
     render();
+    prefetchAll();
   }
   if (!(await refreshHistory())) throw new Error('history not refreshed');
+}
+let prefetching = false;
+/** Fire and forget: keeps block and lift detail in the service worker's cache for offline use. */
+function prefetchAll() {
+  if (prefetching) return;
+  prefetching = true;
+  prefetchProgram(app.cache, {
+    fetchBlock: getProgramBlock, fetchLift: getProgramLift, classify: classifyResponse,
+    onData: (kind, key, json) => { const slot = app.prog[kind]; if (!(slot[key] && slot[key].data)) slot[key] = { status: 'ok', data: json }; },
+  }).finally(() => { prefetching = false; });
 }
 async function refreshHistory() {
   const { res, json } = await getHistory();
@@ -128,6 +141,19 @@ function lastTops(list) {
   for (const h of list) { if (h.status !== 'done') continue; for (const t of h.top_sets || []) if (!out[t.lift] && t.weight) out[t.lift] = { weight: t.weight, reps: t.reps }; }
   return out;
 }
+
+/* ---------- Program tab: block and lift detail come from the server (cached by the service worker for offline) ---------- */
+async function loadProg(kind, key, fetcher) {
+  const slot = app.prog[kind], had = slot[key] && slot[key].data;
+  slot[key] = { status: had ? 'ok' : 'loading', data: had || null };
+  render();
+  const { res, json } = await fetcher();
+  const ok = classifyResponse(res) === 'ok' && json && !json.detail;
+  slot[key] = { status: ok ? 'ok' : 'offline', data: ok ? json : had || null };
+  render();
+}
+const loadBlock = (key) => loadProg('blocks', key, () => getProgramBlock(key, app.cache && app.cache.position ? app.cache.position.macro_cycle : null));
+const loadLift = (key) => loadProg('lifts', key, () => getProgramLift(key));
 
 /* ---------- actions ---------- */
 function toast(text) { app.toast = { text, until: now() + 4000 }; render(); }
@@ -208,7 +234,11 @@ const ACTIONS = {
   retryLoad: () => engine.flush(),
   openSettings: () => { app.nav.push(app.view); app.view = 'settings'; render(); },
   popScreen: () => { app.view = app.nav.pop() || 'today'; if (app.view !== 'historyDetail') app.hd = null; render(); },
-  tab: (el) => { app.view = el.dataset.tab; app.nav = []; app.hd = null; if (app.view === 'history') refreshHistory(); render(); },
+  progBlock: (el) => { app.nav.push('program'); app.view = 'programBlock'; app.progBlockKey = el.dataset.key; app.progOpen = null; guard(loadBlock(el.dataset.key)); },
+  progLift: (el) => { app.nav.push(app.view); app.view = 'programLift'; app.progLiftKey = el.dataset.lift; guard(loadLift(el.dataset.lift)); },
+  progOpen: (el) => { const q = +el.dataset.seq; app.progOpen = app.progOpen === q ? null : q; render(); },
+  progCv: (el) => { app.progCv = el.dataset.v; render(); },
+  tab: (el) => { app.view = el.dataset.tab; app.nav = []; app.hd = null; app.progOpen = null; if (app.view === 'history') refreshHistory(); render(); },
   openSession: (el) => { app.toast = null; app.hundo = null; app.nav.push(app.view); app.view = 'historyDetail'; app.hd = { id: el.dataset.id, edit: null, loading: true }; app.hdData = null; render(); return guard(loadDetail(el.dataset.id)); },
   hdRetry: () => { app.hd = { ...app.hd, loading: true }; render(); return guard(loadDetail(app.hd.id)); },
   openDeleted: () => { app.toast = null; app.hundo = null; app.nav.push(app.view); app.view = 'deleted'; render(); },
@@ -301,7 +331,8 @@ attachSwipe(root, {
 /* ---------- Android back ---------- */
 function onBack() {
   const w = app.w, c = w && w.cards[w.focus];
-  const r = routeBack({ dialog: app.dialog, sheet: app.pick ? app.pick.mode : null, sheetMore: !!(app.pick && app.pick.more && app.pick.mode === 'swap'), view: app.view, screen: w ? w.screen : 'cards', editing: !!(c && c.editing), navDepth: app.nav.length, hdEdit: !!(app.hd && app.hd.edit) });
+  const r = routeBack({ dialog: app.dialog, sheet: app.pick ? app.pick.mode : null, sheetMore: !!(app.pick && app.pick.more && app.pick.mode === 'swap'), view: app.view, screen: w ? w.screen : 'cards', editing: !!(c && c.editing), navDepth: app.nav.length, hdEdit: !!(app.hd && app.hd.edit),
+    inline: (app.view === 'programBlock' && app.progOpen != null) || (app.view === 'program' && app.progCv === 'tms') });
   switch (r.type) {
     case 'closeDialog': app.dialog = null; return render();
     case 'closeSheet': app.pick = null; return render();
@@ -309,6 +340,7 @@ function onBack() {
     case 'cancelEdit': return act({ type: 'cancelEdit' });
     case 'cancelHdEdit': app.hd.edit = null; return render();
     case 'ask': app.dialog = r.dialog; return render();
+    case 'collapse': if (app.view === 'program') app.progCv = 'blocks'; else app.progOpen = null; return render();
     case 'pop': return ACTIONS.popScreen();
     case 'tab': app.view = r.to; app.nav = []; return render();
     default: return render();
@@ -355,6 +387,8 @@ function render() {
   else if (app.view === 'historyDetail') body = renderHistoryDetail(app, c);
   else if (app.view === 'deleted') body = renderDeleted(app, c);
   else if (app.view === 'program') body = renderProgram(app, c);
+  else if (app.view === 'programBlock') body = renderProgramBlock(app, c);
+  else if (app.view === 'programLift') body = renderProgramLift(app, c);
   else body = renderToday(app, c, t);
   const sc = root.querySelector('.screen'), keep = sc ? sc.scrollTop : 0;
   const pl = root.querySelector('.pk-list'), pkeep = pl ? pl.scrollTop : 0;
