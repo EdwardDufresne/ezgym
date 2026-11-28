@@ -97,9 +97,16 @@ def _validate_tm(program: ProgramConfig, lift: str, tm: float) -> None:
 
 
 def _check_settings(program: ProgramConfig, ch: dict) -> None:
+    if "program" in ch:
+        if ch["program"] not in program.all_programs:
+            raise _reject("unknown_program", f"no program file {ch['program']!r}", options=sorted(program.all_programs))
+        program = program.all_programs[ch["program"]]          # the rest of this change is checked against the new program
     for lift in ch.get("increments", {}):
         if lift not in program.lifts:
             raise _reject("unknown_lift", f"unknown lift {lift!r} in increments")
+    for key in ch.get("rest_targets", {}):
+        if ":" in key and key.split(":")[0] not in program.lifts:
+            raise _reject("unknown_lift", f"unknown lift {key.split(':')[0]!r} in rest_targets")
     allowed = {a.key: {a.name, *a.alternatives, *program.swap_names} for t in program.sessions.values() for a in t.accessories}
     for key, name in ch.get("default_accessories", {}).items():
         if key not in allowed:
@@ -124,8 +131,9 @@ def validate_semantics(proj: Projection, program: ProgramConfig, ev, payload: di
     way) must not depend on arrival order. Both sessions are projected; the user deletes one."""
     t = ev.type
     sid = str(ev.session_id) if ev.session_id else None
-    if ev.program_id is not None and ev.program_id != program.id:
-        raise _reject("wrong_program", f"this server runs program {program.id!r}, not {ev.program_id!r}")
+    if ev.program_id is not None and ev.program_id not in program.all_programs:
+        raise _reject("wrong_program", f"this server has no program {ev.program_id!r} (it has {', '.join(program.all_programs)})")
+    base, program = program, program.resolve(proj.settings.get("program"))      # the program in force right now
     if t == "session_started":
         if sid in proj.sessions:
             raise _reject("session_exists", f"session {sid} was already started")
@@ -157,6 +165,7 @@ def validate_semantics(proj: Projection, program: ProgramConfig, ev, payload: di
         if payload["aux_id"] not in proj.all_aux_ids[sid]:
             raise _retry("unknown_aux_set", f"aux set {payload['aux_id']} is not known yet")
     elif t == "accessory_swapped":
+        program = base.resolve(row["program_id"])          # the session keeps the program it was started on
         template = {a.key: a for a in program.sessions[row["session_key"]].accessories}
         key = payload["accessory"]
         if key in template:
@@ -167,6 +176,7 @@ def validate_semantics(proj: Projection, program: ProgramConfig, ev, payload: di
             raise _reject("unknown_accessory", f"{key!r} is not an accessory of this session")
     elif t == "accessory_added":
         key = payload["key"]
+        program = base.resolve(row["program_id"])
         if key in proj.accessory_keys[sid] or any(a.key == key for a in program.sessions[row["session_key"]].accessories):
             raise _reject("accessory_exists", f"accessory {key!r} already exists in this session")
     elif t == "session_restored":

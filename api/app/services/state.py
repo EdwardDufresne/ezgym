@@ -128,6 +128,7 @@ WARM_KINDS = ("bar", "warmup")
 def _summary(conn: sqlite3.Connection, program: ProgramConfig, r: sqlite3.Row) -> dict:
     sets = conn.execute("SELECT * FROM set_logs WHERE session_id = ? ORDER BY ord", (r["id"],)).fetchall()
     top = []
+    program = program.resolve(r["program_id"])             # a session keeps the program it was started on
     for lift in program.sessions[r["session_key"]].lifts:
         mains = [s for s in sets if s["exercise"] == lift and s["kind"] in ("work", "amrap") and not s["skipped"]
                  and s["reps"] is not None]
@@ -137,7 +138,7 @@ def _summary(conn: sqlite3.Connection, program: ProgramConfig, r: sqlite3.Row) -
             top.append({"lift": lift, "slot": s["slot"], "weight": w, "reps": s["reps"],
                         "e1rm": round(epley_e1rm(w, s["reps"]), 1) if w else None})
     return {"id": r["id"], "seq": r["seq"], "session_key": r["session_key"], "program_id": r["program_id"],
-            "block_key": r["block_key"], "wave": r["wave"], "started_at": r["started_at"], "ended_at": r["ended_at"],
+            "program_name": program.name, "block_key": r["block_key"], "wave": r["wave"], "started_at": r["started_at"], "ended_at": r["ended_at"],
             "status": "deleted" if r["deleted"] else ("done" if r["ended"] else "in_progress"),
             "ended_early": bool(r["ended_early"]), "minimum": bool(r["minimum"]), "note": r["note"],
             "sets_logged": sum(1 for s in sets if not s["skipped"] and s["reps"] is not None),
@@ -169,6 +170,7 @@ def session_detail(conn: sqlite3.Connection, program: ProgramConfig, session_id:
             raise ApiError(404, "session_not_found", f"no session {session_id}")
         logged = {s["slot"]: s for s in conn.execute("SELECT * FROM set_logs WHERE session_id = ?", (session_id,))}
         tms, settings = json.loads(r["tms_json"]), json.loads(r["settings_json"])
+        program = program.resolve(r["program_id"])
         pres = prescription_json(program, position_for(program, r["seq"]), tms, inventory_from_settings(program, settings))
         for lift in pres["lifts"]:
             for s in lift["sets"]:
@@ -209,13 +211,30 @@ def _log_dict(s: sqlite3.Row | None) -> dict:
 
 # ------------------------------------------------------------------------------------------------ bundles
 
+def program_info(program: ProgramConfig) -> dict:
+    """The program in force, with what Settings needs: each lift's step and increment, each prescribed accessory's slot."""
+    slot_of = {c.name: c.slot for c in program.catalog}
+    accessories = [{"key": a.key, "name": a.name, "slot": slot_of.get(a.name), "session_key": t.key, "lifts": list(t.lifts),
+                    "pairs_with": a.pairs_with.lift if a.pairs_with else None}
+                   for t in program.sessions.values() for a in t.accessories]
+    return {"id": program.id, "name": program.name, "units": program.units,
+            "lifts": [{"key": k, "name": c.name, "step": c.step, "tm_increment": c.tm_increment} for k, c in program.lifts.items()],
+            "accessories": accessories}
+
+
+def program_list(program: ProgramConfig) -> list[dict]:
+    """Every program file the server knows (Settings > Program), the one in force flagged."""
+    return [{"id": p.id, "name": p.name, "file": p.source, "active": p.id == program.id, "session_order": list(p.session_order),
+             "lifts": list(p.lifts), "blocks": [b.name for b in p.blocks]} for p in program.all_programs.values()]
+
+
 def program_state(conn: sqlite3.Connection, program: ProgramConfig, *, now: datetime) -> dict:
     """Body of GET /program: position of the next session, TMs in force, pending proposals, block layout, recent sessions."""
     with read_transaction(conn):
         count = completed_count(conn)
         cur = in_progress_session(conn)
         pos = position_for(program, cur["seq"] if cur else next_seq(conn))
-        return {"program": {"id": program.id, "name": program.name, "units": program.units},
+        return {"program": program_info(program),
                 "generated_at": iso_z(now), "completed_sessions": count, "position": position_dict(program, pos),
                 "tms": _tm_rows(conn, program), "pending_proposals": list_proposals(conn, "pending"),
                 "blocks": block_layout(program, pos.macro_cycle),
@@ -230,12 +249,12 @@ def app_state(conn: sqlite3.Connection, program: ProgramConfig, *, now: datetime
         base = program_state(conn, program, now=now)
         return {"server": {"api": 2, "schema": 2, "cursor": event_cursor(conn), "generated_at": iso_z(now),
                            "events": conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]},
-                "program": base["program"], "position": base["position"], "blocks": base["blocks"],
+                "program": base["program"], "programs": program_list(program), "position": base["position"], "blocks": base["blocks"],
                 "completed_sessions": base["completed_sessions"],
                 "current_session": None if cur is None else _summary(conn, program, cur),
                 "next_session": build_next_session(conn, program, now=now),
                 "tms": base["tms"], "pending_proposals": base["pending_proposals"],
-                "settings": read_settings(conn), "recent_history": base["recent_sessions"]}
+                "settings": {**read_settings(conn), "program": program.id}, "recent_history": base["recent_sessions"]}
 
 
 # ------------------------------------------------------------------------------------------------ export

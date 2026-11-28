@@ -1,0 +1,523 @@
+# TEST FIXTURE ONLY: a copy of newborn_531 under another id, used to test Settings > Program. Never ship this in programs/.
+# ezgym v2 program: Wendler 5/3/1 "Training with a Newborn" A/B, Forever Leader/Anchor.
+# Source of truth: docs/spec-v2.md. Format and field semantics: docs/plan-sprint1.md section 3.
+# All weights are pounds. All percentages are whole numbers (65 means 65% of the training max).
+# Read with the stdlib tomllib by app.program.config.load_program().
+
+schema = 1
+
+[program]
+id = "second_531"
+name = "Second 5/3/1 (test fixture)"
+units = "lb"
+# Sessions alternate in this order forever. A "wave" (cycle week) is one pass through this list.
+session_order = ["A", "B"]
+
+# Starting training maxes. Only used to seed tm_history on a brand-new database.
+[starting_tms]
+squat = 240.0
+bench = 180.0
+deadlift = 315.0
+press = 105.0
+
+# Per-lift settings. step = rounding step for work, supplemental and warm-up weights.
+# tm_increment = the cycle-end proposal after each completed Leader or Anchor cycle.
+# empty_bar_warmup = add an empty-bar x5 set before the percentage warm-ups.
+[lifts.squat]
+name = "Squat"
+step = 5.0
+tm_increment = 5.0
+empty_bar_warmup = true
+
+[lifts.bench]
+name = "Bench press"
+step = 2.5
+tm_increment = 5.0
+empty_bar_warmup = false
+
+[lifts.deadlift]
+name = "Deadlift"
+step = 5.0
+tm_increment = 10.0
+empty_bar_warmup = true
+
+[lifts.press]
+name = "Overhead press"
+step = 2.5
+tm_increment = 5.0
+empty_bar_warmup = false
+
+# Warm-ups before the work sets of every main lift (percent of TM).
+# max_adjust: a warm-up may be loaded up to this many lb away from its exact value
+# when that saves plate changes (see plan section 5). Set 0 to disable.
+[warmups]
+pcts = [40, 50, 60]
+reps = [5, 5, 3]
+bar_reps = 5
+max_adjust = 5.0
+
+# Plates. counts are plates TOTAL (loading uses pairs, so 4 x 10 lb = 2 pairs).
+# avoid_by_default: plates used only when they reduce plate changes (the "35s rule").
+[plates]
+bar = 45.0
+avoid_by_default = [35.0]
+inventory = [
+  { plate = 45.0, count = 6 },
+  { plate = 35.0, count = 2 },
+  { plate = 25.0, count = 4 },
+  { plate = 15.0, count = 2 },
+  { plate = 10.0, count = 4 },
+  { plate = 5.0, count = 4 },
+  { plate = 2.5, count = 4 },
+  { plate = 1.25, count = 2 },
+]
+
+# First-time calibration. Applies to the first `sessions` sessions of the program (seq 0 and 1),
+# on the LAST main work set of each lift in that session (the 85% set of Leader wave 1).
+# The user stops the set with `rir` reps in reserve, so the estimate counts reps + rir (RIR-adjusted Epley):
+# e1RM = weight * (1 + (reps + rir) / 30).
+# Proposed TM = tm_pct_of_e1rm % of that e1RM, rounded per lift, clamped to +/- clamp_pct %.
+# Fewer than min_reps ACTUAL reps: propose fail_adjust_pct % instead.
+[calibration]
+sessions = 2
+tm_pct_of_e1rm = 85
+clamp_pct = 10
+min_reps = 5
+fail_adjust_pct = -10
+rir = 2
+
+# ---------------------------------------------------------------------------
+# Schemes: the main work as % of TM, per wave. Supplemental sets use the weight of
+# the first work set of the wave (First Set Last, FSL).
+# Set fields: pct, reps, reps_max (optional, rep range), amrap (optional, "+" set).
+# ---------------------------------------------------------------------------
+
+[schemes.leader]
+label = "5's PRO"
+kind = "leader"
+tm_bump = true                 # propose TM increments when the last wave of the block is done
+supplemental = { type = "fsl", sets = 5, reps = 5 }
+
+[[schemes.leader.waves]]
+sets = [ { pct = 65, reps = 5 }, { pct = 75, reps = 5 }, { pct = 85, reps = 5 } ]
+
+[[schemes.leader.waves]]
+sets = [ { pct = 70, reps = 5 }, { pct = 80, reps = 5 }, { pct = 90, reps = 5 } ]
+
+[[schemes.leader.waves]]
+sets = [ { pct = 75, reps = 5 }, { pct = 85, reps = 5 }, { pct = 95, reps = 5 } ]
+
+[schemes.anchor]
+label = "5/3/1"
+kind = "anchor"
+tm_bump = true
+supplemental = { type = "fsl", sets = 3, reps = 5 }
+
+[[schemes.anchor.waves]]
+sets = [ { pct = 65, reps = 5 }, { pct = 75, reps = 5 }, { pct = 85, reps = 5, amrap = true } ]
+
+[[schemes.anchor.waves]]
+sets = [ { pct = 70, reps = 3 }, { pct = 80, reps = 3 }, { pct = 90, reps = 3, amrap = true } ]
+
+[[schemes.anchor.waves]]
+sets = [ { pct = 75, reps = 5 }, { pct = 85, reps = 3 }, { pct = 95, reps = 1, amrap = true } ]
+
+# 7th-week deload: no supplemental work.
+[schemes.deload]
+label = "Deload"
+kind = "deload"
+tm_bump = false
+
+[[schemes.deload.waves]]
+sets = [ { pct = 70, reps = 5 }, { pct = 80, reps = 3, reps_max = 5 }, { pct = 90, reps = 1 }, { pct = 100, reps = 1 } ]
+
+# 7th-week TM test: fewer than top_min_reps at the last (100%) set proposes fail_adjust_pct on that lift.
+[schemes.tm_test]
+label = "TM test"
+kind = "tm_test"
+tm_bump = false
+test = { top_min_reps = 3, fail_adjust_pct = -10 }
+
+[[schemes.tm_test.waves]]
+sets = [ { pct = 70, reps = 5 }, { pct = 80, reps = 5 }, { pct = 90, reps = 5 }, { pct = 100, reps = 3, reps_max = 5 } ]
+
+# ---------------------------------------------------------------------------
+# Block sequence. Repeats forever. Each block runs len(scheme.waves) waves.
+# ---------------------------------------------------------------------------
+
+[[blocks]]
+key = "leader_1"
+name = "Fixture Leader 1"
+scheme = "leader"
+
+[[blocks]]
+key = "leader_2"
+name = "Leader 2"
+scheme = "leader"
+
+[[blocks]]
+key = "deload"
+name = "7th-week deload"
+scheme = "deload"
+
+[[blocks]]
+key = "anchor"
+name = "Anchor"
+scheme = "anchor"
+
+[[blocks]]
+key = "tm_test"
+name = "7th-week TM test"
+scheme = "tm_test"
+
+# ---------------------------------------------------------------------------
+# Equipment notes (referenced by accessories). The app never prescribes accessory weight.
+# ---------------------------------------------------------------------------
+
+[equipment.powerblock]
+name = "Elite USA 90 PowerBlock, stage 1"
+min_lb = 5.0
+max_lb = 50.0
+per_hand = true
+note = "5-50 lb per hand. When a movement is maxed out, later logic may suggest pauses or slower tempo."
+
+[equipment.pulley]
+name = "Cable pulley"
+note = ""
+
+[equipment.barbell]
+name = "Barbell and plates"
+note = ""
+
+[equipment.bodyweight]
+name = "Chin-up bar"
+note = ""
+
+# The pulley shares the rack with squat and overhead press: no pulley exercise (pairing, swap or add) while one of
+# these lifts is still to do. The squat FSL therefore pairs with the PowerBlock row and the bench FSL with the face
+# pull (Edward, 2026-11-26).
+[rack_rule]
+equipment = "pulley"
+lifts = ["squat", "press"]
+
+# ---------------------------------------------------------------------------
+# The approved accessory list, by slot: what the swap and add pickers offer (every name is a valid swap target for
+# any accessory). start_weight is only where the stepper starts the first time (per hand for PowerBlocks), never a
+# prescription: the app remembers what you last lifted. The configured accessories below are part of the list.
+# ---------------------------------------------------------------------------
+
+[[catalog]]
+name = "Chin-up"
+slot = "Pull"
+equipment = "bodyweight"
+reps = 5
+reps_max = 10
+
+[[catalog]]
+name = "Pulley pulldown"
+slot = "Pull"
+equipment = "pulley"
+start_weight = 80.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Pulley seated row"
+slot = "Pull"
+equipment = "pulley"
+start_weight = 70.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "One-arm PowerBlock row"
+slot = "Pull"
+equipment = "powerblock"
+start_weight = 50.0
+reps = 10
+reps_max = 12
+per_side = true
+
+[[catalog]]
+name = "Chest-supported DB row"
+slot = "Pull"
+equipment = "powerblock"
+start_weight = 40.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Pulley face pull"
+slot = "Upper back"
+equipment = "pulley"
+start_weight = 40.0
+reps = 12
+reps_max = 15
+
+[[catalog]]
+name = "DB rear-delt fly"
+slot = "Upper back"
+equipment = "powerblock"
+start_weight = 20.0
+reps = 12
+reps_max = 15
+
+[[catalog]]
+name = "PowerBlock lateral raise"
+slot = "Shoulders"
+equipment = "powerblock"
+start_weight = 15.0
+reps = 15
+reps_max = 20
+
+[[catalog]]
+name = "Pulley lateral raise"
+slot = "Shoulders"
+equipment = "pulley"
+start_weight = 15.0
+reps = 12
+reps_max = 15
+
+[[catalog]]
+name = "Seated DB press"
+slot = "Shoulders"
+equipment = "powerblock"
+start_weight = 35.0
+reps = 8
+reps_max = 12
+
+[[catalog]]
+name = "DB bench"
+slot = "Push"
+equipment = "powerblock"
+start_weight = 50.0
+reps = 8
+reps_max = 12
+
+[[catalog]]
+name = "DB incline press"
+slot = "Push"
+equipment = "powerblock"
+start_weight = 40.0
+reps = 8
+reps_max = 12
+
+[[catalog]]
+name = "DB chest fly"
+slot = "Push"
+equipment = "powerblock"
+start_weight = 25.0
+reps = 10
+reps_max = 15
+
+[[catalog]]
+name = "One-arm pulley fly"
+slot = "Push"
+equipment = "pulley"
+start_weight = 15.0
+reps = 12
+reps_max = 15
+per_side = true
+
+[[catalog]]
+name = "PowerBlock curl"
+slot = "Arms"
+equipment = "powerblock"
+start_weight = 25.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Hammer curl"
+slot = "Arms"
+equipment = "powerblock"
+start_weight = 25.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Incline DB curl"
+slot = "Arms"
+equipment = "powerblock"
+start_weight = 20.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Pulley curl"
+slot = "Arms"
+equipment = "pulley"
+start_weight = 30.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Pulley triceps pushdown"
+slot = "Arms"
+equipment = "pulley"
+start_weight = 40.0
+reps = 15
+reps_max = 20
+
+[[catalog]]
+name = "Overhead rope extension"
+slot = "Arms"
+equipment = "pulley"
+start_weight = 35.0
+reps = 10
+reps_max = 15
+
+[[catalog]]
+name = "Overhead DB extension"
+slot = "Arms"
+equipment = "powerblock"
+start_weight = 30.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "DB skull crusher"
+slot = "Arms"
+equipment = "powerblock"
+start_weight = 25.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Barbell skull crusher"
+slot = "Arms"
+equipment = "barbell"
+start_weight = 45.0
+reps = 8
+reps_max = 12
+
+[[catalog]]
+name = "Hanging knee raise"
+slot = "Core"
+equipment = "bodyweight"
+reps = 10
+reps_max = 15
+
+[[catalog]]
+name = "Pulley crunch"
+slot = "Core"
+equipment = "pulley"
+start_weight = 50.0
+reps = 12
+reps_max = 15
+
+[[catalog]]
+name = "DB side bend"
+slot = "Core"
+equipment = "powerblock"
+start_weight = 35.0
+reps = 12
+reps_max = 15
+
+[[catalog]]
+name = "Barbell RDL"
+slot = "Legs"
+equipment = "barbell"
+start_weight = 135.0
+reps = 8
+reps_max = 10
+
+[[catalog]]
+name = "Bulgarian split squat"
+slot = "Legs"
+equipment = "powerblock"
+start_weight = 30.0
+reps = 8
+reps_max = 12
+
+[[catalog]]
+name = "Goblet squat"
+slot = "Legs"
+equipment = "powerblock"
+start_weight = 40.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Step-up"
+slot = "Legs"
+equipment = "powerblock"
+start_weight = 30.0
+reps = 10
+reps_max = 12
+
+[[catalog]]
+name = "Hip thrust"
+slot = "Legs"
+equipment = "barbell"
+start_weight = 155.0
+reps = 8
+reps_max = 12
+
+# ---------------------------------------------------------------------------
+# Session templates. Lifts run in the listed order.
+# Accessory fields: key (slot prefix), name, sets, reps, reps_max (optional), per_side (optional),
+# equipment (key into [equipment.*]), alternatives (optional), pairs_with (optional superset hint).
+# ---------------------------------------------------------------------------
+
+[sessions.A]
+name = "Session A"
+lifts = ["squat", "bench"]
+
+[[sessions.A.accessories]]
+key = "face_pull"
+name = "Pulley face pull"
+sets = 5
+reps = 12
+reps_max = 15
+equipment = "pulley"
+pairs_with = { lift = "bench", kind = "supplemental" }
+
+[[sessions.A.accessories]]
+key = "one_arm_row"
+name = "One-arm PowerBlock row"
+sets = 5
+reps = 10
+reps_max = 12
+per_side = true
+equipment = "powerblock"
+pairs_with = { lift = "squat", kind = "supplemental" }
+
+[[sessions.A.accessories]]
+key = "lateral_raise"
+name = "PowerBlock lateral raise"
+sets = 3
+reps = 15
+reps_max = 20
+equipment = "powerblock"
+
+[sessions.B]
+name = "Session B"
+lifts = ["deadlift", "press"]
+
+[[sessions.B.accessories]]
+key = "curl"
+name = "PowerBlock curl"
+sets = 5
+reps = 10
+reps_max = 12
+equipment = "powerblock"
+pairs_with = { lift = "deadlift", kind = "supplemental" }
+
+[[sessions.B.accessories]]
+key = "chin_up"
+name = "Chin-up"
+sets = 5
+reps = 5
+reps_max = 10
+equipment = "bodyweight"
+alternatives = ["One-arm pulley pulldown"]
+pairs_with = { lift = "press", kind = "supplemental" }
+
+[[sessions.B.accessories]]
+key = "triceps_pushdown"
+name = "Pulley triceps pushdown"
+sets = 3
+reps = 15
+reps_max = 20
+equipment = "pulley"

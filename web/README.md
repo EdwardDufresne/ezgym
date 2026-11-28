@@ -63,9 +63,16 @@ List (grouped by block and week: date, session, main AMRAP results, working-set 
 - Cover: rows are 72 px, the editor shows two steppers side by side, Save / Cancel (or Back) sit in the camera-band zone.
 
 ## Not in this chunk
-Settings > plates / program / rest targets / increments / default accessories, swipe on the review rows, accessory double-progression and rest-target suggestions (the server does not derive them yet), HA hooks. Deploy (compose service, Traefik, forward-auth exemptions for manifest/icons) is chunk 5.
+Program switching is in Settings. Swipe on the review rows, HA hooks and the vault export are below or in their own docs. Deploy (compose service, Traefik, forward-auth exemptions for manifest/icons) is chunk 5.
 
 ## Chunk 4 review fixes
 - Double taps: Start is guarded by an in-flight flag set before the first await; a second Complete within 400 ms of the last one (`DOUBLE_TAP_MS`, `w.lastCompleteAt`) is ignored. Automation that taps Complete faster must wait 450 ms.
 - One set-count definition: working sets lifted (warm-ups and AUX never count; skipped sets are shown apart, never as progress). History shows the server's `work_logged` / `work_skipped`, the same definition.
 - Cover: weight is a visible "lb ±" button (also on the rest line), 3+ plates per side use compact chips, Today collapses proposals to "Review N proposals" with Start above, Complete lists the server's proposals once synced and shows skipped sets as one line.
+
+## Settings (full)
+`ui/settings.js` draws it; `logic/settings.js` holds the rules (pure, `web/test/settings.test.mjs`). Sections: rest and screen toggles, **rest targets** (each main lift's work and FSL, then AMRAP, warm-up, accessory; m:ss steppers in 15 s, the per-lift keys are `squat:work` / `squat:supplemental` in `rest_targets`), **plates** (totals, pairs shown, 0-24), **weight increments** (training-max bump per lift, stepping by the lift's own rounding step), **default accessories** (one row per prescribed accessory, bottom sheet of the slot's approved exercises, rack-rule conflicts switched off; choosing the program's own exercise clears the default), **program** (list from `/state.programs`, tap another, confirm dialog, `settings_changed {program}`), sync with the rejected list, exports, version.
+- Every tap is one `settings_changed` event and shows at once (`applySettings` mirrors the server merge). `refreshState` re-applies settings events still in the outbox over a fresh `/state` (`overlayPending`), so rapid taps never jump back.
+- The workout reads the effective settings from `/state` (`rest_targets` per lift and kind); plate and accessory changes apply to sessions that have not started. After a queued program switch Today says "Program switched" until the new program's first session has loaded (the cached session belongs to the old program).
+- Android back closes the default-accessory sheet or the switch confirm first; the Settings screen on the cover ends at y 409 so nothing scrolls into the camera band.
+- e2e: `web/e2e/settings.test.cjs` (both sizes, API run with `EZGYM_PROGRAMS_DIR=api/tests/fixtures/programs` so a second program exists).

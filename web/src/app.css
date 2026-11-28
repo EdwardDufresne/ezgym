@@ -49,6 +49,16 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 /* settings */
 .opt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; min-height: 48px; }
 .opt-row + .opt-row { border-top: 1px solid var(--line, #222); }
+.cover .screen.in-settings { bottom: 156px; }      /* nothing scrolls into the camera band */
+.in-settings .ez-group { display: flex; flex-direction: column; gap: 2px; }
+.srow { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 4px 0; }
+.srow + .srow { border-top: 1px solid var(--line, #222); }
+.srow .stxt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.srow .sctl { flex: 0 0 196px; }
+.srow .sswatch { flex-direction: row; align-items: center; gap: 10px; }
+.cover .srow { min-height: 72px; }
+.cover .opt-row .ez-chip--tap { min-height: 72px; min-width: 72px; justify-content: center; }
+.cover .srow .sctl { flex-basis: 288px; }
 .rej { padding: 8px 12px; border-radius: var(--radius-m); background: var(--surface-2); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 

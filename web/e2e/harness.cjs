@@ -14,11 +14,11 @@ function freePort() {
   return new Promise((res) => { const s = http.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 }
 
-async function startApi() {
+async function startApi(programsDir) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ezgym-e2e-'));
   const port = await freePort();
   const proc = spawn(path.join(API_DIR, '.venv', 'bin', 'uvicorn'), ['app.main:app', '--port', String(port), '--log-level', 'warning'], {
-    cwd: API_DIR, env: { ...process.env, DATABASE_PATH: path.join(dir, 'e2e.db'), EZGYM_DB_PATH: path.join(dir, 'e2e.db') }, stdio: 'ignore' });
+    cwd: API_DIR, env: { ...process.env, DATABASE_PATH: path.join(dir, 'e2e.db'), EZGYM_DB_PATH: path.join(dir, 'e2e.db'), ...(programsDir ? { EZGYM_PROGRAMS_DIR: programsDir } : {}) }, stdio: 'ignore' });
   for (let i = 0; i < 100; i++) {
     try { const r = await fetch(`http://127.0.0.1:${port}/api/v2/health`); if (r.ok) return { port, proc, dir }; } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 100));
@@ -26,8 +26,8 @@ async function startApi() {
   proc.kill(); throw new Error('uvicorn did not start');
 }
 
-async function start({ webDir }) {
-  const api = await startApi();
+async function start({ webDir, programsDir }) {
+  const api = await startApi(programsDir);
   const flags = { auth: true, down: false, loginHits: 0, apiHits: [] };
   // the identity provider lives on another origin (localhost vs 127.0.0.1), like PocketID does, so the app's service worker never sees it
   const loginUrl = () => `http://localhost:${server.address().port}/__login`;

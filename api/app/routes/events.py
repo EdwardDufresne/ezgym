@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from ..db import get_conn
-from ..deps import get_now, get_program
+from ..deps import get_base_program, get_now, get_program
 from ..events.store import MAX_BATCH, ingest
 from ..program.config_types import ProgramConfig
 from ..services import state as st
@@ -25,7 +25,7 @@ class EventBatch(BaseModel):
 
 @router.post("/events")
 def post_events(batch: EventBatch, conn: sqlite3.Connection = Depends(get_conn),
-                program: ProgramConfig = Depends(get_program), now: datetime = Depends(get_now)):
+                program: ProgramConfig = Depends(get_base_program), now: datetime = Depends(get_now)):
     """Append a batch of events. 200 with one result per event (accepted | duplicate | rejected | retry)."""
     res = ingest(conn, program, batch.events, now=now)
     pending = conn.execute("SELECT COUNT(*) FROM tm_proposals WHERE status = 'pending'").fetchone()[0]

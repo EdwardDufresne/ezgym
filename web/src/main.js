@@ -24,11 +24,12 @@ import { renderHistory, renderHistoryDetail, renderDeleted, afterHistory } from 
 import { overlayList, overlayEntries, startEdit, stepEdit, correctionEvents, findRow, setCountOf, deleteEvent, restoreEvent, dayLabel, UNDO_MS as HUNDO_MS } from './logic/history.js';
 import { renderProgram, renderProgramBlock, renderProgramLift } from './ui/program.js';
 import { renderSettings } from './ui/settings.js';
+import { applySettings, overlayPending, restRows, restChange, stepRest, plateChange, incrementRows, stepIncrement, stepOffset, accessoryRows, accessoryChange } from './logic/settings.js';
 
 const root = document.getElementById('app');
 const EZ = window.EZ;
 const app = {
-  view: 'today', nav: [], dialog: null, toast: null, adjustWeight: false, pick: null, reviewMore: false, reviewOpen: false, note: '',
+  view: 'today', nav: [], dialog: null, toast: null, adjustWeight: false, pick: null, sheet: null, pendingProgram: null, reviewMore: false, reviewOpen: false, note: '',
   w: null, cache: null, history: [], historyLoaded: false, lastTop: {}, decided: {}, doneToday: null, lastStartedSeq: null, store: null,
   hd: null, hdData: null, hdSections: [], hundo: null,
   syncView: { kind: 'idle', pending: 0, rejected: 0, text: '', entries: [] }, bannerOn: false,
@@ -75,11 +76,12 @@ async function doAct(a) {
 async function refreshState() {
   const { res, json } = await getState();
   if (classifyResponse(res) === 'ok' && json && json.next_session) {
-    app.cache = json;
+    const outbox = await app.store.outbox();           // settings tapped since the server last heard from us stay on screen
+    app.cache = json.settings ? { ...json, settings: overlayPending(json.settings, outbox) } : json;
     const pending = new Set((json.pending_proposals || []).map((p) => p.id));
     const decided = Object.fromEntries(Object.entries(app.decided).filter(([id]) => pending.has(id)));
     app.decided = decided;
-    await app.store.commit({ set: { state: json, decided } });
+    await app.store.commit({ set: { state: app.cache, decided } });
     render();
     prefetchAll();
   }
@@ -175,9 +177,28 @@ async function doStart(rx) {
   wake.acquire(); render();
 }
 async function changeSettings(changes) {
-  const cache = app.cache ? { ...app.cache, settings: { ...app.cache.settings, ...changes } } : app.cache;
+  const cache = app.cache ? { ...app.cache, settings: applySettings(app.cache.settings, changes) } : app.cache;
   await persist({ events: [{ type: 'settings_changed', program_id: programId(), payload: { changes } }], set: cache ? { state: cache } : {} });
   app.cache = cache; wake.acquire(); render();
+}
+/** One tap on a Settings stepper: `key` is what it changes (rest:<key>, plate:<size>, inc:<lift>, offset). */
+async function stepSetting(key, dir) {
+  const s = settings(), prog = app.cache && app.cache.program;
+  const [kind, ...rest] = key.split(':'), id = rest.join(':');
+  let changes = null;
+  if (kind === 'offset') {
+    const cur = s.second_buzz_offset_s == null ? 180 : s.second_buzz_offset_s, next = stepOffset(cur, dir);
+    if (next !== cur) changes = { second_buzz_offset_s: next };
+  } else if (!app.cache || !prog) return;
+  else if (kind === 'rest') {
+    const r = restRows(s, prog).find((x) => x.key === id);
+    if (r) { const next = stepRest(r.value, dir); if (next !== r.value) changes = restChange(id, next); }
+  } else if (kind === 'plate') changes = plateChange(s, Number(id), dir);
+  else if (kind === 'inc') {
+    const r = incrementRows(s, prog).find((x) => x.key === id);
+    if (r) { const next = stepIncrement(r.value, r.step, dir); if (next !== r.value) changes = { increments: { [id]: next } }; }
+  }
+  if (changes) await changeSettings(changes);
 }
 function goHome() { app.dialog = null; app.view = 'today'; app.pick = null; return doAct({ type: 'view', view: 'today' }); }
 async function finishDone() {
@@ -233,7 +254,7 @@ const ACTIONS = {
   resumeWorkout: () => { app.view = 'workout'; app.adjustWeight = false; wake.acquire(); return doAct({ type: 'view', view: 'workout' }); },
   retryLoad: () => engine.flush(),
   openSettings: () => { app.nav.push(app.view); app.view = 'settings'; render(); },
-  popScreen: () => { app.view = app.nav.pop() || 'today'; if (app.view !== 'historyDetail') app.hd = null; render(); },
+  popScreen: () => { app.sheet = null; app.view = app.nav.pop() || 'today'; if (app.view !== 'historyDetail') app.hd = null; render(); },
   progBlock: (el) => { app.nav.push('program'); app.view = 'programBlock'; app.progBlockKey = el.dataset.key; app.progOpen = null; guard(loadBlock(el.dataset.key)); },
   progLift: (el) => { app.nav.push(app.view); app.view = 'programLift'; app.progLiftKey = el.dataset.lift; guard(loadLift(el.dataset.lift)); },
   progOpen: (el) => { const q = +el.dataset.seq; app.progOpen = app.progOpen === q ? null : q; render(); },
@@ -247,6 +268,17 @@ const ACTIONS = {
   hdSave: () => guard(hdSave()),
   askDelete: () => { app.dialog = 'deleteSession'; render(); },
   restoreSession: (el) => guard(restoreSession(el.dataset.id, true)),
+  openDefault: (el) => { app.sheet = { kind: 'default', key: el.dataset.key }; render(); },
+  pickDefault: (el) => {
+    const row = accessoryRows(settings(), app.cache.program).find((r) => r.key === (app.sheet && app.sheet.key));
+    app.sheet = null;
+    return row ? guard(changeSettings(accessoryChange(row, el.dataset.name))) : render();
+  },
+  askProgram: (el) => {
+    const active = (settings().program || (app.cache && app.cache.program && app.cache.program.id));
+    if (el.dataset.id === active) return;
+    app.pendingProgram = el.dataset.id; app.dialog = 'switchProgram'; render();
+  },
   syncNow: (el) => (app.syncView.kind === 'auth' || (el && el.dataset.signin) ? signIn() : engine.flush()),
   signin: signIn,
   retryRejected: () => guard(engine.retryRejected()),
@@ -264,7 +296,7 @@ const ACTIONS = {
   openSwap: () => openPicker('swap'),
   pickMore: () => { app.pick = { ...app.pick, more: true, tab: app.pick.tab }; render(); },
   pickTab: (el) => { app.pick = { ...app.pick, tab: el.dataset.slot }; render(); },
-  closeSheet: () => { app.pick = null; render(); },
+  closeSheet: () => { app.pick = null; app.sheet = null; render(); },
   pickSwap: (el) => act({ type: 'swap', name: el.dataset.name }),
   pickAdd: (el) => { const row = app.w.catalog.find((c) => c.name === el.dataset.name); return act({ type: 'addAccessory', row }); },
   none: () => {},
@@ -276,6 +308,7 @@ const DIALOG_OK = {
   end: () => act({ type: 'end' }),
   finishDone: () => guard(finishDone()),
   deleteSession: () => guard(deleteSession()),
+  switchProgram: () => { const id = app.pendingProgram; app.dialog = null; app.pendingProgram = null; if (id) guard(changeSettings({ program: id })); else render(); },
   exitApp: () => { if (mayClose('exitApp', app.view)) { app.dialog = null; backTrap.close(); } },
 };
 
@@ -306,11 +339,9 @@ root.addEventListener('click', (e) => {
     app.hd.edit = stepEdit(app.hd.edit, f.row, a === 'hreps' ? 'reps' : 'weight', b === el.querySelectorAll('.ez-step__btn')[0] ? -1 : 1, (app.hdData && app.hdData.plates && app.hdData.plates.inventory) || []);
     return render();
   }
-  if (a === 'offset') {
+  if (a === 'sstep') {
     const b = e.target.closest('.ez-step__btn'); if (!b) return;
-    const cur = settings().second_buzz_offset_s == null ? 180 : settings().second_buzz_offset_s;
-    const dir = b === el.querySelectorAll('.ez-step__btn')[0] ? -1 : 1;
-    return guard(changeSettings({ second_buzz_offset_s: Math.max(0, Math.min(1800, cur + dir * 30)) }));
+    return guard(stepSetting(el.dataset.k, b === el.querySelectorAll('.ez-step__btn')[0] ? -1 : 1));
   }
   if (a === 'dlgOk') return DIALOG_OK[el.dataset.ok] && DIALOG_OK[el.dataset.ok]();
   if (a === 'pause' && !(app.w && app.w.rest)) return;
@@ -331,11 +362,11 @@ attachSwipe(root, {
 /* ---------- Android back ---------- */
 function onBack() {
   const w = app.w, c = w && w.cards[w.focus];
-  const r = routeBack({ dialog: app.dialog, sheet: app.pick ? app.pick.mode : null, sheetMore: !!(app.pick && app.pick.more && app.pick.mode === 'swap'), view: app.view, screen: w ? w.screen : 'cards', editing: !!(c && c.editing), navDepth: app.nav.length, hdEdit: !!(app.hd && app.hd.edit),
+  const r = routeBack({ dialog: app.dialog, sheet: app.pick ? app.pick.mode : app.sheet ? 'settings' : null, sheetMore: !!(app.pick && app.pick.more && app.pick.mode === 'swap'), view: app.view, screen: w ? w.screen : 'cards', editing: !!(c && c.editing), navDepth: app.nav.length, hdEdit: !!(app.hd && app.hd.edit),
     inline: (app.view === 'programBlock' && app.progOpen != null) || (app.view === 'program' && app.progCv === 'tms') });
   switch (r.type) {
-    case 'closeDialog': app.dialog = null; return render();
-    case 'closeSheet': app.pick = null; return render();
+    case 'closeDialog': app.dialog = null; app.pendingProgram = null; return render();
+    case 'closeSheet': app.pick = null; app.sheet = null; return render();
     case 'pickBack': app.pick = { ...app.pick, more: false }; return render();
     case 'cancelEdit': return act({ type: 'cancelEdit' });
     case 'cancelHdEdit': app.hd.edit = null; return render();
@@ -356,6 +387,10 @@ const DIALOGS = {
   deleteSession: () => {
     const d = app.hdData, n = setCountOf(app.hdSections || []);
     return ['Delete this session?', `${d ? dayLabel(d.started_at) + ' · Session ' + d.session_key + '. ' : ''}Its ${n} working sets leave History and training max proposals are worked out again without them. You can restore it from Recently deleted.`, 'deleteSession', 'Delete session', 'Keep session', true];
+  },
+  switchProgram: () => {
+    const p = ((app.cache && app.cache.programs) || []).find((x) => x.id === app.pendingProgram);
+    return [`Switch to ${p ? p.name : 'this program'}?`, 'Your training maxes and history carry over, and past sessions keep the program they were done on. The next session comes from the new program once this has synced.' + (isActive(app.w) ? ' The workout in progress is not affected.' : ''), 'switchProgram', 'Switch program', 'Keep current', false];
   },
   exitApp: () => ['Close ezgym?', isActive(app.w) ? 'Your workout stays in progress and resumes next time.' : 'Nothing is in progress.', 'exitApp', 'Close', 'Stay', false],
 };

@@ -94,6 +94,7 @@ def build_next_session(conn: sqlite3.Connection, program: ProgramConfig, *, now:
         else:
             seq, tms, plan_settings, accessory_rows = next_seq(conn), current_tms(conn, program), settings, {}
         pending = conn.execute("SELECT COUNT(*) FROM tm_proposals WHERE status = 'pending'").fetchone()[0]
+    program = program.resolve(plan_settings.get("program"))        # an in-progress session keeps the program it started on
     pos = position_for(program, seq)
     inventory = inventory_from_settings(program, plan_settings)
     body = prescription_json(program, pos, tms, inventory)

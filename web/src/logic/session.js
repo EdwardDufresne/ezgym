@@ -158,7 +158,9 @@ function restKindOf(step) {
 
 function targetFor(w, step, settings) {
   const t = (settings || {}).rest_targets || (w.rx.settings || {}).rest_targets || {};
-  return t[restKindOf(step)] || 90;
+  const kind = restKindOf(step);
+  const perLift = (kind === 'work' || kind === 'supplemental') && step.lift ? t[`${step.lift}:${kind}`] : undefined;   // Settings: each main lift's own work and FSL rest
+  return perLift || t[kind] || 90;
 }
 
 export function startWorkout(rx, { sessionId, now, catalog, accW = {}, recents = [] }) {
