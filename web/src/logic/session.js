@@ -20,6 +20,8 @@ import { addKey } from './catalog.js';
 export const STATE_VERSION = 2;
 const WARM = new Set(['bar', 'warmup']);
 const UNDO_MS = 8000;
+/** Actions that leave a held accessory_added alone: navigation, the rest clock and edits of an unlogged draft. */
+const HOLD_ADD_OK = new Set(['focus', 'next', 'prev', 'ringNav', 'openCard', 'cards', 'view', 'undo', 'pause', 'resume', 'buzzed', 'step', 'open', 'back', 'cancelEdit']);
 export const DOUBLE_TAP_MS = 400;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -234,6 +236,13 @@ export function reduce(state, a, ctx = {}) {
   const w = clone(state);
   if (w.undo && now > w.undo.until) w.undo = null;
   const events = [];
+  // An added accessory's event is held while its Undo strip is open (the log is append-only, ADR 0002: a removal has no event).
+  // It lives in the workout, so a reload commits it. Anything that is not plain navigation or draft editing sends it first, and
+  // the event order stays "accessory_added, then its sets".
+  if (w.pendingAdd && (now > w.pendingAdd.until || !HOLD_ADD_OK.has(a.type))) {
+    events.push(w.pendingAdd.event); w.pendingAdd = null;
+    if (w.undo && w.undo.kind === 'add') w.undo = null;
+  }
   const idx = a.card != null ? w.cards.findIndex((c) => c.key === a.card) : w.focus;
   const card = w.cards[idx];
   const noop = () => ({ w: state, events: [] });
@@ -371,16 +380,26 @@ export function reduce(state, a, ctx = {}) {
       const acc = { key, name: row.name, sets, reps: row.reps, reps_max: row.reps_max || null, per_side: !!row.per_side, equipment: row.equipment, added: true, slots: Array.from({ length: sets }, (_, i) => `added:${key}:${i + 1}`) };
       const c = newCard({ key, name: row.name, accessory: true, main: false, added: true, steps: acc.slots.map((_, i) => accStep(acc, i, w.catalog, null, w.accW)) });
       goTo(w, c, 0);
+      const prevFocus = w.focus;
       w.cards.push(c);
       w.focus = w.cards.length - 1;
       remember(w, row.name);
-      events.push(ev(w, 'accessory_added', { key, name: row.name, sets, reps: row.reps, ...(row.reps_max ? { reps_max: row.reps_max } : {}), ...(row.per_side ? { per_side: true } : {}) }));
+      // a second add inside the window: the first one is already sent by the flush above (addAccessory is not in HOLD_ADD_OK)
+      w.pendingAdd = { until: now + UNDO_MS, event: ev(w, 'accessory_added', { key, name: row.name, sets, reps: row.reps, ...(row.reps_max ? { reps_max: row.reps_max } : {}), ...(row.per_side ? { per_side: true } : {}) }) };
+      w.undo = { kind: 'add', text: `Added ${row.name}`, until: now + UNDO_MS, card: key, prevFocus, inverse: [] };
       return { w, events };
     }
     case 'undo': {
       const u = w.undo;
       if (!u || now > u.until) { w.undo = null; return { w, events }; }
-      if (u.kind === 'swap') renameAccessory(w, u.inverse[0].payload.accessory, u.inverse[0].payload.to);
+      if (u.kind === 'add') {
+        // nothing was sent yet, so undoing is just dropping the held event; a card with sets on it (cannot happen: logging sends the event) stays
+        const i = w.cards.findIndex((c) => c.key === u.card);
+        if (w.pendingAdd && i >= 0 && !Object.keys(w.cards[i].log).length) {
+          w.cards.splice(i, 1); w.pendingAdd = null;
+          w.focus = Math.max(0, Math.min(u.prevFocus, w.cards.length)); w.screen = 'cards';
+        }
+      } else if (u.kind === 'swap') renameAccessory(w, u.inverse[0].payload.accessory, u.inverse[0].payload.to);
       else {
         const i = w.cards.findIndex((c) => c.key === u.card);
         if (i >= 0) {

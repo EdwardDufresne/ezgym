@@ -1,6 +1,6 @@
 // The lift cards: a swipeable deck, one card per lift (design A: the mini ring), then the Add accessory card.
 import { A, esc, fmtW, syncPill } from './common.js';
-import { ringFor, summary, isWarm, shortName } from '../logic/session.js';
+import { ringFor, platesFor, summary, isWarm, shortName } from '../logic/session.js';
 import { powerBlockWords } from '../logic/plates.js';
 import { untrainedSlots } from '../logic/catalog.js';
 import { restView, mmss } from '../logic/rest.js';
@@ -37,16 +37,24 @@ function cardProps(w, card, last) {
   return p;
 }
 
-/** The next set of a card as a line: "First set · Warm-up 1", "205 × 5+", its plates or pin. */
-export function nextLine(card) {
+/** What goes on the weight for the next set: plates per side, "Empty bar" / "No plates", the PowerBlock pin, or "Bodyweight". */
+function loadOf(w, s, wt) {
+  if (s.equipment === 'bodyweight') return { text: 'Bodyweight' };
+  if (s.equipment === 'powerblock') return { text: wt == null ? 'PowerBlock' : powerBlockWords(wt) };
+  const plates = w ? platesFor(w, s, wt) : (s.plates || []);
+  return plates.length ? { plates } : { text: s.equipment === 'pulley' ? 'No plates' : 'Empty bar' };
+}
+
+/** The next set of a card as a line: "First set · Warm-up 1", "205 × 5+", its plates or pin. `w` (the workout) adds `load`, the plates for the draft weight. */
+export function nextLine(card, w) {
   if (card.done) return null;
   const s = card.steps[card.cur], started = Object.keys(card.log).length > 0;
-  const w = card.draft && card.draft.weight != null ? card.draft.weight : s.weight;
-  const reps = ' × ' + s.reps + (s.amrap ? '+' : ''), hand = s.equipment === 'powerblock' && w != null;
-  const text = (s.equipment === 'bodyweight' ? 'Bodyweight' : w == null ? '—' : fmtW(w) + (s.equipment === 'powerblock' ? ' lb / hand' : '')) + reps;
+  const wt = card.draft && card.draft.weight != null ? card.draft.weight : s.weight;
+  const reps = ' × ' + s.reps + (s.amrap ? '+' : ''), hand = s.equipment === 'powerblock' && wt != null;
+  const text = (s.equipment === 'bodyweight' ? 'Bodyweight' : wt == null ? '—' : fmtW(wt) + (s.equipment === 'powerblock' ? ' lb / hand' : '')) + reps;
   // short: the glance form for the mini ring ("50 × 10"; the unit goes on its own caps line); tight: the cover form that keeps "/hand"
-  const short = (s.equipment === 'bodyweight' ? 'BW' : w == null ? '—' : fmtW(w)) + reps, tight = (s.equipment === 'bodyweight' ? 'BW' : w == null ? '—' : fmtW(w) + (hand ? '/hand' : '')) + reps;
-  return { short, tight, unit: hand ? 'lb / hand' : null, label: (started ? 'Next set · ' : 'First set · ') + s.label, text, plates: s.accessory ? null : s.plates, pb: s.equipment === 'powerblock' && w != null ? powerBlockWords(w) : null };
+  const short = (s.equipment === 'bodyweight' ? 'BW' : wt == null ? '—' : fmtW(wt)) + reps, tight = (s.equipment === 'bodyweight' ? 'BW' : wt == null ? '—' : fmtW(wt) + (hand ? '/hand' : '')) + reps;
+  return { short, tight, unit: hand ? 'lb / hand' : null, label: (started ? 'Next set · ' : 'First set · ') + s.label, text, plates: s.accessory ? null : s.plates, pb: s.equipment === 'powerblock' && wt != null ? powerBlockWords(wt) : null, load: loadOf(w, s, wt) };
 }
 
 function cardHtml(w, card, cover, last) {
@@ -65,7 +73,9 @@ function cardHtml(w, card, cover, last) {
     return `<article class="${cls}">${head}<div style="display:flex;align-items:center;gap:12px;flex:1;min-height:0"><div style="width:172px;flex:none">${EZ().SetRing({ sets: p.sets, id: 'c' + card.key, labels: false })}</div>` +
       `<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div>${big}</div><div style="display:flex;flex-direction:column;gap:6px"><div><div class="caps muted" style="white-space:nowrap">Top set</div><div class="ez-num num-md${topAm}" style="white-space:nowrap">${esc(p.top)}</div></div></div></div></div></article>`;
   }
-  const facts = `<dl class="ez-card__facts"><div><dt class="caps">Top set</dt><dd class="ez-num num-md${topAm}">${esc(p.top)}</dd></div><div><dt class="caps">${p.done ? 'Today' : 'Last time'}</dt><dd class="ez-num num-md${p.done && p.resultTone ? ' is-' + p.resultTone : ''}">${esc(p.done ? p.result : p.last)}</dd></div></dl>`;
+  // the two facts get the room the old repeat of the first set used: 44 px while both strings fit their half of the card, 28 px beyond that
+  const second = p.done ? p.result : p.last, fsz = Math.max(String(p.top).length, String(second).length) <= 7 ? 'num-lg' : 'num-md';
+  const facts = `<dl class="ez-card__facts"><div><dt class="caps">Top set</dt><dd class="ez-num ${fsz}${topAm}" style="white-space:nowrap">${esc(p.top)}</dd></div><div><dt class="caps">${p.done ? 'Today' : 'Last time'}</dt><dd class="ez-num ${fsz}${p.done && p.resultTone ? ' is-' + p.resultTone : ''}" style="white-space:nowrap">${esc(second)}</dd></div></dl>`;
   return `<article class="${cls}">${head}<div class="ring-wrap">${EZ().SetRing({ sets: p.sets, id: 'c' + card.key, labels: false, centre: `<div style="display:flex;flex-direction:column;align-items:center;gap:4px">${big}</div>` })}</div>${facts}</article>`;
 }
 
@@ -74,7 +84,7 @@ export function renderCards(app, cover, now) {
   const cards = w.cards.map((c, i) => `<div class="dcard" data-i="${i}" style="width:${W}px">${cardHtml(w, c, cover, last)}</div>`).join('') + `<div class="dcard" data-i="${n}" style="width:${W}px">${EZ().LiftCard({ kind: 'add' })}</div>`;
   const left = cover ? 66 : 44, x = left - w.focus * (W + G);
   const dots = `<div style="display:flex;gap:10px;justify-content:center" aria-hidden="true">${w.cards.concat([0]).map((_, i) => `<span style="width:${i === w.focus ? 24 : 8}px;height:8px;border-radius:999px;background:${i === w.focus ? 'var(--ink)' : 'var(--line-strong)'}"></span>`).join('')}</div>`;
-  const F = w.focus < n ? w.cards[w.focus] : null, nl = F ? nextLine(F) : null;
+  const F = w.focus < n ? w.cards[w.focus] : null, nl = F ? nextLine(F, w) : null;
   const started = F && Object.keys(F.log).length > 0;
   const cta = F ? (F.accessory ? shortName(F.name).toLowerCase() : F.name) : '';   // "Start lateral raise": one line, never a paragraph
   const primary = !F ? 'Add accessory' : F.done ? 'Open ' + cta : started ? 'Continue ' + cta : 'Start ' + cta;
@@ -90,13 +100,15 @@ export function renderCards(app, cover, now) {
     h += syncPill(app.syncView).replace('class="sync-pill', 'class="sync-pill cards-pill');
     h += `<div class="abs deck" data-swipe="deck" style="top:100px;left:0;right:0;height:540px"><div class="track" data-swipe-track data-x="${x}" style="transform:translateX(${x}px)">${cards}</div></div>`;
     h += `<nav class="abs" style="left:16px;right:16px;top:656px;display:flex;align-items:center;justify-content:space-between">${A('prev', EZ().Button({ label: '', icon: 'back', variant: 'secondary' }), w.focus === 0 ? ' class="dis"' : '')}${dots}${A('next', EZ().Button({ label: '', icon: 'next', variant: 'secondary' }), w.focus === n ? ' class="dis"' : '')}</nav>`;
-    if (nl) h += `<section class="abs nextbox" style="left:16px;right:16px;top:732px"><span class="caps muted">${esc(nl.label)}</span><span style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="ez-num num-md">${esc(nl.text)}</span>${nl.plates && nl.plates.length ? EZ().PlateList({ plates: nl.plates }) : nl.pb ? `<span class="meta muted2">${esc(nl.pb)}</span>` : ''}</span></section>`;
+    // the box is the load, not the set: the set is already in the ring's centre
+    if (nl) h += `<section class="abs nextbox is-load" style="left:16px;right:16px;top:732px" aria-label="Load for the next set"><span class="caps muted">Load</span><span class="nextbox__v">${nl.load.plates ? EZ().PlateList({ plates: nl.load.plates }) : `<span class="label">${esc(nl.load.text)}</span>`}</span></section>`;
     else if (F) h += `<section class="abs" style="left:16px;right:16px;top:732px"><span class="label" style="color:var(--green)">${esc(F.name)} is done.</span></section>`;
     else h += `<section class="abs" style="left:16px;right:16px;top:732px;display:flex;flex-direction:column;gap:4px"><span class="caps muted">Not trained today</span><span class="label">${esc(untrainedSlots(w, w.catalog).join(' · ') || 'Every slot')}</span></section>`;
     h += `<div class="abs" style="left:16px;right:16px;bottom:24px">${A('openCard', EZ().Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', size: 'lg', block: true }))}</div>`;
   } else {
-    h += `<header class="abs" style="left:12px;right:16px;top:8px;display:flex;align-items:center;gap:12px"><div class="endc">${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</div>` +
-      `<div style="flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:6px">${restCover || `<span class="heading">${esc(w.title)} · ${sm.done}/${sm.sets}</span>`}${dots}</div></header>`;
+    // progress leads (it is what a glance wants); End workout is a quiet ghost on the right, still a 72 px target
+    h += `<header class="abs" style="left:12px;right:16px;top:8px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px">${restCover || `<span class="ez-num num-md" style="white-space:nowrap">${esc(w.title)} · ${sm.done}/${sm.sets}</span>`}${dots}</div>` +
+      `<div class="endc">${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</div></header>`;
     h += syncPill(app.syncView).replace('class="sync-pill', 'class="sync-pill cards-pill');
     h += `<div class="abs deck" data-swipe="deck" style="top:88px;left:0;right:0;height:240px"><div class="track" data-swipe-track data-x="${x}" style="transform:translateX(${x}px)">${cards}</div>` +
       `<div class="abs arrow is-l">${A('prev', EZ().Button({ label: '', icon: 'back', variant: 'secondary' }), w.focus === 0 ? ' class="dis"' : '')}</div>` +
