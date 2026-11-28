@@ -70,6 +70,9 @@ export function renderToday(app, cover, now) {
       ? `<span class="caps muted">Done for today</span><span class="label">${esc(dt.title)}</span><span class="meta muted2">${doneLine(dt)}</span>` + startBtn(`Start ${rx.title}`, cover, 'secondary') + inlineRows(app, rows, cover, true)
       : `<span class="caps muted">Done for today</span><span class="title">${esc(dt.title)}</span><span class="meta muted2">${doneLine(dt)}</span>` +
       `<span class="caps muted">Next session</span><span class="label">${esc(rx.title)}</span><span class="meta muted2">${esc(lifts(rx))} · ${esc(blk(rx))}</span>` + startBtn(`Start ${rx.title}`, cover, 'secondary') + inlineRows(app, rows, cover, true);
+  } else if (rx && app.cache.settings && app.cache.settings.program && rx.program_id !== app.cache.settings.program) {
+    // a program switch is queued: the cached session belongs to the old program, so it cannot be started until the new one has loaded
+    body = `<span class="caps muted">Program switched</span><span class="body muted2">The first session of the new program loads once the change has synced.</span>` + A('retryLoad', EZ().Button({ label: 'Check now', variant: 'secondary', size: sz, block: true }));
   } else if (!rx) {
     body = `<span class="caps muted">No program loaded</span><span class="body muted2">Open ezgym once with a connection to load the first session. After that it works without one.</span>` + A('retryLoad', EZ().Button({ label: 'Try again', variant: 'secondary', size: sz, block: true }));
   } else {

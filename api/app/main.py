@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .db import connect, get_db_path, init_db
-from .program.config import load_program
+from .program.config import load_programs
 from .routes import events, health, program, sessions
 from .services.errors import ApiError
 from .timeutil import utc_now
@@ -36,13 +36,13 @@ def _finite(value):
 
 
 def create_app(*, program_path: str | os.PathLike | None = None, db_path: str | os.PathLike | None = None,
-               clock: Callable | None = None) -> FastAPI:
+               programs_dir: str | os.PathLike | None = None, clock: Callable | None = None) -> FastAPI:
     """Build the app. `program_path` and `db_path` default to the environment (see app.settings);
     `clock` is a zero-argument callable returning an aware datetime (default: the real UTC clock)."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.program = load_program(program_path)
+        app.state.program = load_programs(program_path, programs_dir)
         app.state.db_path = str(db_path) if db_path is not None else str(get_db_path())
         conn = connect(app.state.db_path)
         try:

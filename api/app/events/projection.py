@@ -25,7 +25,10 @@ from ..program.position import position_for
 from ..program.prescription import SessionPrescription, prescribe_session
 from ..program.progression import derive_proposals, top_set_results
 
-DEFAULT_REST_TARGETS = {"bar": 60, "warmup": 60, "work": 180, "amrap": 240, "supplemental": 120, "accessory": 90}
+# Rest targets in seconds. `work` / `supplemental` are the defaults for every lift; "<lift>:work" / "<lift>:supplemental"
+# override them for one lift (squat and deadlift rest longer: brief 5.8). Accessories 1:15, FSL 2:00, warm-ups 1:00.
+DEFAULT_REST_TARGETS = {"bar": 60, "warmup": 60, "work": 180, "amrap": 240, "supplemental": 120, "accessory": 75,
+                        "squat:work": 210, "deadlift:work": 210}
 
 
 @dataclass(frozen=True)
@@ -53,6 +56,7 @@ def default_settings(program: ProgramConfig) -> dict:
         "rest_buzz": True,
         "second_buzz_offset_s": 180,
         "keep_awake": True,
+        "program": program.id,
     }
 
 
@@ -70,6 +74,16 @@ def apply_settings(settings: dict, changes: dict) -> dict:
         else:
             out[k] = v
     return out
+
+
+def _switch_fill(program: ProgramConfig, old: dict, new: dict) -> dict:
+    """After a program switch, a lift the settings know nothing about yet starts at its new program's increment
+    (lifts both programs share keep what was set). Unknown program ids keep the startup program."""
+    if new.get("program") == old.get("program"):
+        return new
+    target = program.resolve(new.get("program"))
+    new["increments"] = {**{k: c.tm_increment for k, c in target.lifts.items()}, **new["increments"]}
+    return new
 
 
 _INC_CACHE: dict = {}
@@ -177,12 +191,12 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
     for e in evs_fold:
         p, t = e.payload, e.type
         if t == "settings_changed":
-            settings = apply_settings(settings, p["changes"])
+            settings = _switch_fill(program, settings, apply_settings(settings, p["changes"]))
             continue
         if t == "suggestion_decided":
             applied = p.get("apply")
             if p["decision"] == "accept" and applied:
-                settings = apply_settings(settings, applied)
+                settings = _switch_fill(program, settings, apply_settings(settings, applied))
             suggestions.append({"event_id": e.id, "suggestion_id": p["suggestion"], "kind": p["kind"],
                                 "decision": p["decision"],
                                 "applied_json": json.dumps(applied, sort_keys=True) if applied else None,
@@ -244,7 +258,11 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
 
     # ---- level 2 -------------------------------------------------------------------------------------------
     order = sorted(sessions.values(), key=lambda s: (s.seq, s.started.key))
-    initial = {lift: float(program.starting_tms[lift]) for lift in program.lifts}
+    initial: dict[str, float] = {}
+    for prog in (program, *program.all_programs.values()):       # the startup program's TMs lead; others fill in new lifts
+        for lift in prog.lifts:
+            initial.setdefault(lift, float(prog.starting_tms[lift]))
+    startup = program
     proposals: dict[str, dict] = {}
     rows: dict[str, list[dict]] = {k: [] for k in (
         "sessions", "set_logs", "aux_sets", "session_accessories", "tm_proposals", "tm_history",
@@ -256,6 +274,7 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
         return float(d.payload["tm"])
 
     for s in order:
+        program = startup.resolve(s.settings.get("program"))        # each session keeps the program it was started on
         tms = dict(initial)
         for d in accepted:
             prop = proposals.get(d.payload["proposal"])
@@ -266,7 +285,7 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
         table = _slot_table(rx, s.added)
         slots_by_session[s.id] = table
         rows["sessions"].append({
-            "id": s.id, "seq": s.seq, "session_key": pos.session_key, "program_id": s.started.program_id or program.id,
+            "id": s.id, "seq": s.seq, "session_key": pos.session_key, "program_id": program.id,
             "macro_cycle": pos.macro_cycle, "block_key": pos.block_key, "wave": pos.wave, "started_at": s.started.at,
             "ended_at": s.ended_at, "ended": int(s.ended), "ended_early": int(s.ended_early), "minimum": int(s.minimum),
             "note": s.note, "deleted": int(s.deleted), "deleted_at": s.deleted_at,
@@ -333,14 +352,15 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
         prop["decided_at"], prop["decision_event"] = d.at, d.id
         if prop["status"] == "accepted":
             prop["applied_tm"] = decision_tm(d, prop)
-    lift_ix = {lift: i for i, lift in enumerate(program.lifts)}
+    program = startup
+    lift_ix = {lift: i for i, lift in enumerate(initial)}
     rows["tm_proposals"] = sorted(proposals.values(), key=lambda r: (r["trigger_seq"], r["created_at"], lift_ix[r["lift"]], r["id"]))
 
     live = [s for s in order if not s.deleted]
     next_seq = max((s.seq for s in live), default=-1) + 1
     tms_now = dict(initial)
     hist = [{"idx": i, "lift": lift, "tm": initial[lift], "effective_from_seq": 0, "set_at": None, "source": "initial",
-             "proposal_id": None} for i, lift in enumerate(program.lifts)]
+             "proposal_id": None} for i, lift in enumerate(initial)]
     for d in accepted:
         prop = proposals.get(d.payload["proposal"])
         if prop is None:

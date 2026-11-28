@@ -3,6 +3,7 @@
 Every payload model forbids unknown fields. A payload is stored as `model_dump(exclude_unset=True)`: what the
 client sent is what the log holds, nothing is added by the server.
 """
+import re
 from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import UUID
@@ -14,6 +15,7 @@ MAX_WEIGHT = 1500.0
 MIN_YEAR, MAX_YEAR = 1970, 2999
 LIFT_KINDS = ("bar", "warmup", "work", "amrap", "supplemental")
 REST_KINDS = ("bar", "warmup", "work", "amrap", "supplemental", "accessory")
+LIFT_REST_KEY = re.compile(r"^[a-z0-9_]{1,32}:(work|supplemental)$")      # a per-lift override of `work` / `supplemental`
 
 
 class _P(BaseModel):
@@ -134,6 +136,7 @@ class SettingsChanges(_P):
     rest_buzz: bool | None = None
     second_buzz_offset_s: int | None = Field(default=None, ge=0, le=1800)
     keep_awake: bool | None = None
+    program: str | None = Field(default=None, min_length=1, max_length=64)    # switch program (id of a program file)
 
     @field_validator("plate_inventory")
     @classmethod
@@ -147,8 +150,9 @@ class SettingsChanges(_P):
     def _rest(cls, v):
         if v is not None:
             for k, secs in v.items():
-                if k not in REST_KINDS or not 0 <= secs <= 3600:
-                    raise ValueError(f"rest_targets: bad entry {k!r}={secs!r} (kinds: {', '.join(REST_KINDS)}; 0-3600 s)")
+                if (k not in REST_KINDS and not LIFT_REST_KEY.match(k)) or not 0 <= secs <= 3600:
+                    raise ValueError(f"rest_targets: bad entry {k!r}={secs!r} (kinds: {', '.join(REST_KINDS)}, or "
+                                     f"'<lift>:work' / '<lift>:supplemental'; 0-3600 s)")
         return v
 
     @field_validator("increments")

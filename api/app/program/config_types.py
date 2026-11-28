@@ -3,7 +3,7 @@
 Imported through app.program.config. Units are pounds; percentages are whole numbers (65 means 65%).
 See docs/plan-sprint1.md section 4.1.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Mapping
 
 
@@ -164,6 +164,17 @@ class ProgramConfig:
     sessions: Mapping[str, SessionTemplate]
     catalog: tuple[CatalogItem, ...] = ()
     rack_rule: RackRule | None = None
+    # Every program file the server knows (id -> config), shared by all of them; empty on a standalone config.
+    siblings: Mapping[str, "ProgramConfig"] = field(default_factory=dict, repr=False, compare=False)
+    source: str | None = field(default=None, repr=False, compare=False)       # file name, for the Settings list
+
+    @property
+    def all_programs(self) -> Mapping[str, "ProgramConfig"]:
+        return self.siblings or {self.id: self}
+
+    def resolve(self, program_id: str | None) -> "ProgramConfig":
+        """The program with that id (the settings' `program`), or this one when it is unknown or None."""
+        return self.all_programs.get(program_id, self) if program_id else self
 
     @property
     def swap_names(self) -> frozenset[str]:

@@ -14,7 +14,7 @@
  * The VERSION line is stamped by `node web/tools/stamp.mjs` (a hash of the precached files); the node
  * tests fail if it is stale. Never edit it by hand.
  */
-const VERSION = '1.0.0+a2e30fef';
+const VERSION = '1.0.0+f133e757';
 const SHELL_CACHE = 'ezgym-shell-' + VERSION;
 const API_CACHE = 'ezgym-api-v1';
 const API_PATH = '/api/v2/';
@@ -40,6 +40,7 @@ const PRECACHE = [
   "src/logic/outbox.js",
   "src/logic/session.js",
   "src/logic/rest.js",
+  "src/logic/settings.js",
   "src/logic/draft.js",
   "src/logic/back.js",
   "src/logic/update-gate.js",

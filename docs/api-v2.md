@@ -69,7 +69,7 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 | `session_restored` | `{}` | Undoes `session_deleted`: everything comes back. |
 | `tm_proposal_decided` | `proposal` (id, see below), `decision` ("accept"/"hold"), for accept: `tm` (the TM applied, required), `proposed_tm` (what the screen showed), `confirm` (bool) | `tm` differing from the proposed value is a manual override: it must be a multiple of the lift's step and >= the 45 lb bar (`bad_tm`), and more than 25% from the TM in force needs `confirm: true` (`tm_needs_confirm`). Applies from the next session started after the decision. The first decision for a proposal wins; the opposite later decision is `already_decided`; a decision on a superseded proposal made after the newer one existed is `already_decided`. A decision whose proposal has since vanished (session deleted, top set corrected) is kept and applies again if the proposal comes back. |
 | `suggestion_decided` | `suggestion` (id string), `kind` ("rest"/"accessory"), `decision` ("accept"/"keep"), `apply` (optional settings change, applied only on accept) | Records the decision. See "Not built" below: the server does not derive these suggestions yet. |
-| `settings_changed` | `changes`: any of `plate_inventory` (`[{plate, count}]`, plates TOTAL, loading uses pairs), `rest_targets` (`{bar,warmup,work,amrap,supplemental,accessory: seconds}`, merged key by key), `increments` (`{lift: lb}`, merged), `default_accessories` (`{accessory key: name, null clears}`), `rest_buzz`, `second_buzz_offset_s` (default 180), `keep_awake` | Re-plans future sessions only: a session snapshots TMs and settings when it starts, history keeps what was lifted, and a session in progress keeps its plates. |
+| `settings_changed` | `changes`: any of `plate_inventory` (`[{plate, count}]`, plates TOTAL, loading uses pairs), `rest_targets` (`{bar,warmup,work,amrap,supplemental,accessory: seconds}`, merged key by key; plus per-lift overrides `"<lift>:work"` / `"<lift>:supplemental"`, which beat the global kind, `unknown_lift` if the lift is not in the program), `increments` (`{lift: lb}`, merged), `default_accessories` (`{accessory key: name, null clears}`), `rest_buzz`, `second_buzz_offset_s` (default 180), `keep_awake`, `program` (id of a program file, see "Programs"; `unknown_program` otherwise) | Re-plans future sessions only: a session snapshots TMs and settings when it starts, history keeps what was lifted, and a session in progress keeps its plates. |
 
 ### Proposal ids
 
@@ -93,6 +93,17 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 
 The next-session payload also carries `catalog` (the approved accessory list: `name`, `slot`, `equipment`, `start_weight`, `reps`, `reps_max`, `per_side`; every name is a valid `accessory_swapped` target) and `rack_rule` (`{equipment, lifts}`: no such equipment while one of those lifts is still to do). It is otherwise unchanged from sprint 1 (lifts with per-set weight, plate stacks and deltas, accessories) plus: `session_id`, `in_progress`, `settings` (everything but the plate inventory), `plates.inventory` (the inventory in force for that session), and per accessory `configured_name`, `added`; the accessory `name` already reflects the swap (in progress) or the default accessory setting.
 
+## Programs (Settings > Program)
+
+The server loads the startup program (`EZGYM_PROGRAM_FILE`, default `programs/newborn_531.toml`) and every other valid `*.toml` in `EZGYM_PROGRAMS_DIR` (default `programs/`; a file that does not parse is skipped and logged). `GET /state` lists them as `programs` (`id`, `name`, `file`, `active`, `session_order`, `lifts`, `blocks`). `settings_changed {program: <id>}` switches: the `program` setting is part of the settings every session snapshots when it starts, so
+
+* **future** sessions (and `/sessions/next`, `/state`, `/program`) come from the new program; a session in progress keeps the program it started on;
+* TMs, TM history, proposals and the session position (`seq`) carry over (a lift the old program did not have starts at the new program's starting TM; lifts both share keep their TM);
+* **history** keeps each session's program: `program_id` and `program_name` on every summary, and `GET /history/{id}` prescribes it from its own program;
+* plate inventory, rest targets and the other settings carry over; a lift the settings know nothing about yet gets the new program's `tm_increment`.
+
+Events may carry the `program_id` of any known program (`wrong_program` otherwise). `GET /state` also returns `program.lifts` (`key`, `name`, `step`, `tm_increment`) and `program.accessories` (`key`, `name`, `slot`, `session_key`, `lifts`, `pairs_with`), which Settings reads. A second program for tests lives in `api/tests/fixtures/programs/`; production lists only `newborn_531` until Edward adds a file.
+
 ## Projection rules
 
 The cache tables (`sessions`, `set_logs`, `aux_sets`, `session_accessories`, `tm_proposals`, `tm_history`, `suggestion_decisions`, `settings`, `ignored_events`) are rewritten from the whole log after every accepted batch by `app.events.projection.project()`, a pure function of the SET of events:
@@ -107,5 +118,4 @@ The cache tables (`sessions`, `set_logs`, `aux_sets`, `session_accessories`, `tm
 ## Not built (TODO, on purpose)
 
 * **Accessory double-progression bumps and rest-target suggestions.** The `suggestion_decided` event and its storage exist so the log format is stable, but the server derives no such suggestions yet. They need rest times and accessory top-of-range history in the log (a `rest` field on `set_logged`) and a rule per accessory; no half-built logic is shipped.
-* **Program switching** (Settings > Program). One program file is loaded at startup; events already carry `program_id` and sessions store it.
 * **Nightly export into the ESD vault and the cycle-end summary note** (consumers of `GET /export`).
