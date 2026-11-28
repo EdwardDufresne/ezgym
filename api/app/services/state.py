@@ -142,11 +142,19 @@ def _summary(conn: sqlite3.Connection, program: ProgramConfig, r: sqlite3.Row) -
             "program_name": program.name, "block_key": r["block_key"], "wave": r["wave"], "started_at": r["started_at"], "ended_at": r["ended_at"],
             "status": "deleted" if r["deleted"] else ("done" if r["ended"] else "in_progress"),
             "ended_early": bool(r["ended_early"]), "minimum": bool(r["minimum"]), "note": r["note"],
+            # sets_logged / sets_skipped keep their old meaning (every set, warm-ups included). The fields below are the
+            # definition the app shows on Today and Complete: working sets (everything but bar and warm-up sets) lifted
+            # and skipped, warm-ups apart. AUX sets are in neither.
             "sets_logged": sum(1 for s in sets if not s["skipped"] and s["reps"] is not None),
             "sets_skipped": sum(1 for s in sets if s["skipped"]),
             # the one set count the app shows (Today, Workout complete, History): working sets only, warm-ups never count
             "work_logged": sum(1 for s in sets if s["kind"] not in WARM_KINDS and not s["skipped"] and s["reps"] is not None),
-            "work_skipped": sum(1 for s in sets if s["kind"] not in WARM_KINDS and s["skipped"]), "top_sets": top}
+            "work_skipped": sum(1 for s in sets if s["kind"] not in WARM_KINDS and s["skipped"]),
+            "working_sets_done": sum(1 for s in sets if s["kind"] not in WARM_KINDS and not s["skipped"] and s["reps"] is not None),
+            "working_sets_skipped": sum(1 for s in sets if s["kind"] not in WARM_KINDS and s["skipped"]),
+            "warmups_done": sum(1 for s in sets if s["kind"] in WARM_KINDS and not s["skipped"] and s["reps"] is not None),
+            "warmups_skipped": sum(1 for s in sets if s["kind"] in WARM_KINDS and s["skipped"]),
+            "top_sets": top}
 
 
 def history(conn: sqlite3.Connection, program: ProgramConfig, *, include_deleted: bool = False, limit: int = 200,

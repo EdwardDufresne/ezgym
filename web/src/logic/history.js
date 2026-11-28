@@ -1,7 +1,7 @@
 // History: the list, the session detail and corrections. Pure (no DOM, no clock, no network).
 //
 // Everything the server knows arrives as GET /history and GET /history/{id}. Everything the person does is an event
-// (set_corrected, aux_set_deleted + aux_set_added, session_deleted, session_restored). Until the outbox has sent them
+// (set_corrected, aux_set_corrected, session_deleted, session_restored). Until the outbox has sent them
 // the screen shows what the person asked for, marked "waiting to sync": `overlayList` and `applyPending` lay the
 // unsent events over the server's data. Results (AMRAP, e1RM, proposals) are only ever derived by the server.
 import { buildCards, isWarm } from './session.js';
@@ -66,8 +66,10 @@ export function resultsOf(h) {
 
 /** The set counts line. The one definition: working sets lifted, warm-ups never count, skipped sets named apart (same as Today and Workout complete). */
 export function countsLine(h) {
-  if (h.work_logged == null) return `${h.sets_logged} sets logged incl. warm-ups${h.sets_skipped ? ` · ${h.sets_skipped} skipped` : ''}`;
-  return `${h.work_logged} working sets logged${h.work_skipped ? ` · ${h.work_skipped} skipped` : ''}`;
+  const done = h.working_sets_done ?? h.work_logged;
+  if (done == null) return `${h.sets_logged} sets logged incl. warm-ups${h.sets_skipped ? ` · ${h.sets_skipped} skipped` : ''}`;
+  const skipped = h.working_sets_skipped ?? h.work_skipped ?? 0;
+  return `${done} working sets logged${skipped ? ` · ${skipped} skipped` : ''}`;
 }
 
 export function minutesOf(h) {
@@ -100,6 +102,11 @@ export function applyPending(detail, entries) {
       if ('reps' in p) { lg.reps = p.reps; lg.status = 'logged'; lg.skip_reason = null; }
       if ('weight' in p) lg.weight = p.weight;
       d.pendingSlots.push(p.slot);
+    } else if (ev.type === 'aux_set_corrected') {
+      const a = d.aux_sets.find((x) => x.aux_id === p.aux_id); if (!a) continue;
+      if ('reps' in p) a.reps = p.reps;
+      if ('weight' in p) a.weight = p.weight == null ? null : p.weight;
+      d.pendingAux.push(p.aux_id);
     } else if (ev.type === 'aux_set_deleted') {
       d.aux_sets = d.aux_sets.filter((a) => a.aux_id !== p.aux_id);
     } else if (ev.type === 'aux_set_added') {
@@ -202,16 +209,13 @@ export const editChanged = (edit) => edit.was !== 'logged' || edit.weight !== ed
 
 /**
  * The events a correction sends. A prescribed set: set_corrected (reps + weight; reps un-skips it). An AUX set has no slot, so,
- * as in the workout, it is replaced: aux_set_deleted for the old one, aux_set_added (new id) for the corrected one.
+ * as in the workout, it is one aux_set_corrected on its aux_id (the row keeps its place and number; weight null clears it).
  */
 export function correctionEvents(edit, row, { sessionId, programId, newId }) {
   if (!edit || !row || !editChanged(edit)) return [];
   const base = { session_id: sessionId, program_id: programId };
   if (row.aux) {
-    return [
-      { ...base, type: 'aux_set_deleted', payload: { aux_id: row.auxId } },
-      { ...base, type: 'aux_set_added', payload: { aux_id: newId(), exercise: row.exercise, reps: edit.reps, ...(edit.weight != null ? { weight: edit.weight } : {}), ...(row.note ? { note: row.note } : {}) } },
-    ];
+    return [{ ...base, type: 'aux_set_corrected', payload: { aux_id: row.auxId, reps: edit.reps, weight: edit.weight == null ? null : edit.weight } }];
   }
   return [{ ...base, type: 'set_corrected', payload: { slot: row.slot, reps: edit.reps, weight: edit.weight } }];
 }

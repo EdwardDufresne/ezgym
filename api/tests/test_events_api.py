@@ -577,3 +577,60 @@ def test_swap_accepts_any_catalog_name_and_the_payload_ships_the_catalog_and_rac
     assert one(client, event("accessory_swapped", {"accessory": "face_pull", "to": "DB rear-delt fly"}, session_id=sid))["status"] == "accepted"
     assert one(client, event("accessory_swapped", {"accessory": "face_pull", "to": "Pulley face pull"}, session_id=sid))["status"] == "accepted"
     assert one(client, event("accessory_swapped", {"accessory": "face_pull", "to": "Band pull-apart"}, session_id=sid))["code"] == "unknown_alternative"
+
+
+# ------------------------------------------------------------------------------------------ aux corrections, history counts
+
+def _history(client):
+    body = get(client, "/history").json()
+    return body["sessions"] if isinstance(body, dict) else body
+
+
+def test_aux_set_corrected_replaces_fields(client):
+    sid, _ = start(client)
+    aux = new_uuid()
+    one(client, event("aux_set_added", {"aux_id": aux, "exercise": "Dips", "reps": 12, "weight": 25}, session_id=sid))
+    assert one(client, event("aux_set_corrected", {"aux_id": aux, "reps": 10}, session_id=sid))["status"] == "accepted"
+    a = detail(client, sid)["aux_sets"][0]
+    assert (a["reps"], a["weight"], a["exercise"]) == (10, 25.0, "Dips")
+    one(client, event("aux_set_corrected", {"aux_id": aux, "weight": None}, session_id=sid))      # weight cleared, reps kept
+    a = detail(client, sid)["aux_sets"][0]
+    assert (a["reps"], a["weight"]) == (10, None)
+    one(client, event("aux_set_corrected", {"aux_id": aux, "reps": 8, "weight": 30}, session_id=sid))
+    a = detail(client, sid)["aux_sets"][0]
+    assert (a["reps"], a["weight"]) == (8, 30.0)
+    for bad in ({"aux_id": aux}, {"aux_id": aux, "reps": None}, {"aux_id": aux, "reps": -1}):
+        assert one(client, event("aux_set_corrected", bad, session_id=sid))["status"] == "rejected"
+    r = one(client, event("aux_set_corrected", {"aux_id": new_uuid(), "reps": 3}, session_id=sid))
+    assert (r["status"], r["code"]) == ("retry", "unknown_aux_set")
+
+
+def test_aux_correction_sent_before_its_add_lands_in_one_batch(client):
+    sid, _ = start(client)
+    aux = new_uuid()
+    add = event("aux_set_added", {"aux_id": aux, "exercise": "Dips", "reps": 12}, session_id=sid)
+    tick()
+    cor = event("aux_set_corrected", {"aux_id": aux, "reps": 9}, session_id=sid)
+    res = send(client, cor, add)
+    assert [r["status"] for r in res] == ["accepted", "accepted"]
+    assert detail(client, sid)["aux_sets"][0]["reps"] == 9
+
+
+def test_history_summary_counts_working_sets_apart_from_warmups(client):
+    sid, nxt = start(client)
+    send(client, *set_events(sid, nxt))
+    one(client, event("session_ended", {}, session_id=sid))
+    d = next(h for h in _history(client) if h["id"] == sid)
+    sets = [s for l in nxt["lifts"] for s in l["sets"]]
+    warm = sum(1 for s in sets if s["kind"] in ("bar", "warmup"))
+    work = len(sets) - warm
+    assert warm > 0 and d["warmups_done"] == warm and d["working_sets_done"] == work
+    assert d["sets_logged"] == warm + work                               # old field unchanged
+    assert d["working_sets_skipped"] == d["warmups_skipped"] == 0
+    wslot = next(s["slot"] for s in sets if s["kind"] == "warmup")
+    xslot = next(s["slot"] for s in sets if s["kind"] == "work")
+    one(client, event("set_skipped", {"slot": wslot}, session_id=sid))
+    one(client, event("set_skipped", {"slot": xslot}, session_id=sid))
+    d = next(h for h in _history(client) if h["id"] == sid)
+    assert (d["warmups_done"], d["warmups_skipped"], d["working_sets_done"], d["working_sets_skipped"]) == (warm - 1, 1, work - 1, 1)
+    assert d["sets_skipped"] == 2

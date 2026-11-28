@@ -70,6 +70,21 @@ class AuxSetAdded(_P):
     note: str | None = Field(default=None, max_length=200)
 
 
+class AuxSetCorrected(_P):
+    """Partial replacement of one AUX set: only the fields present change (weight: null clears the weight)."""
+    aux_id: UUID
+    reps: int | None = Field(default=None, ge=0, le=MAX_REPS)
+    weight: float | None = Weight
+
+    @model_validator(mode="after")
+    def _something(self) -> "AuxSetCorrected":
+        if not ({"reps", "weight"} & self.model_fields_set):
+            raise ValueError("aux_set_corrected needs reps and/or weight")
+        if "reps" in self.model_fields_set and self.reps is None:
+            raise ValueError("reps cannot be null")
+        return self
+
+
 class AuxSetDeleted(_P):
     aux_id: UUID
 
@@ -197,7 +212,7 @@ class SuggestionDecided(_P):
 PAYLOADS: dict[str, type[_P]] = {
     "session_started": SessionStarted, "set_logged": SetLogged, "set_corrected": SetCorrected,
     "set_skipped": SetSkipped, "set_unskipped": SetUnskipped, "aux_set_added": AuxSetAdded,
-    "aux_set_deleted": AuxSetDeleted, "accessory_swapped": AccessorySwapped, "accessory_added": AccessoryAdded,
+    "aux_set_corrected": AuxSetCorrected, "aux_set_deleted": AuxSetDeleted, "accessory_swapped": AccessorySwapped, "accessory_added": AccessoryAdded,
     "session_ended": SessionEnded, "session_deleted": SessionDeleted, "session_restored": SessionRestored,
     "tm_proposal_decided": TmProposalDecided, "suggestion_decided": SuggestionDecided,
     "settings_changed": SettingsChanged,

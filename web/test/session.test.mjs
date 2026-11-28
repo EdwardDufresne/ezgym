@@ -150,7 +150,7 @@ test('+ Set adds an AUX set at the end of the section on screen, never changes t
   assert.equal(ringFor(w, c).length, base + 3);
 });
 
-test('AUX sets: logging emits aux_set_added, editing re-adds, deleting a logged one emits aux_set_deleted with no undo, an unlogged one emits nothing', () => {
+test('AUX sets: logging emits aux_set_added, editing sends one aux_set_corrected (same id), deleting a logged one emits aux_set_deleted with no undo, an unlogged one emits nothing', () => {
   let { w } = fresh();
   w = run(w, { type: 'openCard' }, { type: 'skipWarmups' }).w;                          // on Work 1
   w = R(w, { type: 'addSet' }).w;                                                       // AUX after Work 3
@@ -165,11 +165,14 @@ test('AUX sets: logging emits aux_set_added, editing re-adds, deleting a logged 
   w = R(w, { type: 'open', i: auxIdx }).w;                                              // edit it
   w = R(w, { type: 'step', field: 'reps', dir: 1 }).w;
   o = R(w, { type: 'complete' }); w = o.w;
-  assert.deepEqual(o.events.map((e) => e.type), ['aux_set_deleted', 'aux_set_added']);
-  assert.equal(o.events[0].payload.aux_id, first); assert.notEqual(o.events[1].payload.aux_id, first); assert.equal(o.events[1].payload.reps, 6);
+  assert.deepEqual(o.events.map((e) => e.type), ['aux_set_corrected']);
+  assert.deepEqual(o.events[0].payload, { aux_id: first, reps: 6, weight: 205 });
+  w = R(w, { type: 'open', i: auxIdx }).w;                                              // edit again: still the same id
+  o = R(w, { type: 'complete' }); w = o.w;
+  assert.deepEqual(o.events.map((e) => e.type), ['aux_set_corrected']); assert.equal(o.events[0].payload.aux_id, first);
   w = R(w, { type: 'open', i: auxIdx }).w;
   o = R(w, { type: 'deleteAux' }); w = o.w;
-  assert.deepEqual(o.events.map((e) => e.type), ['aux_set_deleted']);
+  assert.deepEqual(o.events.map((e) => e.type), ['aux_set_deleted']); assert.equal(o.events[0].payload.aux_id, first);
   assert.equal(w.undo, null);
   assert.equal(c().steps.some((s) => s.aux), false);
   // unlogged aux: delete emits nothing
@@ -433,4 +436,14 @@ test('summary: only lifted working sets count as done; skipped sets are counted 
   w = run(w, { type: 'complete' }, { type: 'skipWarmups' }, { type: 'skip' }).w;
   const sm = summary(w, clock);
   assert.equal(sm.done, 0); assert.equal(sm.skipped, 1);
+});
+
+test('chaos: the deck cannot move while the ring is open, and a saved ring on the Add accessory slot is repaired on restore', () => {
+  let w = fresh().w;
+  w = run(w, { type: 'openCard' }).w;
+  assert.equal(w.screen, 'ring');
+  for (const a of [{ type: 'next' }, { type: 'prev' }, { type: 'focus', i: w.cards.length }]) { const r = R(w, a); assert.equal(r.w.focus, w.focus); assert.equal(r.w.screen, 'ring'); assert.deepEqual(r.events, []); }
+  const bad = JSON.parse(JSON.stringify(w)); bad.focus = bad.cards.length; bad.screen = 'ring';
+  const r = restoreWorkout(bad);
+  assert.equal(r.w.screen, 'cards'); assert.equal(r.w.focus, bad.cards.length); assert.ok(r.repaired.includes('screen'));
 });

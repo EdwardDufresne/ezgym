@@ -157,7 +157,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await until(async () => (await row('squat:work:3').getAttribute('data-status')) === 'logged', 'the row shows the set as logged');
       assert.ok((await text()).includes('★'), 'the AMRAP star shows');
 
-      // ---- an AUX set: replaced (deleted + added), still one AUX row ----
+      // ---- an AUX set: one aux_set_corrected, same aux_id, still one AUX row ----
       const auxRow = page.locator('[data-row^="aux:"]').first();
       await auxRow.scrollIntoViewIfNeeded();
       await auxRow.click();
@@ -165,7 +165,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await click('hdSave');
       await flush();
       const dA2 = await serverDetail(sA);
-      assert.equal(dA2.aux_sets.length, 1); assert.equal(dA2.aux_sets[0].reps, 6);
+      assert.equal(dA2.aux_sets.length, 1); assert.equal(dA2.aux_sets[0].reps, 6); assert.equal(dA2.aux_sets[0].aux_id, dA.aux_sets[0].aux_id, "the AUX id is kept");
       assert.equal(await page.locator('[data-row^="aux:"]').count(), 1);
 
       // ---- offline: the correction queues and shows "Not synced", then goes out once ----

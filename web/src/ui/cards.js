@@ -78,7 +78,7 @@ export function renderCards(app, cover, now) {
   let h = '';
   if (!cover) {
     h += `<header class="abs" style="left:16px;right:16px;top:16px;display:flex;align-items:center;gap:12px"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><h1 class="title" style="margin:0">${esc(w.title)}</h1>` +
-      `<span class="meta muted">${esc(block)} · ${sm.done} of ${sm.sets} sets${sm.skipped ? ` · ${sm.skipped} skipped` : ''}</span>${restLine}</div>${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</header>`;
+      `<span class="meta muted">${esc(block)} · ${sm.done} of ${sm.sets} sets${sm.skipped ? ` · ${sm.skipped} skipped` : ''}</span>${restLine}</div>${A('openPrint', EZ().Button({ label: 'Print', variant: 'ghost' }))}${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</header>`;
     h += syncPill(app.syncView).replace('class="sync-pill', 'class="sync-pill cards-pill');
     h += `<div class="abs deck" data-swipe="deck" style="top:100px;left:0;right:0;height:540px"><div class="track" data-swipe-track data-x="${x}" style="transform:translateX(${x}px)">${cards}</div></div>`;
     h += `<nav class="abs" style="left:16px;right:16px;top:656px;display:flex;align-items:center;justify-content:space-between">${A('prev', EZ().Button({ label: '', icon: 'back', variant: 'secondary' }), w.focus === 0 ? ' class="dis"' : '')}${dots}${A('next', EZ().Button({ label: '', icon: 'next', variant: 'secondary' }), w.focus === n ? ' class="dis"' : '')}</nav>`;

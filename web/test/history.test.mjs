@@ -107,18 +107,17 @@ test('the weight stepper skips weights the plates of that day cannot make', () =
   assert.equal(stepEdit({ ...ed, reps: 0 }, r, 'reps', -1, INV).reps, 0, 'reps stop at 0');
 });
 
-test('an AUX set is corrected by replacing it: aux_set_deleted then aux_set_added with a new id', () => {
+test('an AUX set is corrected in place: one aux_set_corrected on the same aux_id', () => {
   const s = model(), a = s[0].rows.find((r) => r.aux);
   let ed = startEdit(s, a.id);
   assert.deepEqual([ed.weight, ed.reps], [155, 5]);
   ed = stepEdit(ed, a, 'reps', 1, INV);
   const evs = correctionEvents(ed, a, { sessionId: detail.id, programId: 'p', newId: () => 'new-aux' });
-  assert.deepEqual(evs.map((e) => e.type), ['aux_set_deleted', 'aux_set_added']);
-  assert.equal(evs[0].payload.aux_id, a.auxId);
-  assert.deepEqual(evs[1].payload, { aux_id: 'new-aux', exercise: 'Squat', reps: 6, weight: 155, note: 'FSL' });
+  assert.deepEqual(evs.map((e) => e.type), ['aux_set_corrected']);
+  assert.deepEqual(evs[0].payload, { aux_id: a.auxId, reps: 6, weight: 155 });
 });
 
-test('unsent corrections show at once, marked pending, and an unsent AUX replacement swaps the row', () => {
+test('unsent corrections show at once, marked pending, and an unsent AUX correction changes the row in place', () => {
   const entries = [pend('set_corrected', { slot: 'squat:work:3', reps: 9, weight: 205 }, 1), pend('set_corrected', { slot: 'squat:work:1', reps: 6 }, 2)];
   const s = model(entries);
   const r = row(s, 'squat:work:3').row;
@@ -127,7 +126,7 @@ test('unsent corrections show at once, marked pending, and an unsent AUX replace
   assert.equal(row(s, 'squat:work:2').row.pending, false);
   assert.equal(s[0].result.reps, 9, 'the lift result follows the correction on screen');
   assert.equal(applyPending(detail, entries).waiting, 2);
-  const aux = model([pend('aux_set_deleted', { aux_id: '11111111-1111-4111-8111-111111111111' }, 1), pend('aux_set_added', { aux_id: 'n1', exercise: 'Squat', reps: 7, weight: 155, note: 'FSL' }, 2)]);
+  const aux = model([pend('aux_set_corrected', { aux_id: '11111111-1111-4111-8111-111111111111', reps: 7, weight: 155 }, 1)]);
   const rows = aux[0].rows.filter((x) => x.aux);
   assert.equal(rows.length, 1);
   assert.deepEqual([rows[0].reps, rows[0].pending], [7, true]);
