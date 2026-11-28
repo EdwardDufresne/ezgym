@@ -3,6 +3,7 @@
 import { openStore, randomId } from './store.js';
 import { createEngine } from './sync.js';
 import { postEvents, getState, getHistory, getProgramBlock, getProgramLift } from './api.js';
+import { prefetchProgram } from './logic/program.js';
 import { classifyResponse } from './logic/outbox.js';
 import { startWorkout, reduce, isActive, summary } from './logic/session.js';
 import { restoreWorkout, initialView } from './logic/draft.js';
@@ -78,8 +79,19 @@ async function refreshState() {
     app.decided = decided;
     await app.store.commit({ set: { state: json, decided } });
     render();
+    prefetchAll();
   }
   await refreshHistory();
+}
+let prefetching = false;
+/** Fire and forget: keeps block and lift detail in the service worker's cache for offline use. */
+function prefetchAll() {
+  if (prefetching) return;
+  prefetching = true;
+  prefetchProgram(app.cache, {
+    fetchBlock: getProgramBlock, fetchLift: getProgramLift, classify: classifyResponse,
+    onData: (kind, key, json) => { const slot = app.prog[kind]; if (!(slot[key] && slot[key].data)) slot[key] = { status: 'ok', data: json }; },
+  }).finally(() => { prefetching = false; });
 }
 async function refreshHistory() {
   const { res, json } = await getHistory();

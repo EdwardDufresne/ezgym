@@ -128,3 +128,27 @@ export function chartModel(points, currentTm, { width = 340, height = 176, pad =
   if (lastSeq !== xMin) xTicks.push({ x: X(lastSeq), label: `#${lastSeq + 1}` });
   return { width, height, pad, ticks, tmPath: d, e1rmPath: line, dots, xTicks, yMin, yMax, tmEnd: { x: X(xMax), y: Y(tmSteps[tmSteps.length - 1].tm), tm: tmSteps[tmSteps.length - 1].tm } };
 }
+
+/**
+ * Warm every Program-tab detail after a state sync, so a block or lift never opened online still opens at the gym.
+ * The fetches go through the service worker, which keeps each answer. Runs one at a time (gentle on a weak
+ * connection), stops at the first failure (we are offline), and never throws. `onData(kind, key, json)` gets each good answer.
+ */
+export async function prefetchProgram(cache, { fetchBlock, fetchLift, classify, onData = () => {}, cancelled = () => false }) {
+  if (!cache) return 0;
+  const cycle = cache.position ? cache.position.macro_cycle : null;
+  const jobs = [
+    ...(cache.blocks || []).map((b) => ['blocks', b.key, () => fetchBlock(b.key, cycle)]),
+    ...Object.keys(cache.tms || {}).map((l) => ['lifts', l, () => fetchLift(l)]),
+  ];
+  let got = 0;
+  for (const [kind, key, run] of jobs) {
+    if (cancelled()) break;
+    try {
+      const { res, json } = await run();
+      if (classify(res) !== 'ok' || !json || json.detail) break;
+      onData(kind, key, json); got++;
+    } catch { break; }
+  }
+  return got;
+}

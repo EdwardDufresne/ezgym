@@ -82,3 +82,30 @@ test('Android back: an opened session or the cover Maxes list collapses first, t
   assert.deepEqual(routeBack({ ...base, view: 'program', navDepth: 0 }), { type: 'tab', to: 'today' });
   assert.deepEqual(routeBack({ ...base, dialog: 'x', inline: true }), { type: 'closeDialog' });
 });
+
+test('prefetch: warms every block (with the macro cycle) and every lift, in order', async () => {
+  const { prefetchProgram } = await import('../src/logic/program.js');
+  const calls = [], got = [];
+  const ok = { status: 200, type: 'basic', contentType: 'application/json' };
+  const n = await prefetchProgram({ ...cache, position: { ...cache.position, macro_cycle: 2 } }, {
+    fetchBlock: async (k, c) => { calls.push(`b:${k}:${c}`); return { res: ok, json: { k } }; },
+    fetchLift: async (l) => { calls.push(`l:${l}`); return { res: ok, json: { l } }; },
+    classify: (r) => (r && r.status === 200 ? 'ok' : 'offline'),
+    onData: (kind, key) => got.push(`${kind}:${key}`),
+  });
+  assert.equal(n, 7);
+  assert.deepEqual(calls.slice(0, 4), ['b:leader_1:2', 'b:leader_2:2', 'b:deload:2', 'l:squat']);
+  assert.equal(got.length, 7);
+});
+
+test('prefetch: stops at the first failure and never throws', async () => {
+  const { prefetchProgram } = await import('../src/logic/program.js');
+  let calls = 0;
+  const n = await prefetchProgram(cache, {
+    fetchBlock: async () => { calls++; return { res: null, json: null }; },
+    fetchLift: async () => { calls++; throw new Error('x'); },
+    classify: () => 'offline',
+  });
+  assert.equal(n, 0); assert.equal(calls, 1);
+  assert.equal(await prefetchProgram(null, {}), 0);
+});
