@@ -20,3 +20,13 @@ def test_state_program_info_for_settings(client):
     assert prog["lifts"][0]["step"] == 5.0 and prog["lifts"][0]["tm_increment"] == 10.0
     face = next(a for a in prog["accessories"] if a["key"] == "face_pull")
     assert face["slot"] == "Upper back" and face["session_key"] == "A" and "bench" in face["lifts"]
+
+
+def test_state_reports_resolved_program_not_stale_setting(client, db_path):
+    import sqlite3
+    resolved = state(client)["settings"]["program"]
+    c = sqlite3.connect(db_path)
+    c.execute("INSERT OR REPLACE INTO settings(key, value_json) VALUES ('program', '\"removed_program\"')")
+    c.commit()
+    c.close()
+    assert state(client)["settings"]["program"] == resolved

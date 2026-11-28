@@ -245,7 +245,7 @@ def app_state(conn: sqlite3.Connection, program: ProgramConfig, *, now: datetime
                 "current_session": None if cur is None else _summary(conn, program, cur),
                 "next_session": build_next_session(conn, program, now=now),
                 "tms": base["tms"], "pending_proposals": base["pending_proposals"],
-                "settings": {"program": program.id, **read_settings(conn)}, "recent_history": base["recent_sessions"]}
+                "settings": {**read_settings(conn), "program": program.id}, "recent_history": base["recent_sessions"]}
 
 
 # ------------------------------------------------------------------------------------------------ export
