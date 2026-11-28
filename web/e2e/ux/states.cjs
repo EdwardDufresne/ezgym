@@ -256,7 +256,7 @@ async function workoutA(o) {
     const { page, cover } = t, f = flow(t);
     const S = (screen, state, notes, extra = {}) => t.state(screen, state, { workout: true, notes, ...extra });
     await t.open();
-    t.missing('ring', 'per-exercise-menu', 'this build has no per-exercise menu: per-exercise actions are the ring's fixed slots (Pause, Skip, + Set plus Skip warm-ups, Delete set or Swap where they apply; open shows all six), all covered by the ring states', { workout: true });
+    t.missing('ring', 'per-exercise-menu', 'this build has no per-exercise menu: per-exercise actions are the ring\'s fixed slots (Pause, Skip, + Set plus Skip warm-ups, Delete set or Swap where they apply; open shows all six), all covered by the ring states', { workout: true });
     await t.click('start'); await until(async () => (await t.screen()) === 'cards', 'cards');
     await S('cards', 'start-first-card', 'workout just started, squat card, nothing logged');
     await t.click('next'); await page.waitForTimeout(350);
