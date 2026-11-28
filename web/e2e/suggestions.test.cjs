@@ -131,9 +131,11 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       {
         await until(() => page.locator('[data-proposal-list]').count(), 'suggestions listed on Complete');
         const srv = await (await fetch(rig.apiUrl + 'state')).json();
-        assert.equal(await page.locator('[data-proposal]').count(), srv.pending_proposals.length + srv.pending_suggestions.length, 'Complete lists what the server still has pending');
-        assert.ok(await page.locator('[data-proposal]').count() >= 1);
-        assert.match(await page.locator('[data-proposal-list]').innerText(), /proposals/i);
+        // one line, not the list: "N proposals · review on Today"; the review itself is under Start on Today
+        const nSrv = srv.pending_proposals.length + srv.pending_suggestions.length;
+        assert.equal(await page.locator('[data-proposal]').count(), 0, 'Complete no longer lists every proposal');
+        assert.ok(nSrv >= 1);
+        assert.equal((await page.locator('[data-proposal-count]').innerText()).trim(), `${nSrv} ${nSrv === 1 ? 'proposal' : 'proposals'} · review on Today`);
       }
       await page.waitForTimeout(300); await shot('5-complete');
       await click('finishDone');
