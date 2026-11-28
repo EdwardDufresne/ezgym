@@ -16,8 +16,8 @@ function centre(w, card, step, cover, now) {
   if (card.done) return `<span class="caps muted">All sets logged</span><span class="label">Tap a dot to correct a set</span>`;
   const amrapLbl = step.amrap ? (step.amrapText || 'AMRAP') : '';
   if (rv && !card.editing) {
-    const from = w.rest && w.rest.card && w.rest.card !== card.key ? esc(card.name) + ' · ' : '';   // the rest began on another lift: say which one this is
-    const nextLine = `<span class="caps muted">Next · ${from}<span style="white-space:nowrap">${esc(step.label)}</span></span><span class="ez-num num-md" data-next-set>${handText(step, d.weight)} × ${d.reps}${step.amrap && d.reps === step.reps ? '+' : ''}</span>`;
+    const from = w.rest && w.rest.card && w.rest.card !== card.key ? `<span class="caps next-lift">${esc(card.name)}</span>` : '';   // the rest began on another lift: say which one this is (own line, cut with … so a long name never spills out of the ring)
+    const nextLine = `<span class="caps muted next-cap">Next · ${esc(step.label)}</span>${from}<span class="ez-num num-md" data-next-set>${handText(step, d.weight)} × ${d.reps}${step.amrap && d.reps === step.reps ? '+' : ''}</span>`;
     return EZ().TimerDisplay({ elapsed: mmss(rv.elapsed), target: mmss(rv.target), over: mmss(Math.max(0, rv.elapsed - rv.target)), state: rv.paused ? 'paused' : rv.over ? 'over' : 'resting' }) +
       (cover ? `<span class="wt-btn is-next" data-a="toggleWeight" role="button" aria-label="Change the next set's weight or reps" data-weight>${nextLine}<span class="wt-hint caps">${EZ().icon('plus', 14)} change</span></span>` : nextLine) +
       (amrapLbl ? `<span class="caps" style="color:var(--amrap)">${esc(amrapLbl)}</span>` : '');

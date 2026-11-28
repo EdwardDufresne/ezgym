@@ -185,7 +185,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await logCard();                                          // rest of squat incl. the AUX set and the rows
       // U32: the last squat set opens the bench ring in place, the rest timer carries on and names the lift
       await until(async () => (await screen()) === 'ring' && (await kvGet(page, 'workout')).focus === 1, 'bench ring straight after squat');
-      assert.match(await page.locator('#app').innerText(), /NEXT · BENCH PRESS · (EMPTY BAR|WARM-UP 1)/i, 'the rest line names the next lift');
+      assert.match(await page.locator('#app').innerText(), /NEXT · (EMPTY BAR|WARM-UP 1)\s*BENCH PRESS/i, 'the rest line names the next lift');
       assert.equal(await page.locator('.ez-timer__t').count(), 1, 'the rest timer carries on');
       await shot('11-ring-bench-opens-after-squat'); await audit('ring after the lift hand-over');
       // the deck is one tap away (Cards) and bench is the centred card

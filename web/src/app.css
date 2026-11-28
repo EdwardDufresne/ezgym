@@ -321,3 +321,11 @@ span.cards-rest { display: inline-flex; flex-direction: row; align-items: baseli
 .cp-head { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 28px; }
 /* the swap sheet's More row is a filled option like its neighbours */
 .ez-opt--more { background: var(--surface-3); box-shadow: none; min-height: 72px; }
+
+/* Ring: the next lift's name sits on its own line and is cut with … (a long accessory name overflowed the cover ring); Back and Complete set never wrap */
+.next-lift { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.wt-btn.is-next { max-width: 100%; min-width: 0; }
+[data-a="back"] .ez-btn, [data-a="complete"] .ez-btn { white-space: nowrap; }
+[data-a="back"] .ez-btn--lg { padding-inline: 14px; }
+[data-a="complete"], [data-a="complete"] .ez-btn { min-width: 0; }
+.next-cap { max-width: 100%; overflow-wrap: anywhere; }
