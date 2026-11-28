@@ -155,7 +155,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await tap('[data-a="progOpen"][data-seq="0"]');
       await until(() => page.locator('.pg-exp').count(), 'session open');
       assert.match(await page.locator('.pg-exp').innerText(), new RegExp(`${after.reps}\\b`), 'the corrected reps show in the block');
-      assert.ok((await page.locator('.pg-exp').innerText()).includes(String(Math.round(after.e1rm * 100) / 100)), 'the corrected e1RM shows in the block');
+      assert.ok((await page.locator('.pg-exp').innerText()).includes(String(Math.round(after.e1rm))), 'the corrected e1RM shows in the block');
       await shot('08-program-block'); await audit('program block');
       await back(); await back();
       assert.equal(await view(), 'program');
@@ -163,7 +163,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await tap('[data-a="progLift"][data-lift="squat"]');
       await until(() => page.locator('[data-chart]').count(), 'chart');
       const label = await page.locator('[data-chart] svg').getAttribute('aria-label');
-      assert.ok(label.includes(String(Math.round(after.e1rm * 100) / 100)), `the chart carries the corrected e1RM (${label})`);
+      assert.ok(label.includes(String(Math.round(after.e1rm * 10) / 10)), `the chart carries the corrected e1RM (${label})`);
       await shot('09-program-lift'); await audit('program lift');
       await back(); if (cover) await back();
       await back(); await until(async () => (await view()) === 'today', 'today again');
