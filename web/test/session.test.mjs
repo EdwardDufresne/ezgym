@@ -434,3 +434,13 @@ test('summary: only lifted working sets count as done; skipped sets are counted 
   const sm = summary(w, clock);
   assert.equal(sm.done, 0); assert.equal(sm.skipped, 1);
 });
+
+test('chaos: the deck cannot move while the ring is open, and a saved ring on the Add accessory slot is repaired on restore', () => {
+  let w = fresh().w;
+  w = run(w, { type: 'openCard' }).w;
+  assert.equal(w.screen, 'ring');
+  for (const a of [{ type: 'next' }, { type: 'prev' }, { type: 'focus', i: w.cards.length }]) { const r = R(w, a); assert.equal(r.w.focus, w.focus); assert.equal(r.w.screen, 'ring'); assert.deepEqual(r.events, []); }
+  const bad = JSON.parse(JSON.stringify(w)); bad.focus = bad.cards.length; bad.screen = 'ring';
+  const r = restoreWorkout(bad);
+  assert.equal(r.w.screen, 'cards'); assert.equal(r.w.focus, bad.cards.length); assert.ok(r.repaired.includes('screen'));
+});

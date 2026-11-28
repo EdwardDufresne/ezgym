@@ -15,6 +15,7 @@ Open it at `http://localhost:8080` (service workers need localhost or https). Re
 node --test web/test/*.test.mjs        # pure logic + shell consistency (no browser, no deps)
 node --test web/e2e/smoke.test.cjs     # shell: offline launch, sync, login wall, back trap, updates (SHOTS=<dir> saves screenshots)
 node --test web/e2e/workout.test.cjs   # the workout UI at 411x964 and 480x565 against the real API; screenshots go to web/test/shots/ (gitignored)
+node --test web/e2e/chaos.test.cjs     # chaos test of the whole stack: CHAOS_N (150) seeded random bad days (offline, kills, dropped / duplicated / 500 / login-redirected POSTs, clock skew), then invariants; ~15 min for 150 seeds; header of the file has the knobs
 ```
 The e2e test serves a temp copy of `web/` (so it can ship a "new version" mid-test) behind a tiny server with a login-wall switch.
 

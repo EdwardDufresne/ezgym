@@ -209,9 +209,11 @@ export function reduce(state, a, ctx = {}) {
 
   switch (a.type) {
     /* ---- navigation ---- */
-    case 'focus': { w.focus = Math.max(0, Math.min(w.cards.length, a.i)); return { w, events }; }
-    case 'next': w.focus = Math.min(w.cards.length, w.focus + 1); return { w, events };
-    case 'prev': w.focus = Math.max(0, w.focus - 1); return { w, events };
+    // the deck moves only on the cards screen: a deck swipe that lands after the ring opened would park the focus on the Add accessory
+    // card behind a ring screen (nothing to draw), and that state is saved, so the app could never start again
+    case 'focus': if (w.screen === 'ring') return noop(); w.focus = Math.max(0, Math.min(w.cards.length, a.i)); return { w, events };
+    case 'next': if (w.screen === 'ring') return noop(); w.focus = Math.min(w.cards.length, w.focus + 1); return { w, events };
+    case 'prev': if (w.screen === 'ring') return noop(); w.focus = Math.max(0, w.focus - 1); return { w, events };
     case 'ringNav': { const nf = w.focus + a.dir; if (nf < 0 || nf >= w.cards.length) return noop(); w.focus = nf; return { w, events }; }
     case 'openCard': if (w.focus >= w.cards.length) return noop(); w.screen = 'ring'; w.view = 'workout'; return { w, events };
     case 'cards': w.screen = 'cards'; w.view = 'workout'; return { w, events };

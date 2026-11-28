@@ -53,7 +53,7 @@ async function start({ webDir }) {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}/`;
   return {
-    url, flags, apiUrl: `http://127.0.0.1:${api.port}/api/v2/`,
+    url, flags, apiUrl: `http://127.0.0.1:${api.port}/api/v2/`, apiDir: API_DIR, dbPath: path.join(api.dir, "e2e.db"),
     async stop() { server.closeAllConnections && server.closeAllConnections(); server.close(); api.proc.kill(); fs.rmSync(api.dir, { recursive: true, force: true }); },
   };
 }

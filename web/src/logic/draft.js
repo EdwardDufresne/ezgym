@@ -22,6 +22,7 @@ export function restoreWorkout(saved) {
   }
   if (!Number.isInteger(w.focus) || w.focus < 0 || w.focus > w.cards.length) { w.focus = 0; repaired.push('focus'); }
   if (w.screen !== 'ring' && w.screen !== 'cards') { w.screen = 'cards'; repaired.push('screen'); }
+  if (w.screen === 'ring' && w.focus >= w.cards.length) { w.screen = 'cards'; repaired.push('screen'); }   // the ring has no card to draw on the Add accessory slot
   if (w.rest && (typeof w.rest.startedAt !== 'number' || typeof w.rest.target !== 'number')) { w.rest = null; repaired.push('rest'); }
   if (!w.accW || typeof w.accW !== 'object') w.accW = {};
   if (!Array.isArray(w.catalog)) w.catalog = [];
