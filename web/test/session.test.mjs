@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildCards, startWorkout, reduce, firstOpen, summary, ringFor, isActive, stepsOf, nextUndone, platesFor } from '../src/logic/session.js';
+import { backLabel, nextAfter, buildCards, startWorkout, reduce, firstOpen, summary, ringFor, isActive, stepsOf, nextUndone, platesFor } from '../src/logic/session.js';
 import { nextIsStale } from '../src/ui/today.js';
 import { loggedCount, discardWorkout } from '../src/logic/session.js';
 import { restView, buzzDue, newRest, mmss } from '../src/logic/rest.js';
@@ -25,10 +25,10 @@ const card = (w, key) => w.cards.find((c) => c.key === key);
 const cur = (w) => { const c = w.cards[w.focus]; return c.steps[c.cur]; };
 /** Log every open set of the focused card at the prescribed numbers (AMRAP at `amrapReps`). */
 function logCard(w, { amrapReps } = {}) {
-  const events = [];
+  const events = [], start = w.focus;
   for (let g = 0; g < 100; g++) {
     const c = w.cards[w.focus];
-    if (c.done) break;
+    if (c.done || w.focus !== start) break;     // the lift is finished: the ring has moved on to the next one
     const s = c.steps[c.cur];
     let r = w;
     if (amrapReps != null && s.amrap) while (r.cards[r.focus].draft.reps < amrapReps) r = R(r, { type: 'step', field: 'reps', dir: 1 }).w;
@@ -111,13 +111,13 @@ test('full Session A: every set of every card logged, cards hand over to the nex
   let { w } = fresh();
   const events = [...fresh().events];
   for (let k = 0; k < 3; k++) {
-    w = R(w, { type: 'openCard' }).w;
+    if (w.screen !== 'ring') w = R(w, { type: 'openCard' }).w;
     const o = logCard(w); w = o.w; events.push(...o.events);
-    assert.equal(w.screen, 'cards'); assert.equal(w.cards[k].done, true);
+    assert.equal(w.cards[k].done, true);
     assert.equal(w.focus, k < 2 ? k + 1 : w.cards.length);                              // after the last card: the Add accessory card
-    w.focus = Math.min(w.focus, w.cards.length - 1);
+    assert.equal(w.screen, k < 2 ? 'ring' : 'cards');                                   // the next lift opens in place; the last one ends on the cards
     if (k === 2) assert.equal(nextUndone(w, 0), w.cards.length);
-    w.focus = k + 1;
+    w.focus = Math.min(w.focus, w.cards.length - 1);
   }
   const slots = events.filter((e) => e.type === 'set_logged').map((e) => e.payload.slot);
   assert.equal(slots.length, stepsOf(w).length); assert.equal(new Set(slots).size, slots.length);
@@ -224,14 +224,14 @@ test('skip and skip warm-ups emit skipped events for this lift only; Skip is off
   assert.equal(e.events.length, 0);
 });
 
-test('skipping the last open set finishes the lift: back to the cards with an undo strip that un-skips it', () => {
+test('skipping the last open set finishes the lift: the next lift opens with an undo strip that un-skips it', () => {
   let { w } = fresh();
   w = R(w, { type: 'openCard' }).w;
   const c = w.cards[0];
   for (let i = 0; i < c.steps.length - 1; i++) w = R(w, { type: 'skip' }).w;
-  assert.equal(w.undo, null); assert.equal(w.screen, 'ring');
+  assert.match(w.undo.text, /^Skipped /); assert.equal(w.screen, 'ring');
   const o = R(w, { type: 'skip' });
-  assert.equal(o.w.screen, 'cards'); assert.equal(o.w.cards[0].done, true); assert.equal(o.w.focus, 1);
+  assert.equal(o.w.screen, 'ring'); assert.equal(o.w.cards[0].done, true); assert.equal(o.w.focus, 1);
   assert.equal(o.w.undo.text, 'Skipped the rest of Squat');
   const u = R(o.w, { type: 'undo' });
   assert.deepEqual(u.events.map((e) => [e.type, e.payload.slot]), [['set_unskipped', 'one_arm_row:5']]);
@@ -403,8 +403,8 @@ test('undoing a skipped last set re-opens only that set; other lifts logged mean
   let { w } = fresh();
   w = R(w, { type: 'openCard' }).w;
   for (let i = 0; i < w.cards[0].steps.length; i++) w = R(w, { type: 'skip' }).w;        // skip the whole squat card
-  assert.equal(w.screen, 'cards'); assert.equal(w.focus, 1);
-  w = run(w, { type: 'openCard' }, { type: 'complete' }).w;                                // bench warm-up 1 logged meanwhile
+  assert.equal(w.screen, 'ring'); assert.equal(w.focus, 1);
+  w = run(w, { type: 'complete' }).w;                                                      // bench's first set logged meanwhile
   w.undo = { ...w.undo, until: clock + 5000 };
   const u = R(w, { type: 'undo' });
   assert.equal(u.w.cards[1].log['bench:warmup:1'].status, 'done');
@@ -513,4 +513,103 @@ test('cards: the glance line keeps the per-hand unit ("50/hand × 10" tight, "LB
   const lg = card(w, 'lateral_raise'); lg.steps.forEach((s) => { s.group = 'SEATED LEANING LATERAL RAISE, SLOW NEGATIVES'; });
   assert.ok(ringFor(w, lg).every((d) => d.group === ''), 'a group name over 20 characters is left off the arc');
   assert.ok(ringFor(w, card(w, 'squat')).some((d) => d.group === 'WARM-UP'));
+});
+
+/* ---- ring: next lift in place (U32), undo after every skip (U2), cover next line and Back label (U34, U26) ---- */
+test('U32: the last set of a lift opens the next lift\'s ring, the rest timer carries on and remembers the lift it began on', () => {
+  let { w } = fresh();
+  w = R(w, { type: 'openCard' }).w;
+  w = logCard(w).w;
+  assert.equal(w.screen, 'ring'); assert.equal(w.focus, 1); assert.equal(w.cards[0].done, true);
+  assert.ok(w.rest); assert.equal(w.rest.card, 'squat'); assert.notEqual(w.rest.card, w.cards[w.focus].key);
+  assert.equal(cur(w).slot, w.cards[1].steps[0].slot);
+  // the deck is one tap away and keeps the same lift centred
+  const c = R(w, { type: 'cards' }).w;
+  assert.equal(c.screen, 'cards'); assert.equal(c.focus, 1);
+});
+
+test('U32: correcting a finished lift\'s set goes back to the cards, not on to the next lift; skipped-then-logged too', () => {
+  let { w } = fresh();
+  w = R(w, { type: 'openCard' }).w;
+  w = logCard(w).w;                                                 // squat done, ring on bench
+  w = R(R(w, { type: 'ringNav', dir: -1 }).w, { type: 'open', i: 2 }).w;   // back on squat: tap a ring dot
+  assert.equal(w.cards[0].editing, true);
+  const o = R(w, { type: 'complete' });
+  assert.equal(o.events[0].type, 'set_corrected');
+  assert.equal(o.w.screen, 'cards'); assert.equal(o.w.cards[0].done, true);
+  // a lift finished by logging its last open set after an earlier skip is a hand-over, not a correction: the next lift opens
+  let v = R(fresh().w, { type: 'openCard' }).w;
+  v = R(v, { type: 'skip' }).w;
+  v = run(v, ...Array.from({ length: v.cards[0].steps.length - 1 }, () => ({ type: 'complete' }))).w;
+  assert.equal(v.cards[0].done, true); assert.equal(v.screen, 'ring'); assert.equal(v.focus, 1);
+});
+
+test('U32: the last lift still ends on the cards (Add accessory), and a skip that finishes the lift opens the next one', () => {
+  let { w } = fresh();
+  for (let k = 0; k < w.cards.length; k++) {
+    if (w.screen !== 'ring') w = R(w, { type: 'openCard' }).w;
+    w = logCard(w).w;
+  }
+  assert.equal(w.screen, 'cards'); assert.equal(w.focus, w.cards.length);
+});
+
+test('U2: every Skip raises the undo strip; Undo restores that one set to not-done and sends set_unskipped', () => {
+  let { w } = fresh();
+  w = run(R(w, { type: 'openCard' }).w, { type: 'skipWarmups' }).w;          // on Work 1
+  const s = R(w, { type: 'skip' });
+  assert.equal(s.w.undo.text, 'Skipped Set 1'); assert.equal(s.w.undo.kind, 'skip');
+  const u = R(s.w, { type: 'undo' });
+  assert.deepEqual(u.events.map((e) => [e.type, e.payload.slot]), [['set_unskipped', 'squat:work:1']]);
+  assert.equal(u.w.cards[0].log['squat:work:1'], undefined); assert.equal(cur(u.w).slot, 'squat:work:1'); assert.equal(u.w.undo, null);
+  // skipped sets stay in the log (append-only): the skip event is never retracted, the inverse is a new event
+  assert.equal(s.events[0].type, 'set_skipped');
+});
+
+test('U2: Skip warm-ups says how many and Undo brings every one of them back; one logged since stays logged', () => {
+  let { w } = fresh();
+  w = R(w, { type: 'openCard' }).w;
+  const o = R(w, { type: 'skipWarmups' });
+  assert.equal(o.w.undo.text, 'Skipped 4 warm-ups');
+  const u = R(o.w, { type: 'undo' });
+  assert.deepEqual(u.events.map((e) => e.payload.slot), ['squat:bar:1', 'squat:warmup:1', 'squat:warmup:2', 'squat:warmup:3']);
+  assert.equal(u.w.cards[0].steps.filter((s) => u.w.cards[0].log[s.id]).length, 0); assert.equal(cur(u.w).slot, 'squat:bar:1');
+  // warm-up 2 is logged late from its ring dot inside the 8 s: Undo leaves it alone and sends no inverse for it
+  let v = R(o.w, { type: 'open', i: 2 }).w;
+  v = R(v, { type: 'complete' }).w;
+  const p = R(v, { type: 'undo' });
+  assert.deepEqual(p.events.map((e) => e.payload.slot), ['squat:bar:1', 'squat:warmup:1', 'squat:warmup:3']);
+  assert.equal(p.w.cards[0].log['squat:warmup:2'].status, 'done');
+  // a single remaining warm-up reads in the singular
+  let one = R(fresh().w, { type: 'openCard' }).w;
+  one = run(one, { type: 'complete' }, { type: 'complete' }, { type: 'complete' }).w;      // bar, warm-up 1, warm-up 2 logged
+  assert.equal(R(one, { type: 'skipWarmups' }).w.undo.text, 'Skipped 1 warm-up');
+});
+
+test('U26: Back names the set it reopens (Set 1, Warm 2, Bar: short enough for the 72 px cover button), Back at the first set', () => {
+  let { w } = fresh();
+  w = R(w, { type: 'openCard' }).w;
+  const c0 = () => w.cards[0];
+  assert.equal(backLabel(c0()), 'Back');                                           // nothing before the first set
+  w = R(w, { type: 'complete' }).w; w = R(w, { type: 'complete' }).w;                     // bar, warm-up 1 logged; now on warm-up 2
+  assert.equal(backLabel(c0()), 'Warm 1');
+  w = R(w, { type: 'skipWarmups' }).w;
+  assert.equal(backLabel(c0()), 'Warm 3');
+  const first = R(fresh().w, { type: 'openCard' }).w; first.cards[0].cur = 1;
+  assert.equal(backLabel(first.cards[0]), 'Bar');
+  const work = JSON.parse(JSON.stringify(c0())); work.cur = work.steps.findIndex((s) => s.slot === 'squat:work:2');
+  assert.equal(backLabel(work), 'Set 1');
+  const done = JSON.parse(JSON.stringify(c0())); done.done = true; done.cur = done.steps.length - 1;
+  assert.equal(backLabel(done), 'Row 5');   // a finished lift: Back reopens its last set, a superset partner by its exercise
+});
+
+test('U34: the cover\'s Next line is the set after this one, with its numbers; none on the last open set', () => {
+  let { w } = fresh();
+  w = run(R(w, { type: 'openCard' }).w, { type: 'skipWarmups' }).w;          // on Work 1
+  const n = nextAfter(w.cards[0]);
+  assert.equal(n.label, 'Set 2'); assert.equal(n.weight, w.cards[0].steps.find((s) => s.slot === 'squat:work:2').weight); assert.equal(n.reps, 5);
+  const last = JSON.parse(JSON.stringify(w.cards[0]));
+  for (const s of last.steps.slice(0, -1)) last.log[s.id] = { status: 'done', weight: s.weight, reps: s.reps };
+  last.cur = last.steps.length - 1;
+  assert.equal(nextAfter(last), null);
+  assert.equal(nextAfter({ ...last, done: true }), null);
 });

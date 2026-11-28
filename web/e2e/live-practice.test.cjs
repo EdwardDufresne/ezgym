@@ -356,7 +356,9 @@ async function playSession(browser, size, vp, issues, log) {
 
   /** Play one main lift's sets from the current step up to (not including) `stopAt` slot, with per-slot hooks. */
   async function play(lift, hooks, stopAt) {
+    const startFocus = (await wk()).focus;
     for (let g = 0; g < 80; g++) {
+      if ((await wk()).focus !== startFocus) return;          // the lift is finished: the ring has opened the next lift in place
       if ((await screen()) !== 'ring') return;
       const { c, s } = await cur();
       if (c.done || s.id === stopAt) return;
@@ -369,7 +371,7 @@ async function playSession(browser, size, vp, issues, log) {
       if (straightIntoPartner) ck(r === rBefore || r == null, `${size} ${s.id}: no rest started after the FSL set (partner is next); rest=${JSON.stringify(r)}`);
       else ck(r && r.startedAt && r.startedAt > (rBefore ? rBefore.startedAt - 1 : 0), `${size} ${s.id}: rest timer started after this set`);
       if (hooks['post:' + s.id]) await hooks['post:' + s.id](s);
-      if ((await screen()) === 'cards') return;
+      if ((await screen()) === 'cards' || (await wk()).focus !== startFocus) return;
     }
     throw new Error('card did not finish');
   }
@@ -517,7 +519,13 @@ async function playSession(browser, size, vp, issues, log) {
   }
 
   await play('squat', squatHooks);
-  await until(async () => (await screen()) === 'cards', 'cards after squat');
+  // the last squat set opens the bench ring in place, the rest timer carrying on and naming the lift; the deck is one tap on Cards
+  await until(async () => (await screen()) === 'ring' && (await wk()).focus === 1, 'bench ring after squat');
+  await sleep(400);
+  ck(/NEXT · BENCH PRESS ·/i.test(await page.locator('#app').innerText()), `${size} the rest line names the next lift`);
+  ck(!!(await restNow()), `${size} the rest timer carries on into the bench ring`);
+  await shot('ring-bench-after-squat'); await audit('bench ring right after squat');
+  await act('cards'); await until(async () => (await screen()) === 'cards', 'cards after squat');
   await sleep(500);
   {
     const w = await wk(); ck(w.focus === 1, `${size} after squat the cards screen focuses bench (focus ${w.focus})`);
@@ -614,7 +622,8 @@ async function playSession(browser, size, vp, issues, log) {
     ck((await cur()).s.name === pick, `${size} swap kept: ${pick}`);
   }
   await play('bench', benchHooks);
-  await until(async () => (await screen()) === 'cards', 'cards after bench');
+  await until(async () => (await screen()) === 'ring' && (await wk()).focus === 2, 'lateral raise ring after bench');
+  await act('cards'); await until(async () => (await screen()) === 'cards', 'cards after bench');
   await sleep(400);
   { const w = await wk(); ck(w.focus === 2, `${size} after bench the focus moves on (focus ${w.focus})`); }
   await shot('cards-bench-done'); await audit('cards after bench');
@@ -690,6 +699,7 @@ async function playSession(browser, size, vp, issues, log) {
     exp.set(lastStep.id, { status: 'skipped' });
   }
   await sleep(600);
+  if ((await screen()) === 'ring') { ck((await wk()).cards[(await wk()).focus].name.toLowerCase().includes('lateral raise'), `${size} finishing Hammer curl opens the one lift still undone`); await act('cards'); await sleep(300); }
   await shot('cards-all-but-lateral-raise');
 
   /* ============ end early -> Workout complete ============ */

@@ -11,7 +11,8 @@
 //         { key, name, accessory, main, steps, log, cur, draft, editing, done }
 //   steps the sets in order. A prescribed set has a server `slot`; an AUX set (+ Set) has none and an `auxId`.
 //   log   { stepId: { status: 'done'|'missed'|'skipped', weight, reps } }
-//   rest  ONE rest timer for the workout (timestamps only); it keeps running while you look at another lift
+//   rest  ONE rest timer for the workout (timestamps only); it keeps running while you look at another lift (`card` = the lift it started on)
+//   undo  the 8 s strip: AUX delete, swap, and every skip / skip warm-ups { kind, text, until, card, step, steps, inverse }
 import { newRest, pauseRest, resumeRest } from './rest.js';
 import { stepWeight, solvePlates, BAR } from './plates.js';
 import { addKey } from './catalog.js';
@@ -186,6 +187,33 @@ export function nextUndone(w, from) {
   return n;
 }
 
+/** The set the ring's Back button reopens for correction (the one before the current set; the last one once the lift is done), or null at the first. */
+export function backTarget(card) {
+  const i = card.done ? card.steps.length - 1 : card.cur - 1;
+  return i >= 0 ? card.steps[i] : null;
+}
+
+/** Back's label: the set it opens ("Set 1", "FSL 2", "Warm 2", "Bar"). Warm-ups and the empty bar are shortened so the label fits the 72 px
+ *  cover button and leaves "Complete set" its room on the open screen; a partner accessory set (its name would not fit) reads by the
+ *  last word of the exercise ("Pull 2"). */
+export function backLabel(card) {
+  const s = backTarget(card);
+  if (!s) return 'Back';
+  if (s.partnerOf) { const w = shortName(s.name).split(' ').pop().toLowerCase(); return w[0].toUpperCase() + w.slice(1) + ' ' + s.n; }
+  return s.label.replace(/^Warm-up /, 'Warm ').replace('Empty bar', 'Bar');
+}
+
+/** The set after the current one, for the cover's "Next" line: label, the numbers it will open on (an accessory keeps the weight
+ *  being lifted when it is the same exercise), AMRAP flag. Null on the last open set. */
+export function nextAfter(card) {
+  if (card.done) return null;
+  const cur = card.steps[card.cur];
+  const nx = card.steps.find((x, i) => i > card.cur && !card.log[x.id]);
+  if (!nx) return null;
+  const weight = nx.accessory && !nx.aux ? (nx.name === cur.name ? card.draft.weight : nx.startWeight) : nx.weight;
+  return { step: nx, label: nx.label, weight: weight ?? null, reps: nx.reps, amrap: !!nx.amrap };
+}
+
 /** Plates shown for a weight in the draft: the server's plan for the prescribed weight, the greedy stack otherwise. */
 export function platesFor(w, step, weight) {
   if (step.equipment === 'bodyweight' || step.equipment === 'powerblock' || weight == null) return [];
@@ -230,6 +258,7 @@ export function reduce(state, a, ctx = {}) {
       if (w.lastCompleteAt != null && now - w.lastCompleteAt < DOUBLE_TAP_MS && now >= w.lastCompleteAt) return noop();
       w.lastCompleteAt = now;
       const prev = card.log[step.id];
+      const wasEditing = card.editing;
       const reps = card.draft.reps, weight = card.draft.weight;
       const miss = step.amrap && reps < step.reps;
       if (step.aux) {
@@ -257,9 +286,9 @@ export function reduce(state, a, ctx = {}) {
       if (!card.editing || !prev) {
         const nxt = card.steps[card.cur + 1];
         const straightIntoPartner = step.kind === 'supplemental' && nxt && nxt.accessory && nxt.partnerOf === 'supplemental';
-        w.rest = straightIntoPartner ? null : newRest({ now, target: targetFor(w, step, ctx.settings), after: step.label });
+        w.rest = straightIntoPartner ? null : { ...newRest({ now, target: targetFor(w, step, ctx.settings), after: step.label }), card: card.key };
       }
-      finishCard(w, card, idx);
+      finishCard(w, card, idx, !wasEditing);
       return { w, events };
     }
     case 'back': {
@@ -279,17 +308,21 @@ export function reduce(state, a, ctx = {}) {
       if (!card || card.done || step.aux || card.editing) return noop();
       events.push(ev(w, 'set_skipped', { slot: step.slot }));
       card.log[step.id] = { status: 'skipped', weight: step.weight, reps: step.reps };
-      const done = finishCard(w, card, idx);
-      if (done) w.undo = { kind: 'skip', text: `Skipped the rest of ${card.name}`, until: now + UNDO_MS, card: card.key, step: step.id, inverse: [ev(w, 'set_unskipped', { slot: step.slot })] };
+      const label = step.label;
+      const done = finishCard(w, card, idx, true);
+      // every skip is undoable for 8 s (11-25 limited the strip to AUX delete, swap and a skipped lift; 11-28 extended it to each Skip)
+      w.undo = { kind: 'skip', text: done ? `Skipped the rest of ${card.name}` : `Skipped ${label}`, until: now + UNDO_MS, card: card.key, step: step.id, steps: [step.id], inverse: [ev(w, 'set_unskipped', { slot: step.slot })] };
       return { w, events };
     }
     case 'skipWarmups': {
       if (!card || card.done || card.editing) return noop();
+      const skipped = [];
       for (const s of card.steps) {
-        if (isWarm(s) && !s.aux && !card.log[s.id]) { events.push(ev(w, 'set_skipped', { slot: s.slot })); card.log[s.id] = { status: 'skipped', weight: s.weight, reps: s.reps }; }
+        if (isWarm(s) && !s.aux && !card.log[s.id]) { events.push(ev(w, 'set_skipped', { slot: s.slot })); card.log[s.id] = { status: 'skipped', weight: s.weight, reps: s.reps }; skipped.push(s); }
       }
       if (!events.length) return noop();
-      finishCard(w, card, idx);
+      finishCard(w, card, idx, true);
+      w.undo = { kind: 'skip', text: `Skipped ${skipped.length} warm-up${skipped.length === 1 ? '' : 's'}`, until: now + UNDO_MS, card: card.key, step: skipped[0].id, steps: skipped.map((s) => s.id), inverse: skipped.map((s) => ev(w, 'set_unskipped', { slot: s.slot })) };
       return { w, events };
     }
     case 'addSet': {
@@ -352,8 +385,12 @@ export function reduce(state, a, ctx = {}) {
         const i = w.cards.findIndex((c) => c.key === u.card);
         if (i >= 0) {
           const c = w.cards[i], si = c.steps.findIndex((x) => x.id === u.step);
-          delete c.log[u.step];
-          goTo(w, c, si >= 0 ? si : firstOpen(c));
+          // only the sets still skipped come back: one logged in the meantime (tap its dot, Complete) stays logged
+          const back = (u.steps || [u.step]).filter((id) => c.log[id] && c.log[id].status === 'skipped');
+          for (const id of back) delete c.log[id];
+          const slots = new Set(back.map((id) => (c.steps.find((x) => x.id === id) || {}).slot));
+          u.inverse = u.inverse.filter((e) => slots.has(e.payload.slot));
+          goTo(w, c, si >= 0 && back.includes(u.step) ? si : firstOpen(c));
           w.focus = i; w.screen = 'ring';
         }
       }
@@ -413,11 +450,18 @@ function renameAccessory(w, key, to) {
   }
 }
 
-/** Move to the first open set; when the card is finished go back to the cards with the next lift centred. Returns whether it finished. */
-function finishCard(w, card, idx) {
+/** Move to the first open set. When the card is finished the next lift's ring opens in place and the rest timer carries on
+ *  (`advance`; the deck is one tap away on Cards). Only the last lift, or a finished lift corrected afterwards (advance false:
+ *  the correction is not a hand-over), goes back to the cards: there the Add accessory card / the deck is the next thing.
+ *  Returns whether it finished. */
+function finishCard(w, card, idx, advance) {
   const wasDone = card.done;
   goTo(w, card, firstOpen(card));
-  if (card.done && !wasDone) { w.screen = 'cards'; w.focus = nextUndone(w, idx); return true; }
+  if (card.done && !wasDone) {
+    w.focus = nextUndone(w, idx);
+    w.screen = advance && w.focus < w.cards.length ? 'ring' : 'cards';
+    return true;
+  }
   return false;
 }
 

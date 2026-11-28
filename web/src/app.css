@@ -41,7 +41,10 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 .wk-head .mid > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cover .band .ez-btn { width: 100%; height: 100%; flex-direction: column; gap: 4px; padding: 0; }
 .acts .ez-ibtn { width: 100%; }
-.acts .ez-ibtn__lbl { text-align: center; line-height: 14px; }
+.acts .ez-ibtn__lbl { text-align: center; line-height: 14px; text-wrap: balance; }
+/* cover Back names its set on one line inside the 72 px button: "Warm 1", "FSL 2" and the longer ones a size down */
+.cover .band [data-a="back"] .ez-btn { white-space: nowrap; }
+.cover .band [data-a="back"].is-long .ez-btn { font-size: 18px; }
 .edit2 .ez-step { grid-template-columns: 72px 1fr 72px; gap: 4px; }
 .edit2 .ez-step__btn { width: 72px; height: 72px; }
 .edit2 .ez-step__val { min-height: 72px; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 4px 2px; }
@@ -300,13 +303,15 @@ span.cards-rest { display: inline-flex; flex-direction: row; align-items: baseli
 .rg-plates .ez-plates__dot { display: none; }
 .rg-plates .ez-pp { flex: 0 1 auto; min-width: 0; padding: 0 6px; }
 .pb-zone figcaption .meta { font-size: 18px; line-height: 22px; color: var(--ink-2); }
-/* cover plates: a fixed 3-column grid of 48 x 32 pills (4 columns of 36 wide when there are more than six) */
+/* cover plates: a fixed 3-column grid of 48 x 40 pills (4 columns of 36 wide when there are 4 or more than six); read at arm's length, so 26 px */
 .cv-plates .ez-plates { display: grid; grid-template-columns: repeat(3, 48px); gap: 4px; }
 .cv-plates .ez-plates__dot { display: none; }
 .cv-plates .ez-plates--empty { display: block; }
-.cv-plates .ez-pp, .cv-plates :is(.ez-pp--plate-5, .ez-pp--plate-2-5, .ez-pp--plate-1-25) { min-width: 0; width: 48px; height: 32px; padding: 0; font-size: 18px; line-height: 20px; }
+.cv-plates .ez-pp, .cv-plates :is(.ez-pp--plate-5, .ez-pp--plate-2-5, .ez-pp--plate-1-25) { min-width: 0; width: 48px; height: 40px; padding: 0; font-size: 26px; line-height: 28px; }
 .cv-plates.is-dense .ez-plates { grid-template-columns: repeat(4, 36px); }
-.cv-plates.is-dense .ez-pp, .cv-plates.is-dense :is(.ez-pp--plate-5, .ez-pp--plate-2-5, .ez-pp--plate-1-25) { width: 36px; }
+.cv-plates.is-dense .ez-pp, .cv-plates.is-dense :is(.ez-pp--plate-5, .ez-pp--plate-2-5, .ez-pp--plate-1-25) { width: 36px; font-size: 22px; }
+/* cover: the set after this one (the freed third row of the action grid) */
+.cv-next { display: flex; flex-direction: column; justify-content: center; gap: 2px; border-top: 1px solid var(--line); }
 
 /* Today with storage unavailable: an inert, visibly-off Start slot (not a button) and the way out, red only as a 2 px edge */
 .start-off { display: flex; align-items: center; justify-content: center; min-height: 72px; border-radius: var(--radius-m); background: var(--surface-2); color: var(--ink-3); font: 600 18px/24px var(--font-sans); }

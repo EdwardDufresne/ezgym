@@ -66,12 +66,14 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       if (!chips.length) { assert.ok(weight <= 45, `no plates for ${weight}`); return; }
       const sum = chips.reduce((a, x) => a + x.t, 0) * 2 + 45;
       assert.equal(sum, weight, `${slot}: plate chips add up to ${weight}`);
-      for (const x of chips) assert.ok(x.l >= 314 && x.r <= 473 && x.b <= 405 && x.top >= 306, `${slot}: plate ${x.t} fully inside the plate panel [${chips.map((y) => y.t).join(" ")} for ${weight}] (${Math.round(x.l)}-${Math.round(x.r)} x ${Math.round(x.top)}-${Math.round(x.b)})`);
+      for (const x of chips) assert.ok(x.l >= 314 && x.r <= 473 && x.b <= 306 && x.top >= 198, `${slot}: plate ${x.t} fully inside the plate panel [${chips.map((y) => y.t).join(" ")} for ${weight}] (${Math.round(x.l)}-${Math.round(x.r)} x ${Math.round(x.top)}-${Math.round(x.b)})`);
     };
     /** Log the card on screen to its end; the AMRAP set gets +7 reps. */
     async function logCard(stopAt) {
+      const start = (await kvGet(page, 'workout')).focus;
       for (let g = 0; g < 60; g++) {
         if ((await screen()) !== 'ring') return;
+        if ((await kvGet(page, 'workout')).focus !== start) return;     // the lift is finished: the ring has moved on to the next lift
         const slot = await curSlot();
         if (slot === stopAt) return;
         await platesAddUp(slot);
@@ -181,8 +183,15 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await tap('complete');
       assert.equal(await curSlot(), 'squat:supplemental:1');
       await logCard();                                          // rest of squat incl. the AUX set and the rows
-      await until(async () => (await screen()) === 'cards', 'cards after squat');
+      // U32: the last squat set opens the bench ring in place, the rest timer carries on and names the lift
+      await until(async () => (await screen()) === 'ring' && (await kvGet(page, 'workout')).focus === 1, 'bench ring straight after squat');
+      assert.match(await page.locator('#app').innerText(), /NEXT · BENCH PRESS · (EMPTY BAR|WARM-UP 1)/i, 'the rest line names the next lift');
+      assert.equal(await page.locator('.ez-timer__t').count(), 1, 'the rest timer carries on');
+      await shot('11-ring-bench-opens-after-squat'); await audit('ring after the lift hand-over');
+      // the deck is one tap away (Cards) and bench is the centred card
+      await click('cards'); await until(async () => (await screen()) === 'cards', 'cards after squat');
       await shot('11-cards-squat-done');
+      assert.equal((await kvGet(page, 'workout')).focus, 1);
       assert.equal(await page.evaluate(() => document.getElementById('app').dataset.view), 'workout');
 
       // ---- bench: swap the face pull partner, undo, swap again ----
@@ -204,7 +213,8 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await until(() => page.locator('.ez-toast--slim').count(), 'undo strip 2');
       await page.locator('.ez-toast__x').click();
       await logCard();
-      await until(async () => (await screen()) === 'cards', 'cards after bench');
+      await until(async () => (await screen()) === 'ring' && (await kvGet(page, 'workout')).focus === 2, 'lateral raise opens after bench');
+      await click('cards'); await until(async () => (await screen()) === 'cards', 'cards after bench');
       await shot('15-cards-bench-done');
 
       // ---- add an accessory, log it, then the lateral raise ----
@@ -369,6 +379,61 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       const ev = await serverEvents();
       assert.equal(ev.filter((e) => e.type === 'session_started').length, 1);
       assert.equal(ev.filter((e) => e.type === 'set_logged').length, 1);
+    } finally { await browser.close(); await rig.stop(); }
+  });
+}
+
+for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { width: 480, height: 565 }]]) {
+  test(`ring: every Skip has an undo strip, Back names its set, the cover shows a fourth action only where it applies, ${size} screen`, async () => {
+    const rig = await harness.start({ webDir: WEB });
+    const browser = await chromium.launch();
+    const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+    const page = await ctx.newPage(); await page.addInitScript(INIT);
+    const cover = size === 'cover';
+    const screen = () => page.evaluate(() => document.getElementById('app').dataset.screen);
+    const click = async (a) => { await page.waitForTimeout(450); await page.locator(`[data-a="${a}"]`).first().click(); };
+    const text = async () => (await page.locator('#app').innerText()).replace(/\s+/g, ' ');
+    const wk = () => kvGet(page, 'workout');
+    const backLabel = async () => (await page.locator('[data-a="back"]').first().innerText()).replace(/\s+/g, ' ').trim();
+    try {
+      await page.goto(rig.url); await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+      await until(() => page.locator('[data-a="start"]').count(), 'Start');
+      await click('start'); await until(async () => (await screen()) === 'cards', 'cards');
+      await click('openCard'); await until(async () => (await screen()) === 'ring', 'ring');
+      // U26: nothing before the first set; afterwards Back names the set it reopens, with the undo arrow (the chevron is Cards)
+      assert.equal(await backLabel(), 'Back');
+      await click('complete'); await until(async () => (await wk()).cards[0].cur === 1, 'bar logged');
+      assert.equal(await backLabel(), 'Bar');
+      assert.equal(await page.locator('[data-a="back"] svg').count(), 1);
+      await click('complete'); await until(async () => (await wk()).cards[0].cur === 2, 'warm-up 1 logged');
+      assert.equal(await backLabel(), 'Warm 1');
+      // U34: the cover has Pause, Skip and + Set always, and Skip warm-ups here (warm-ups are left); no dimmed Delete set / Swap
+      if (cover) {
+        assert.equal(await page.locator('.acts [data-a="skipWarmups"]').count(), 1);
+        for (const a of ['deleteAux', 'openSwap']) assert.equal(await page.locator(`.acts [data-a="${a}"]`).count(), 0, a + ' is absent, not dimmed');
+        assert.match(await text(), /(Then|Next) · Warm-up 3/i, 'the set after this one');
+      } else assert.equal(await page.locator('.acts [data-a="deleteAux"]').count(), 1, 'open keeps the six fixed slots');
+      // U2: Skip warm-ups shows "Skipped N warm-ups · Undo"; Undo puts them back to not-done
+      await click('skipWarmups');
+      await until(() => page.locator('.ez-toast--slim').count(), 'undo strip after Skip warm-ups');
+      assert.match(await page.locator('.ez-toast--slim').innerText(), /Skipped 2 warm-ups/);
+      if (cover) assert.equal(await page.locator('.acts [data-a="skipWarmups"]').count(), 0, 'no warm-ups left: the slot is gone');
+      await page.locator('.ez-toast__act').click();
+      await until(async () => { const w = await wk(); return w.cards[0].cur === 2 && !w.cards[0].log['squat:warmup:2']; }, 'warm-ups back to not-done');
+      assert.equal(await page.locator('.ez-toast--slim').count(), 0);
+      // a plain Skip: "Skipped Warm-up 2 · Undo"
+      await click('skip');
+      await until(() => page.locator('.ez-toast--slim').count(), 'undo strip after Skip');
+      assert.match(await page.locator('.ez-toast--slim').innerText(), /Skipped Warm-up 2/);
+      await page.locator('.ez-toast__act').click();
+      await until(async () => !(await wk()).cards[0].log['squat:warmup:2'], 'set back to not-done');
+      // the events: skipped, unskipped, in the log (append-only); nothing was deleted
+      await until(async () => (await outboxRows(page)).length === 0, 'drained');
+      const ev = (await (await fetch(rig.apiUrl + 'events?limit=500')).json()).events;
+      assert.equal(ev.filter((e) => e.type === 'set_skipped').length, 3); assert.equal(ev.filter((e) => e.type === 'set_unskipped').length, 3);
+      // the slot on a work set (no warm-ups left to skip): none of the three optional actions applies
+      await click('skipWarmups'); await until(async () => (await wk()).cards[0].cur === 4, 'on work set 1');
+      if (cover) assert.deepEqual(await page.locator('.acts').first().locator('[data-a]').evaluateAll((els) => els.map((e) => e.dataset.a)), ['pause', 'skip', 'addSet'], 'Pause, Skip, + Set only');
     } finally { await browser.close(); await rig.stop(); }
   });
 }

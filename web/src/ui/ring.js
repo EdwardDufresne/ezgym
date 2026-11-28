@@ -1,7 +1,7 @@
-// The ring screen: one lift's sets as a ring, the numbers, the target loading, six fixed action slots,
+// The ring screen: one lift's sets as a ring, the numbers, the target loading, six fixed action slots (cover: three and a contextual fourth),
 // one chalk button. Ported from the approved prototype (prototypes/workout), driven by logic/session.js.
 import { A, esc, fmtW, syncPill } from './common.js';
-import { ringFor, platesFor, isWarm } from '../logic/session.js';
+import { ringFor, platesFor, isWarm, backLabel, nextAfter } from '../logic/session.js';
 import { powerBlockWords } from '../logic/plates.js';
 import { restView, mmss } from '../logic/rest.js';
 
@@ -16,7 +16,8 @@ function centre(w, card, step, cover, now) {
   if (card.done) return `<span class="caps muted">All sets logged</span><span class="label">Tap a dot to correct a set</span>`;
   const amrapLbl = step.amrap ? (step.amrapText || 'AMRAP') : '';
   if (rv && !card.editing) {
-    const nextLine = `<span class="caps muted">Next · ${esc(step.label)}</span><span class="ez-num num-md" data-next-set>${handText(step, d.weight)} × ${d.reps}${step.amrap && d.reps === step.reps ? '+' : ''}</span>`;
+    const from = w.rest && w.rest.card && w.rest.card !== card.key ? esc(card.name) + ' · ' : '';   // the rest began on another lift: say which one this is
+    const nextLine = `<span class="caps muted">Next · ${from}<span style="white-space:nowrap">${esc(step.label)}</span></span><span class="ez-num num-md" data-next-set>${handText(step, d.weight)} × ${d.reps}${step.amrap && d.reps === step.reps ? '+' : ''}</span>`;
     return EZ().TimerDisplay({ elapsed: mmss(rv.elapsed), target: mmss(rv.target), over: mmss(Math.max(0, rv.elapsed - rv.target)), state: rv.paused ? 'paused' : rv.over ? 'over' : 'resting' }) +
       (cover ? `<span class="wt-btn is-next" data-a="toggleWeight" role="button" aria-label="Change the next set's weight or reps" data-weight>${nextLine}<span class="wt-hint caps">${EZ().icon('plus', 14)} change</span></span>` : nextLine) +
       (amrapLbl ? `<span class="caps" style="color:var(--amrap)">${esc(amrapLbl)}</span>` : '');
@@ -84,6 +85,15 @@ function actions(w, card, step, cover) {
   ];
 }
 
+/** Cover: Pause, Skip and + Set stay put; the fourth slot is Delete set on an AUX set, Skip warm-ups while warm-ups are left, Swap on an
+ *  accessory, and is simply absent otherwise (the three dimmed buttons it replaces only took room from the plates). */
+function coverActions(w, card, step) {
+  const all = actions(w, card, step, true);   // [pause, skip, skipWarmups, addSet, deleteAux, swap]
+  const warmLeft = !all[2].includes('class="dis"');           // false while correcting a set, and once the lift is done
+  const ctx = card.done ? '' : step.aux ? all[4] : warmLeft ? all[2] : step.accessory ? all[5] : '';   // Delete set and Swap work while correcting too
+  return [all[0], all[1], all[3], ctx];
+}
+
 export function renderRing(app, cover, now) {
   const w = app.w, card = w.cards[w.focus], step = card.steps[card.cur];
   const ring = ringFor(w, card);
@@ -102,25 +112,27 @@ export function renderRing(app, cover, now) {
     h += `<div class="abs" style="left:16px;right:16px;top:${bw ? 540 : 600}px;bottom:174px;display:flex;align-items:center;min-height:0;overflow:hidden">${platePanel(w, card, step, false)}</div>`;
     h += `<div class="abs acts" style="left:8px;right:8px;bottom:100px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:start">${actions(w, card, step, false).join('')}</div>`;
     h += `<div class="abs" style="left:16px;right:16px;bottom:24px;display:flex;gap:12px">` +
-      A('back', EZ().Button({ label: 'Back', icon: 'back', variant: 'secondary', size: 'lg' }), card.cur === 0 && !card.done ? ' class="dis"' : '') +
+      A('back', EZ().Button({ label: backLabel(card), icon: 'undo', variant: 'secondary', size: 'lg' }), card.cur === 0 && !card.done ? ' class="dis"' : '') +
       (card.done ? A('cards', EZ().Button({ label: 'Back to cards', icon: 'check', variant: 'primary', size: 'lg', block: true }), ' style="flex:1;display:flex"')
         : A('complete', EZ().Button({ label: card.editing ? 'Save set' : 'Complete set', icon: 'check', variant: 'primary', size: 'lg', block: true }), ' style="flex:1;display:flex"')) + '</div>';
   } else {
     h += `<div class="abs" style="left:6px;top:6px;width:300px;height:300px">${rg}${syncPill(app.syncView)}<div class="abs" style="inset:22%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center">${centre(w, card, step, true, now)}</div></div>`;
-    h += `<div class="abs acts" style="left:312px;right:6px;top:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:4px;column-gap:6px">${actions(w, card, step, true).join('')}</div>`;
+    h += `<div class="abs acts" style="left:312px;right:6px;top:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:4px;column-gap:6px">${coverActions(w, card, step).join('')}</div>`;
     if (card.done) h += '';
     else if (edit) {
       h += `<div class="abs edit2" style="left:8px;right:8px;top:318px;display:grid;grid-template-columns:repeat(${bw ? 1 : 2},minmax(0,1fr));gap:8px">${bw ? '' : weightStepper(step, card.draft)}${repsStepper(step, card.draft, 'compact')}</div>`;
     } else {
       h += `<div class="abs" style="left:12px;width:216px;top:318px">${repsStepper(step, card.draft, 'cover')}</div>`;
       h += `<div class="abs acts" style="left:236px;width:72px;top:312px">${A('cards', EZ().IconButton({ icon: 'back', label: 'Cards', size: 'cover' }))}</div>`;
-      h += `<div class="abs" style="left:316px;right:8px;top:308px;display:flex;flex-direction:column;gap:4px;overflow:hidden;height:96px">${platePanel(w, card, step, true)}</div>`;
+      h += `<div class="abs" style="left:316px;right:8px;top:200px;display:flex;flex-direction:column;gap:4px;overflow:hidden;height:106px">${platePanel(w, card, step, true)}</div>`;
+      const nx = nextAfter(card);
+      if (nx) h += `<div class="abs cv-next" style="left:316px;right:8px;top:312px;height:92px" data-then-set><span class="caps muted">${w.rest ? 'Then' : 'Next'} · ${esc(nx.label)}</span><span class="ez-num num-md">${handText(nx.step, nx.weight)} × ${nx.reps}${nx.amrap ? '+' : ''}</span></div>`;
     }
     h += `<div class="abs band${app.dialog || app.pick ? ' dis' : ''}" style="left:12px;top:421px;width:194px;height:132px;display:flex;gap:8px">` +
       (card.done ? A('cards', EZ().Button({ label: 'Cards', icon: 'check', variant: 'primary', size: 'cover' }), ' style="flex:1"')
         : A('complete', EZ().Button({ label: card.editing ? 'Save' : 'Done', icon: 'check', variant: 'primary', size: 'cover' }), ' style="flex:1"') +
           (card.editing ? A('cancelEdit', EZ().Button({ label: 'Cancel', icon: 'close', variant: 'secondary', size: 'cover' }), ' style="width:72px"')
-            : A('back', EZ().Button({ label: 'Back', icon: 'back', variant: 'secondary', size: 'cover' }), ' style="width:72px"' + (card.cur === 0 ? ' class="dis"' : '')))) + '</div>';
+            : A('back', EZ().Button({ label: backLabel(card), icon: 'undo', variant: 'secondary', size: 'cover' }), ' style="width:72px"' + ` class="${[card.cur === 0 ? 'dis' : '', backLabel(card).length > 5 ? 'is-long' : ''].join(' ').trim()}"`))) + '</div>';
   }
   return h + '</div></div>';
 }
