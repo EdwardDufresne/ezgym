@@ -118,10 +118,17 @@ async function doAct(a) {
 
 /* ---------- state from the server ---------- */
 async function refreshState() {
+  const before = await app.store.outbox();             // read before the request too: a flush finishing mid-request must not look settled
   const { res, json } = await getState({ fresh: true });
   if (classifyResponse(res) === 'ok' && json && json.next_session) {
     const outbox = await app.store.outbox();           // settings tapped since the server last heard from us stay on screen
     app.cache = json.settings ? { ...json, settings: overlayPending(json.settings, outbox) } : json;
+    // Nothing left to send and the server still offers a session we started: the server is right (that session was deleted, or
+    // discarded on another phone), so forget it here. Otherwise Today waits for an upload that will never come and Start stays hidden.
+    if (!before.length && !outbox.length && !(app.w && !app.w.ended) && nextIsStale(app.cache, app.lastStartedSeq)) {
+      app.lastStartedSeq = null; app.doneToday = null;
+      await app.store.commit({ del: ['lastStartedSeq', 'doneToday'] });
+    }
     const pending = new Set([...(json.pending_proposals || []), ...(json.pending_suggestions || [])].map((p) => p.id));
     const decided = Object.fromEntries(Object.entries(app.decided).filter(([id]) => pending.has(id)));
     app.decided = decided;
