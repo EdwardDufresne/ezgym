@@ -110,7 +110,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 .deck .ez-card__head .title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cover .deck .title { font-size: 22px; line-height: 26px; }
 .cover .deck .track { gap: 10px; }
-.arrow { z-index: 5; top: 0; bottom: 0; width: 66px; display: flex; align-items: center; justify-content: center; background: var(--bg); }   /* the strip clips the neighbouring cards; the button is a 72 px disc */
+.arrow { z-index: 5; top: 0; bottom: 0; width: 72px; display: flex; align-items: center; justify-content: center; background: var(--bg); }   /* the strip clips the neighbouring cards; the 72 px disc fits on screen and covers the card's outer 6 px */
 .arrow.is-l { left: 0; } .arrow.is-r { right: 0; }
 .arrow .ez-btn { width: 72px; min-width: 72px; height: 72px; padding: 0; border-radius: var(--radius-full); background: var(--surface-2); flex: none; }
 .endc .ez-btn, .cvbtn .ez-btn { min-height: 72px; }

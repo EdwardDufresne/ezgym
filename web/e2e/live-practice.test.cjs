@@ -142,7 +142,8 @@ async function playSession(browser, size, vp, issues, log) {
     const reps = num(document.querySelector('[data-a="reps"] .ez-step__val .ez-num'));
     const bars = [...document.querySelectorAll('.hb-fill')].map((e) => (/hb-plate-([\d-]+)/.exec(e.getAttribute('class')) || [])[1]).filter(Boolean).map((s) => parseFloat(s.replace('-', '.')));
     const chips = [...document.querySelectorAll('.ez-plates .ez-pp')].map((e) => parseFloat(e.textContent));
-    return { weight, reps, plates: cv ? chips : bars, repsText: (document.querySelector('[data-a="reps"] .ez-step__val .ez-num') || {}).textContent };
+    return { weight, reps, plates: chips.length || cv ? chips : bars,   // both sizes show plate pills now; the half-bar is the picture
+      repsText: (document.querySelector('[data-a="reps"] .ez-step__val .ez-num') || {}).textContent };
   }, cover);
 
   /** Tap targets, camera band, overflow and overlapping controls on whatever is on screen. */
@@ -158,6 +159,9 @@ async function playSession(browser, size, vp, issues, log) {
         if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') continue;
         let a = el, hid = false; while (a && a !== document.body) { if (getComputedStyle(a).opacity === '0' || getComputedStyle(a).display === 'none') { hid = true; break; } a = a.parentElement; }
         if (hid) continue;
+        // a control scrolled out of its scrolling container is clipped, not misplaced: it is reachable by scrolling (long Settings)
+        let sc = el.parentElement; while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+        if (sc && sc !== document.body) { const c = sc.getBoundingClientRect(); if (r.bottom <= c.top + 0.5 || r.top >= c.bottom - 0.5) continue; }
         const name = (el.getAttribute('aria-label') || el.textContent || el.className).trim().replace(/\s+/g, ' ').slice(0, 24);
         const min = cv ? 72 : 48;
         const toast = el.closest('.ez-toast') && !el.classList.contains('ez-toast__act');
@@ -486,7 +490,7 @@ async function playSession(browser, size, vp, issues, log) {
     const best = await page.locator('[data-a="pickSwap"]').evaluateAll((els) => els.map((e) => e.dataset.name));
     ck(best.length === 3, `${size} swap sheet shows 3 best (${best.length}: ${best})`);
     ck(best.every((n) => !pulley.has(n)), `${size} pulley excluded from the squat swap best 3 (${best})`);
-    ck(/pulley|rack/i.test(await page.locator('.ez-sheet').innerText()), `${size} swap sheet explains the rack rule`);
+    if (!cover) ck(/pulley|rack/i.test(await page.locator('.ez-sheet').innerText()), `${size} swap sheet explains the rack rule`);   // the cover sheet hides its meta line to fit four rows
     await tap('[data-a="pickMore"]'); await sleep(300);
     await shot('swap-more-squat');
     const tabs = await page.locator('[data-a="pickTab"]').evaluateAll((els) => els.map((e) => e.dataset.slot));
@@ -741,11 +745,16 @@ async function playSession(browser, size, vp, issues, log) {
   await shot('history'); await audit('history');
   {
     const row = await page.locator('[data-session]').first().innerText();
-    ck(/Session A/.test(row) && /#1/.test(row), `${size} History top row is Session A #1: ${row.replace(/\n/g, ' | ')}`);
+    ck(/Session A/.test(row) && /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}\b/.test(row),   // History rows lead with the date now, not #n
+        `${size} History top row is Session A #1: ${row.replace(/\n/g, ' | ')}`);
     ck(/ended early/.test(row), `${size} History row says ended early`);
     ck(/Squat 205 × 9/.test(row) && /Bench press 152\.5 × 7/.test(row), `${size} History row shows the top sets: ${row.replace(/\n/g, ' | ')}`);
-    if (!cover) ck(/Felt strong/.test(row), `${size} History row carries the note`);
     ck((await page.locator('[data-session]').first().getAttribute('data-session')) === sid, `${size} the top History row is this session`);
+  }
+  if (!cover) {                                                                   // the note lives in the session detail, not the list row
+    await tap('[data-a="openSession"][data-session]'); await sleep(400);
+    ck(/Felt strong/.test(await text()), `${size} History detail carries the note`);
+    await page.evaluate(() => history.back()); await sleep(300);
   }
   await tap('[data-a="tab"][data-tab="program"]'); await sleep(400); await shot('program'); await audit('program');
   await tap('[data-a="tab"][data-tab="today"]'); await sleep(300);
