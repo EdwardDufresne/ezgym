@@ -109,10 +109,8 @@ automation:
         webhook_id: ezgym_lifting_rest_<random>
         allowed_methods: [POST]
         local_only: true
-    conditions:
-      - condition: state
-        entity_id: input_boolean.lifting
-        state: "on"
+    # No condition on input_boolean.lifting on purpose: the three Settings toggles are
+    # independent, so "Rest over" must work even with "On start" switched off.
     actions:
       - action: notify.mobile_app_edwards_phone
         data:
@@ -129,7 +127,7 @@ Notes for the approval:
 - Webhook triggers expose the body as `trigger.json`.
 - The rest notification must get through DND: `priority_only` lets notifications from the companion app through only if the app is allowed as a priority app in Android's DND settings (or use the `alarms_only` variant and an alarm-stream TTS instead). Check once on the phone.
 - The dashboard card: show `input_boolean.lifting` as an ordinary entity or badge.
-- Without the `lifting` condition a late rest notification after a missed "finished" would still fire; keep it.
+- The rest automation deliberately has no `lifting` condition, so the Settings toggles stay independent (turning "On start" off does not silence rest notifications). Stale notifications are guarded on the server instead: the rest hook only fires for a fresh `set_logged` (within 10 minutes), the timer is cancelled by the next set or by `session_ended` (whether or not the "On finish" hook is on), and a server restart drops it. If you add a `lifting` condition yourself, "Rest over" then also needs "On start" on.
 
 ## Tests
 `api/tests/test_ha_hooks.py` (stub HTTP server, fake timer: fresh/stale, toggles, timer cancel, failures never block ingest) and `web/e2e/ha.test.cjs` (real API, both screen sizes, Settings toggles then Start and the rest-end post).
