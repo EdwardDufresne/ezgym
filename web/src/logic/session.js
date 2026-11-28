@@ -462,6 +462,22 @@ export function summary(w, now) {
   return { sets, done, skipped, minutes: Math.max(1, Math.round((end - w.startedAt) / 60000)), tops };
 }
 
+/** How many sets this workout has logged (done or missed, warm-ups and AUX included; skipped ones are not logged). */
+export function loggedCount(w) {
+  let n = 0;
+  for (const c of w.cards) for (const s of c.steps) { const lg = c.log[s.id]; if (lg && lg.status !== 'skipped') n++; }
+  return n;
+}
+
+/** Discard: the workout is thrown away unsaved. The only event is session_deleted for the active session (the server
+ *  folds a deleted session out of history, TMs and proposals and offers its seq again), and the cached "next session"
+ *  goes back to the prescription this workout was started from, so Today offers the same session before the delete syncs. */
+export function discardWorkout(w, cache) {
+  const events = [{ type: 'session_deleted', session_id: w.sessionId, program_id: w.programId, payload: { reason: 'discarded' } }];
+  const next = cache ? { ...cache, next_session: JSON.parse(JSON.stringify(w.rx)) } : cache;
+  return { events, cache: next, lastStartedSeq: w.seq > 0 ? w.seq - 1 : null };
+}
+
 /** Ring dots for one card. */
 export function ringFor(w, card) {
   return card.steps.map((s, i) => {

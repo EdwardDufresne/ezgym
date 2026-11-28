@@ -282,6 +282,46 @@ def test_restore_after_the_slot_was_reused_keeps_both_with_a_warning(client):
     assert len(get(client, "/history").json()["sessions"]) == 2
 
 
+def test_discarded_in_progress_session_frees_its_seq_for_a_clean_restart(client):
+    """Discard workout = session_deleted on a started-but-not-ended session: the program position must not advance."""
+    do_session(client)                                                      # session 0 done, so the discard is of session 1
+    sid, nxt = start(client)
+    assert nxt["seq"] == 1
+    send(client, *set_events(sid, nxt, calibration_extra=5)[:3])
+    assert one(client, event("session_deleted", {"reason": "discarded"}, session_id=sid))["status"] == "accepted"
+    st = state(client)
+    assert st["completed_sessions"] == 1
+    r = one(client, event("session_started", {"seq": 1, "session_key": nxt["session_key"]}, session_id=new_uuid()))
+    assert r["status"] == "accepted" and not r.get("warning"), r
+    assert [s["seq"] for s in get(client, "/history").json()["sessions"]].count(1) == 1       # the discarded one never shows
+
+
+def test_discard_and_restart_in_one_offline_batch_is_clean(client):
+    """What an offline phone sends after discarding and starting again: start, sets, delete, start (same seq), ... in one POST."""
+    nxt = get(client, "/sessions/next").json()
+    a, b = new_uuid(), new_uuid()
+    res = send(client, event("session_started", {"seq": 0, "session_key": nxt["session_key"]}, session_id=a),
+               *set_events(a, nxt)[:2], event("session_deleted", {"reason": "discarded"}, session_id=a),
+               event("session_started", {"seq": 0, "session_key": nxt["session_key"]}, session_id=b))
+    assert [r["status"] for r in res] == ["accepted"] * 5 and not any(r.get("warning") for r in res), res
+    assert [s["id"] for s in get(client, "/history").json()["sessions"]] == [b]
+
+
+def test_discarded_session_leaks_nothing_into_tms_proposals_or_history(client):
+    sid, nxt = start(client)
+    send(client, *set_events(sid, nxt, calibration_extra=5))
+    one(client, event("session_deleted", {}, session_id=sid))
+    assert pending(client) == [] and state(client)["tms"]["squat"]["tm"] == 240.0
+    assert get(client, "/history").json()["sessions"] == []
+    sid2, nxt2 = start(client)
+    assert nxt2["seq"] == 0
+    send(client, *set_events(sid2, nxt2, calibration_extra=5) + accessory_events(sid2, nxt2))
+    one(client, event("session_ended", {}, session_id=sid2))
+    live = get(client, "/history").json()["sessions"]
+    assert [(s["id"], s["seq"]) for s in live] == [(sid2, 0)]
+    assert len(pending(client)) == 2
+
+
 def test_delete_and_restore_events_for_unknown_session_retry(client):
     for t in ("session_deleted", "session_restored", "session_ended"):
         r = one(client, event(t, {}, session_id=new_uuid()))

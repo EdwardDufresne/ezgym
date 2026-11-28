@@ -5,7 +5,7 @@ import { createEngine } from './sync.js';
 import { postEvents, getState, getHistory, getHistoryDetail, getProgramBlock, getProgramLift } from './api.js';
 import { prefetchProgram } from './logic/program.js';
 import { classifyResponse } from './logic/outbox.js';
-import { startWorkout, reduce, isActive, summary } from './logic/session.js';
+import { startWorkout, reduce, isActive, summary, loggedCount, discardWorkout } from './logic/session.js';
 import { restoreWorkout, initialView } from './logic/draft.js';
 import { routeBack, mayClose } from './logic/back.js';
 import { buzzDue, restView, mmss, BUZZ_PATTERNS } from './logic/rest.js';
@@ -78,7 +78,9 @@ async function reloadWorkout() {
   if (!app.w) { if (app.view === 'workout' || app.view === 'complete') app.view = 'today'; app.nav = []; }
   else if (app.w.ended) app.view = 'complete';
   else if (app.view === 'complete') app.view = initialView(app.w);
-  app.doneToday = (await app.store.get('doneToday')) || app.doneToday;
+  app.doneToday = (await app.store.get('doneToday')) || (app.w ? app.doneToday : null);
+  app.lastStartedSeq = (await app.store.get('lastStartedSeq')) ?? null;   // another window may have discarded the workout and put the session back
+  app.cache = (await app.store.get('state')) || app.cache;
   if (isActive(app.w) && app.view === 'workout') wake.acquire(); else wake.release();
   render();
 }
@@ -253,6 +255,19 @@ async function finishDone() {
   app.view = 'today'; render();
   engine.flush();
 }
+/** Throw the workout away: queue session_deleted, drop the saved workout (releases the update gate), put the same session back on Today. */
+async function discard() {
+  const w = app.w;
+  if (!w || w.ended) { app.dialog = null; return render(); }
+  const d = discardWorkout(w, app.cache);
+  const set = { lastStartedSeq: d.lastStartedSeq };
+  if (d.cache) set.state = d.cache;
+  await persist({ w: undefined, events: d.events, set, del: ['workout', 'workoutActive', 'noteDraft', 'doneToday'] });
+  app.w = null; app.note = ''; app.cache = d.cache; app.lastStartedSeq = d.lastStartedSeq; app.doneToday = null;
+  app.dialog = null; app.view = 'today'; app.nav = []; app.pick = null; app.adjustWeight = false;
+  wake.release(); render();
+  engine.flush();
+}
 async function decide(id, accept) {
   const r = reviewOf(app).find((x) => x.id === id);
   if (!r) return;
@@ -354,6 +369,8 @@ const DIALOG_OK = {
   goHome: () => goHome(),
   leaveRing: () => act({ type: 'cards' }).then(() => { app.dialog = null; render(); }),
   end: () => act({ type: 'end' }),
+  discardAsk: () => { app.dialog = 'discard'; render(); },
+  discard: () => guard(discard()),
   finishDone: () => guard(finishDone()),
   deleteSession: () => guard(deleteSession()),
   switchProgram: () => { const id = app.pendingProgram; app.dialog = null; app.pendingProgram = null; if (id) guard(changeSettings({ program: id })); else render(); },
@@ -433,7 +450,8 @@ function onBack() {
 const DIALOGS = {
   leaveRing: (sm) => ['Back to the cards?', `${app.w ? app.w.cards[app.w.focus].name : 'The lift'} is saved where you left it${app.w && app.w.rest ? ' and the rest timer keeps running' : ''}.`, 'leaveRing', 'Back to cards', 'Stay here', false],
   leaveWorkout: (sm) => ['Leave the workout?', `It stays in progress (${sm.done} of ${sm.sets} sets done${sm.skipped ? `, ${sm.skipped} skipped` : ''}). Today shows Resume.`, 'goHome', 'Go to Today', 'Keep going', false],
-  end: (sm) => ['End the workout?', sm.sets - sm.done - sm.skipped > 0 ? `${sm.sets - sm.done - sm.skipped} ${sm.sets - sm.done - sm.skipped === 1 ? 'set' : 'sets'} not done will be marked skipped. The session still counts.` : 'All sets are logged.', 'end', 'End workout', 'Keep going', false],
+  end: (sm) => ['End the workout?', sm.sets - sm.done - sm.skipped > 0 ? `${sm.sets - sm.done - sm.skipped} ${sm.sets - sm.done - sm.skipped === 1 ? 'set' : 'sets'} not done will be marked skipped. The session still counts.` : 'All sets are logged.', 'end', 'End workout', 'Keep going', false, { ok: 'discardAsk', label: 'Discard workout' }],
+  discard: (sm) => ['Discard this workout?', `Nothing from it is saved: no sets, no History entry, no training-max change.${app.w && loggedCount(app.w) ? ` ${loggedCount(app.w)} logged ${loggedCount(app.w) === 1 ? 'set' : 'sets'} will be thrown away.` : ''} You'll start ${app.w ? app.w.title : 'this session'} again next time.`, 'discard', 'Discard', 'Keep going', true],
   leaveComplete: () => ['Leave the summary?', 'Everything is saved on this phone. Done takes you to Today.', 'finishDone', 'Done', 'Stay on the summary', false],
   deleteSession: () => {
     const d = app.hdData, n = setCountOf(app.hdSections || []);
@@ -449,7 +467,7 @@ function renderDialog() {
   if (!app.dialog || !DIALOGS[app.dialog]) return '';
   const d = DIALOGS[app.dialog](app.w ? summary(app.w, now()) : { sets: 0, done: 0, skipped: 0 });
   return `<div class="dialog-wrap"><div class="ez-scrim"></div><section class="ez-dialog" role="alertdialog" aria-label="${esc(d[0])}"><h2 class="heading">${esc(d[0])}</h2><p class="body">${esc(d[1])}</p><div class="ez-dialog__acts">` +
-    `<div data-a="dlgOk" data-ok="${d[2]}">${EZ.Button({ label: d[3], variant: d[5] ? 'destructive' : 'primary', block: true })}</div><div data-a="closeDialog">${EZ.Button({ label: d[4], variant: 'secondary', block: true })}</div></div></section></div>`;
+    `<div data-a="dlgOk" data-ok="${d[2]}">${EZ.Button({ label: d[3], variant: d[5] ? 'destructive' : 'primary', block: true })}</div><div data-a="closeDialog">${EZ.Button({ label: d[4], variant: 'secondary', block: true })}</div>${d[6] ? `<div data-a="dlgOk" data-ok="${d[6].ok}" data-dialog-extra>${EZ.Button({ label: d[6].label, variant: 'ghost', block: true })}</div>` : ''}</div></section></div>`;
 }
 function renderToasts(c, t) {
   let h = '';
