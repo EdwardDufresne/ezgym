@@ -53,6 +53,7 @@ def default_settings(program: ProgramConfig) -> dict:
         "rest_buzz": True,
         "second_buzz_offset_s": 180,
         "keep_awake": True,
+        "ha_hooks": {"start": True, "end": True, "rest": True},
     }
 
 
@@ -60,7 +61,7 @@ def apply_settings(settings: dict, changes: dict) -> dict:
     """A new settings dict with `changes` applied (dict settings merge key by key, null default clears)."""
     out = copy.deepcopy(settings)
     for k, v in changes.items():
-        if k in ("rest_targets", "increments"):
+        if k in ("rest_targets", "increments", "ha_hooks"):
             out[k] = {**out[k], **v}
         elif k == "default_accessories":
             merged = {**out[k], **v}

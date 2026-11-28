@@ -15,6 +15,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from .ha_hooks import HaHooks
 from .db import connect, get_db_path, init_db
 from .program.config import load_program
 from .routes import events, health, program, sessions
@@ -36,7 +37,7 @@ def _finite(value):
 
 
 def create_app(*, program_path: str | os.PathLike | None = None, db_path: str | os.PathLike | None = None,
-               clock: Callable | None = None) -> FastAPI:
+               clock: Callable | None = None, ha_hooks: HaHooks | None = None) -> FastAPI:
     """Build the app. `program_path` and `db_path` default to the environment (see app.settings);
     `clock` is a zero-argument callable returning an aware datetime (default: the real UTC clock)."""
 
@@ -53,6 +54,7 @@ def create_app(*, program_path: str | os.PathLike | None = None, db_path: str | 
 
     app = FastAPI(title="ezgym", version="2.0.0", lifespan=lifespan)
     app.state.clock = clock or utc_now
+    app.state.ha_hooks = ha_hooks or HaHooks()
 
     @app.exception_handler(ApiError)
     async def api_error(_: Request, exc: ApiError):

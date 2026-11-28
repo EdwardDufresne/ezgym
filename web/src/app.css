@@ -112,6 +112,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 .cover .pk .pk-tabs .ez-chip--tap { min-height: 72px; font-size: 18px; }
 .cover .ez-sheet__head .ez-ibtn { min-width: 72px; min-height: 72px; }
 .cover .ez-opt { min-height: 72px; }
+.cover .opt-row .ez-chip--tap { min-height: 72px; min-width: 72px; }
+.cover .screen.is-settings { bottom: 156px; }  /* scrolling list: stop above the camera band */
 
 /* workout complete */
 .cp-scroll { overflow-y: auto; display: flex; flex-direction: column; gap: 16px; scrollbar-width: none; }

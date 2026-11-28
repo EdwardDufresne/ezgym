@@ -134,6 +134,16 @@ class SettingsChanges(_P):
     rest_buzz: bool | None = None
     second_buzz_offset_s: int | None = Field(default=None, ge=0, le=1800)
     keep_awake: bool | None = None
+    ha_hooks: dict[str, bool] | None = None      # Home Assistant hook toggles: start, end, rest
+
+    @field_validator("ha_hooks")
+    @classmethod
+    def _ha(cls, v):
+        if v is not None:
+            bad = sorted(set(v) - {"start", "end", "rest"})
+            if bad or not v:
+                raise ValueError(f"ha_hooks: toggles are start, end, rest (got {', '.join(bad) or 'none'})")
+        return v
 
     @field_validator("plate_inventory")
     @classmethod
