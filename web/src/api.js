@@ -26,4 +26,5 @@ async function call(path, { method = 'GET', body, timeoutMs = 15000, fetchFn = g
 
 export const postEvents = (events, opts) => call('events', { ...opts, method: 'POST', body: { events } });
 export const getState = (opts) => call('state', opts);
-export const getHistory = (opts) => call('history?limit=60', opts);
+export const getHistory = (opts) => call('history?limit=60&include_deleted=true', opts);
+export const getHistoryDetail = (id, opts) => call('history/' + encodeURIComponent(id), opts);

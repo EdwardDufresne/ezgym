@@ -27,11 +27,11 @@ The e2e test serves a temp copy of `web/` (so it can ship a "new version" mid-te
 |---|---|
 | `index.html`, `manifest.json`, `icons/` | shell (fullscreen display; regenerate icons with `node web/tools/make_icons.cjs`) |
 | `sw.js` | versioned shell cache (cache-first), API GETs network-first with cached fallback, POSTs never touched |
-| `src/logic/` | pure rules: `outbox.js` (sync state machine), `session.js` (workout reducer: cards, rings, events), `plates.js` (what each equipment can load, the stepper that skips the rest), `catalog.js` (swap / add pickers, the rack rule), `results.js` (Workout complete), `proposals.js` (Today's review), `rest.js` (timer, buzz), `draft.js` (recovery), `update-gate.js`, `back.js` |
+| `src/logic/` | pure rules: `outbox.js` (sync state machine), `session.js` (workout reducer: cards, rings, events), `plates.js` (what each equipment can load, the stepper that skips the rest), `catalog.js` (swap / add pickers, the rack rule), `results.js` (Workout complete), `proposals.js` (Today's review), `history.js` (History: list overlay, detail model, corrections), `rest.js` (timer, buzz), `draft.js` (recovery), `update-gate.js`, `back.js` |
 | `src/store.js`, `sync.js`, `api.js` | IndexedDB (kv + outbox), the sync engine, fetch wrappers |
 | `src/platform.js`, `update.js` | wake lock, vibrate, Android back trap; service worker registration and the update gate |
 | `src/swipe.js` | the swipe helper (pure `decide` + DOM `attach`) for the card deck and lift-to-lift swipes in the ring |
-| `src/ui/` | screens as HTML strings built from `window.EZ` (design system in `ds/`): `today`, `cards`, `ring`, `pickers`, `complete`, `lists` (History, Program: read-only), `settings` |
+| `src/ui/` | screens as HTML strings built from `window.EZ` (design system in `ds/`): `today`, `cards`, `ring`, `pickers`, `complete`, `history` (History list, session detail, Recently deleted), `lists` (Program: read-only), `settings` |
 
 ## How the safety rules are met
 - **Every set is saved the moment it is logged.** One IndexedDB transaction writes the workout state and appends the event to the outbox (`store.commit`), so they cannot disagree after a crash. Events get a client UUID and a strictly increasing `at`.
@@ -53,10 +53,19 @@ Today (Start / Resume / Done for today with the next session; pending TM proposa
 - **Android back**: sheet/dialog first (More goes back to the 3 best), a correction cancels, the ring asks "Back to the cards?", the cards ask "Leave the workout?", Complete asks, tab roots go to Today, only Today asks "Close ezgym?".
 - **Cover screen**: nothing sits in the camera band except the check (Done / Save) and Back / Cancel in the bottom-left zone x 12-206; the e2e test audits tap targets (72 cover, 48 open) and the band on every state it shoots.
 
+## History (feature "history")
+List (grouped by block and week: date, session, main AMRAP results, working-set count) -> session detail (every set grouped like the workout, tap one to correct it with the workout's steppers, weights skip what that day's plates cannot make) -> delete with a confirm. All of it is events:
+- A correction is `set_corrected` (reps + weight; reps un-skips a skipped set). An AUX set has no slot, so it is replaced as in the workout: `aux_set_deleted` + `aux_set_added`. The server recomputes AMRAP, e1RM and proposals.
+- Delete is `session_deleted`; an 8 s undo strip and the "Recently deleted" row (bottom of the list) send `session_restored`.
+- Offline: events go through the same outbox. `logic/history.js` (`overlayList`, `applyPending`) lays the unsent events over the cached server data, so the phone shows the change at once, marked "Not synced" (and "N changes waiting to sync" on the detail). Results are not recomputed on the phone, except the lift line, which follows what is on screen. The detail of the 8 newest sessions is cached in IndexedDB (`detail:<id>`) after each sync, so they open offline.
+- The set count is the one definition everywhere: working sets lifted (warm-ups and AUX never count), skipped sets named apart. It comes from the server's `work_logged` / `work_skipped`.
+- Android back: dialog, then the open correction, then the sub-screen, then the tab. Session notes are shown, not edited (no keyboard outside the workout note).
+- Cover: rows are 72 px, the editor shows two steppers side by side, Save / Cancel (or Back) sit in the camera-band zone.
+
 ## Not in this chunk
-History detail / correct / delete, Program timeline and TM history chart, Settings > plates / program / rest targets / increments / default accessories, swipe on the review rows, accessory double-progression and rest-target suggestions (the server does not derive them yet), HA hooks. Deploy (compose service, Traefik, forward-auth exemptions for manifest/icons) is chunk 5.
+Program timeline and TM history chart, Settings > plates / program / rest targets / increments / default accessories, swipe on the review rows, accessory double-progression and rest-target suggestions (the server does not derive them yet), HA hooks. Deploy (compose service, Traefik, forward-auth exemptions for manifest/icons) is chunk 5.
 
 ## Chunk 4 review fixes
 - Double taps: Start is guarded by an in-flight flag set before the first await; a second Complete within 400 ms of the last one (`DOUBLE_TAP_MS`, `w.lastCompleteAt`) is ignored. Automation that taps Complete faster must wait 450 ms.
-- One set-count definition: working sets lifted (warm-ups and AUX never count; skipped sets are shown apart, never as progress). History shows the server's `sets_logged`, which includes warm-ups, and says so.
+- One set-count definition: working sets lifted (warm-ups and AUX never count; skipped sets are shown apart, never as progress). History shows the server's `work_logged` / `work_skipped`, the same definition.
 - Cover: weight is a visible "lb ±" button (also on the rest line), 3+ plates per side use compact chips, Today collapses proposals to "Review N proposals" with Start above, Complete lists the server's proposals once synced and shows skipped sets as one line.

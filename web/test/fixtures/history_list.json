@@ -1,0 +1,38 @@
+{
+ "sessions": [
+  {
+   "id": "0176bcd1-4954-4825-afef-bd6016d05137",
+   "seq": 0,
+   "session_key": "A",
+   "program_id": "newborn_531",
+   "block_key": "leader_1",
+   "wave": 0,
+   "started_at": "2026-11-26T18:00:00.001Z",
+   "ended_at": "2026-11-26T18:00:00.039Z",
+   "status": "done",
+   "ended_early": false,
+   "minimum": false,
+   "note": "felt heavy",
+   "sets_logged": 33,
+   "sets_skipped": 3,
+   "work_logged": 28,
+   "work_skipped": 1,
+   "top_sets": [
+    {
+     "lift": "squat",
+     "slot": "squat:work:2",
+     "weight": 180.0,
+     "reps": 5,
+     "e1rm": 210.0
+    },
+    {
+     "lift": "bench",
+     "slot": "bench:work:3",
+     "weight": 152.5,
+     "reps": 8,
+     "e1rm": 193.2
+    }
+   ]
+  }
+ ]
+}

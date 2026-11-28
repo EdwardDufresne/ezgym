@@ -122,6 +122,9 @@ def _tm_rows(conn: sqlite3.Connection, program: ProgramConfig) -> dict[str, dict
 
 # ------------------------------------------------------------------------------------------------ history
 
+WARM_KINDS = ("bar", "warmup")
+
+
 def _summary(conn: sqlite3.Connection, program: ProgramConfig, r: sqlite3.Row) -> dict:
     sets = conn.execute("SELECT * FROM set_logs WHERE session_id = ? ORDER BY ord", (r["id"],)).fetchall()
     top = []
@@ -138,7 +141,10 @@ def _summary(conn: sqlite3.Connection, program: ProgramConfig, r: sqlite3.Row) -
             "status": "deleted" if r["deleted"] else ("done" if r["ended"] else "in_progress"),
             "ended_early": bool(r["ended_early"]), "minimum": bool(r["minimum"]), "note": r["note"],
             "sets_logged": sum(1 for s in sets if not s["skipped"] and s["reps"] is not None),
-            "sets_skipped": sum(1 for s in sets if s["skipped"]), "top_sets": top}
+            "sets_skipped": sum(1 for s in sets if s["skipped"]),
+            # the one set count the app shows (Today, Workout complete, History): working sets only, warm-ups never count
+            "work_logged": sum(1 for s in sets if s["kind"] not in WARM_KINDS and not s["skipped"] and s["reps"] is not None),
+            "work_skipped": sum(1 for s in sets if s["kind"] not in WARM_KINDS and s["skipped"]), "top_sets": top}
 
 
 def history(conn: sqlite3.Connection, program: ProgramConfig, *, include_deleted: bool = False, limit: int = 200,
@@ -168,14 +174,17 @@ def session_detail(conn: sqlite3.Connection, program: ProgramConfig, session_id:
             for s in lift["sets"]:
                 s["log"] = _log_dict(logged.get(s["slot"]))
         acc_rows = {a["key"]: a for a in conn.execute("SELECT * FROM session_accessories WHERE session_id = ?", (session_id,))}
+        catalog_equipment = {c.name: c.equipment for c in program.catalog}
         for a in pres["accessories"]:
             a["chosen_name"] = acc_rows[a["key"]]["name"] if a["key"] in acc_rows else a["name"]
+            a["chosen_equipment"] = catalog_equipment.get(a["chosen_name"], a["equipment"])
             a["logs"] = [_log_dict(logged.get(slot)) | {"slot": slot} for slot in a["slots"]]
         added = []
         for a in acc_rows.values():
             if a["added"]:
                 slots = [f"added:{a['key']}:{i}" for i in range(1, a["sets"] + 1)]
-                added.append({"key": a["key"], "name": a["name"], "sets": a["sets"], "reps": a["reps"],
+                added.append({"key": a["key"], "name": a["name"], "equipment": catalog_equipment.get(a["name"], "bodyweight"),
+                              "sets": a["sets"], "reps": a["reps"],
                               "reps_max": a["reps_max"], "per_side": bool(a["per_side"]),
                               "logs": [_log_dict(logged.get(sl)) | {"slot": sl} for sl in slots]})
         aux = [{"aux_id": a["aux_id"], "exercise": a["exercise"], "weight": a["weight"], "reps": a["reps"],
@@ -187,7 +196,7 @@ def session_detail(conn: sqlite3.Connection, program: ProgramConfig, session_id:
                    "payload": json.loads(e["payload_json"])}
                   for e in conn.execute("SELECT * FROM events WHERE session_id = ? ORDER BY device_time, id", (session_id,))]
         return {**_summary(conn, program, r), "deleted": bool(r["deleted"]), "deleted_at": r["deleted_at"], "tms": tms,
-                "prescription": pres, "added_accessories": added, "aux_sets": aux, "proposals": props, "events": events}
+                "plates": {"bar": program.plates.bar, "inventory": settings["plate_inventory"]}, "prescription": pres, "added_accessories": added, "aux_sets": aux, "proposals": props, "events": events}
 
 
 def _log_dict(s: sqlite3.Row | None) -> dict:
