@@ -676,17 +676,21 @@ async function playSession(browser, size, vp, issues, log) {
     await shot('add-sheet-arms');
     await page.locator('[data-a="pickAdd"][data-name="Hammer curl"]').tap(); ev.accessory_added++;
     await until(async () => (await screen()) === 'cards', 'cards with the new card');
+    // U30: an added accessory raises the undo strip; the accessory_added event is held until the strip closes or the first set is logged
+    await until(() => page.locator('.ez-toast--slim').count(), 'undo strip after Add accessory');
+    ck(/Added Hammer curl/.test(await page.locator('.ez-toast--slim').innerText()), `${size} the add strip says "Added Hammer curl"`);
+    await shot('add-undo-strip'); await audit('add undo strip');
     await sleep(400);
     const w = await wk(); ck(w.cards.some((c) => c.name === 'Hammer curl'), `${size} Hammer curl card added`);
     await shot('cards-with-added');
     await act('openCard'); await until(async () => (await screen()) === 'ring', 'hammer curl ring');
     ck((await cur()).c.name === 'Hammer curl', `${size} opened the Hammer curl card`);
     await complete('hammer 1'); await complete('hammer 2');
-    // skip the last? the card has N sets: skip the third (shows the undo strip only for the last set)
+    // every Skip raises the undo strip (U2): skip the last set, undo it, skip it again and close the strip
     const { c } = await cur(); note('hammer sets ' + c.steps.length);
     for (let i = c.cur; i < c.steps.length - 1; i++) await complete('hammer ' + (i + 1));
     await act('skip'); await sleep(250);
-    ck(await page.locator('.ez-toast--slim').count(), `${size} skipping the last set of a lift shows the undo strip`);
+    ck(await page.locator('.ez-toast--slim').count(), `${size} skipping a set shows the undo strip`);
     await shot('skip-undo-strip');
     ev.set_skipped++;
     await tap('.ez-toast__act'); await sleep(300); ev.set_unskipped++;
@@ -731,7 +735,7 @@ async function playSession(browser, size, vp, issues, log) {
     ck(/Squat/.test(t) && /Bench/i.test(t), `${size} Complete lists squat and bench results`);
     ck(/205 × 9/.test(t), `${size} Complete shows the squat top set 205 × 9`);
     ck(/152\.5 × 7/.test(t), `${size} Complete shows the bench top set 152.5 × 7`);
-    ck(/proposals/i.test(t), `${size} Complete lists the server's proposals once synced`);
+    ck(/proposals? to review/i.test(t), `${size} Complete folds the server's proposals into one line once synced`);
   }
   // Android back on Complete asks, Stay
   await page.evaluate(() => history.back()); await sleep(300);
