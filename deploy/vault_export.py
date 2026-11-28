@@ -283,7 +283,10 @@ def build_cycle_summary(conn, program: Program, block: dict, sess: list[sqlite3.
             outcome, note = f"{fmt_w(p['current_tm'])} -> {fmt_w(p['proposed_tm'])} lb", "NOT DECIDED YET when this note was written"
         tm_lines.append(f"| {lift_names.get(p['lift'], p['lift'])} | {outcome} | {note} | {reason_text(p)} |")
     entering: dict[str, float] = {}
-    for r in conn.execute("SELECT lift, tm FROM tm_history ORDER BY idx"):
+    # TMs in force when the next block starts: rows effective from the first seq after this block's last session
+    # (not the latest rows at export time, which may include later blocks' changes).
+    next_seq = max(s["seq"] for s in sess) + 1
+    for r in conn.execute("SELECT lift, tm FROM tm_history WHERE effective_from_seq <= ? ORDER BY idx", (next_seq,)):
         entering[r["lift"]] = r["tm"]
     start_tms = json.loads(sess[0]["tms_json"] or "{}")
 

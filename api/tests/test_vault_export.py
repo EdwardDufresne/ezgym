@@ -198,3 +198,24 @@ def test_accessory_bump_reported(client, db_path, tmp_path):
     assert run(db_path, out).returncode == 0
     t = (out / NOTE).read_text().split("## Accessory bumps")[1].split("## Next")[0]
     assert "20 -> 25 lb (bump" in t
+
+
+def test_tms_going_in_are_those_in_force_at_next_block_start(client, db_path, tmp_path):
+    """Each note's "TMs going in" must match the next block's first session, not the latest TMs at export time."""
+    finish_block(client, n=12)
+    out = tmp_path / "v"
+    assert run(db_path, out).returncode == 0
+    conn = sqlite3.connect(db_path)
+    tms = json.loads(conn.execute("SELECT tms_json FROM sessions ORDER BY seq LIMIT 1 OFFSET 6").fetchone()[0])
+    latest = {r[0]: r[1] for r in conn.execute("SELECT lift, tm FROM tm_history ORDER BY idx")}
+    assert tms != latest  # fixture precondition: later TM changes exist, so the bug would show
+    line = next(x for x in (out / NOTE).read_text().splitlines() if x.startswith("- TMs going in: "))
+    for lift, tm in tms.items():
+        assert f"{g(tm)}" in line
+    for lift, tm in latest.items():
+        if tm != tms[lift]:
+            assert g(tm) not in line.split(": ", 1)[1].replace(g(tms[lift]), "")
+
+
+def g(v):
+    return f"{v:g}"
