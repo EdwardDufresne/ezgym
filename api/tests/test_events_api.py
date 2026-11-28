@@ -634,3 +634,29 @@ def test_history_summary_counts_working_sets_apart_from_warmups(client):
     d = next(h for h in _history(client) if h["id"] == sid)
     assert (d["warmups_done"], d["warmups_skipped"], d["working_sets_done"], d["working_sets_skipped"]) == (warm - 1, 1, work - 1, 1)
     assert d["sets_skipped"] == 2
+
+
+def test_swap_of_an_added_accessory_waits_for_its_accessory_added(client):
+    sid, _ = start(client)
+    swap = event("accessory_swapped", {"accessory": "shrug", "to": "Dumbbell shrug"}, session_id=sid)
+    r = one(client, swap)
+    assert (r["status"], r["code"]) == ("retry", "unknown_accessory")
+    # in one batch, arrival order does not matter: the swap lands after the add
+    add = event("accessory_added", {"key": "shrug", "name": "Shrug", "sets": 2, "reps": 15}, session_id=sid)
+    res = send(client, swap, add)
+    assert [x["status"] for x in res] == ["accepted", "accepted"]
+    # a template key of another session is still a permanent rejection, and so is a malformed key (invalid_event)
+    assert one(client, event("accessory_swapped", {"accessory": "chin_up", "to": "Chin-up"}, session_id=sid))["status"] == "rejected"
+
+
+def test_database_locked_is_a_503_with_retry_after(client, monkeypatch):
+    import app.routes.events as routes
+
+    def locked(*a, **k):
+        raise sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(routes, "ingest", locked)
+    r = client.post(PREFIX + "/events", json={"events": [event("session_ended", {}, session_id=new_uuid())]})
+    assert r.status_code == 503 and r.headers["Retry-After"] == "2"
+    monkeypatch.setattr(routes, "ingest", lambda *a, **k: (_ for _ in ()).throw(sqlite3.OperationalError("no such table: x")))
+    with pytest.raises(sqlite3.OperationalError):
+        client.post(PREFIX + "/events", json={"events": []})

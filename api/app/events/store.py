@@ -5,6 +5,7 @@ against the projection of the log so far (including earlier events of the same b
 appended, and the projection tables are rewritten from the whole log.
 """
 import json
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -173,6 +174,11 @@ def validate_semantics(proj: Projection, program: ProgramConfig, ev, payload: di
             if payload["to"] not in names:
                 raise _reject("unknown_alternative", f"{payload['to']!r} is not an alternative of {key}", options=sorted(names))
         elif key not in proj.accessory_keys[sid]:
+            # an added accessory whose accessory_added has not arrived yet (arrival order): wait, like an unknown 'added:' slot.
+            # Another session's template key (chin_up in A) can never become valid here, so that stays a permanent rejection.
+            elsewhere = any(a.key == key for t in program.sessions.values() for a in t.accessories)
+            if not elsewhere and re.fullmatch(r"[a-z0-9_]{1,32}", key):
+                raise _retry("unknown_accessory", f"accessory {key!r} is not known yet (accessory_added pending?)")
             raise _reject("unknown_accessory", f"{key!r} is not an accessory of this session")
     elif t == "accessory_added":
         key = payload["key"]

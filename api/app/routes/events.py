@@ -29,7 +29,14 @@ class EventBatch(BaseModel):
 def post_events(batch: EventBatch, request: Request, conn: sqlite3.Connection = Depends(get_conn),
                 program: ProgramConfig = Depends(get_base_program), now: datetime = Depends(get_now)):
     """Append a batch of events. 200 with one result per event (accepted | duplicate | rejected | retry)."""
-    res = ingest(conn, program, batch.events, now=now)
+    try:
+        res = ingest(conn, program, batch.events, now=now)
+    except sqlite3.OperationalError as exc:
+        # another writer held the database past busy_timeout: nothing was written, the client keeps the batch queued and retries
+        if "locked" not in str(exc) and "busy" not in str(exc):
+            raise
+        return JSONResponse({"detail": {"code": "database_busy", "message": "the database is busy, try again"}},
+                            status_code=503, headers={"Retry-After": "2"})
     hooks = getattr(request.app.state, "ha_hooks", None)
     if hooks is not None:
         ha_dispatch(hooks, conn, active_program(conn, program), batch.events, res.results, now)      # best effort, never raises

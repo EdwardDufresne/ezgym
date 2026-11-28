@@ -39,6 +39,7 @@ const app = {
   rev: 0,          // the workoutRev this window last read or wrote: commit() refuses to save over a newer one (another window)
 };
 let engine, wake, backTrap, sw;
+let booted = false;   // the first render has been attempted: before that, sync changes only update state
 let chain = Promise.resolve();
 const now = () => Date.now();
 const cover = () => window.innerHeight < 700;
@@ -204,6 +205,8 @@ let starting = false;   // set before the first await: a second tap on Start whi
 async function start() {
   const rx = app.cache && app.cache.next_session;
   if (!rx || app.w || starting) return;
+  if ((app.store && app.store.unavailable) || app.renderFailed) return toast(app.renderFailed ? 'Your saved workout could not be shown, so a new one cannot start.' : 'Storage unavailable. Workouts can\'t be saved on this phone.');
+  if (nextIsStale(app.cache, app.lastStartedSeq)) return;
   starting = true;
   try { await doStart(rx); } finally { starting = false; }
 }
@@ -430,7 +433,7 @@ function onBack() {
 const DIALOGS = {
   leaveRing: (sm) => ['Back to the cards?', `${app.w ? app.w.cards[app.w.focus].name : 'The lift'} is saved where you left it${app.w && app.w.rest ? ' and the rest timer keeps running' : ''}.`, 'leaveRing', 'Back to cards', 'Stay here', false],
   leaveWorkout: (sm) => ['Leave the workout?', `It stays in progress (${sm.done} of ${sm.sets} sets done${sm.skipped ? `, ${sm.skipped} skipped` : ''}). Today shows Resume.`, 'goHome', 'Go to Today', 'Keep going', false],
-  end: (sm) => ['End the workout?', sm.sets - sm.done - sm.skipped > 0 ? `${sm.sets - sm.done - sm.skipped} sets not done will be marked skipped. The session still counts.` : 'All sets are logged.', 'end', 'End workout', 'Keep going', false],
+  end: (sm) => ['End the workout?', sm.sets - sm.done - sm.skipped > 0 ? `${sm.sets - sm.done - sm.skipped} ${sm.sets - sm.done - sm.skipped === 1 ? 'set' : 'sets'} not done will be marked skipped. The session still counts.` : 'All sets are logged.', 'end', 'End workout', 'Keep going', false],
   leaveComplete: () => ['Leave the summary?', 'Everything is saved on this phone. Done takes you to Today.', 'finishDone', 'Done', 'Stay on the summary', false],
   deleteSession: () => {
     const d = app.hdData, n = setCountOf(app.hdSections || []);
@@ -457,6 +460,7 @@ function renderToasts(c, t) {
   return h;
 }
 function render() {
+  if (!booted) return;   // boot draws first; sync callbacks that land earlier only update state
   const c = cover(), t = now();
   root.className = c ? 'cover' : 'open';
   if (app.toast && t > app.toast.until) app.toast = null;
@@ -547,15 +551,29 @@ async function boot() {
       await persist({ events: n.events || [], del: ['workout', 'workoutActive', 'noteDraft'] });
     }
     else if (r.w) { app.w = r.w; app.view = initialView(r.w); if (r.repaired.length) await persist({ w: r.w }); }
-    else app.toast = { text: 'The workout screen could not be restored. Logged sets are safe.', until: now() + 8000 };
+    else {
+      // a saved workout this build cannot read ('version' / 'shape'). Park it for support and clear the live keys: left in place,
+      // workoutActive would pin the old service worker (no updates) and the workout could never be replaced.
+      try { await persist({ set: { workoutUnrestorable: { at: now(), reason: r.reason, workout: saved } }, del: ['workout', 'workoutActive'] }); }
+      catch (err) { console.error(err); }
+      app.toast = { text: 'The workout screen could not be restored. Logged sets are safe.', until: now() + 8000 };
+    }
   }
   await engine.refreshView();
+  engine.flush();   // before the first render and independent of it: a render bug must never strand unsynced events
   backTrap = installBackTrap({ onBack });
   sw = await setupUpdates({
     workoutActive: async () => !!app.w || !!(await app.store.get('workoutActive')),
     onState: (s) => { app.updateWaiting = s.waiting; if (app.view === 'settings') render(); },
   }).catch(() => ({ supported: false }));
-  render();
+  booted = true;
+  try { render(); } catch (err) {
+    // the saved workout stays in the store untouched (support can read it); this window falls back to Today and will not start over it
+    console.error(err);
+    app.w = null; app.view = 'today'; app.nav = []; app.pick = null; app.dialog = null; app.renderFailed = true;
+    app.toast = { text: 'Something went wrong showing your workout. Your logged sets are safe.', until: now() + 8000 };
+    render();
+  }
   if (isActive(app.w) && app.view === 'workout') wake.acquire();
 
   setInterval(tick, 500);
@@ -565,7 +583,6 @@ async function boot() {
   window.addEventListener('resize', render);
   // back in the foreground: sync a moment later, so the update gate (update.js) can ask a waiting worker to take over while the old one is not busy serving our requests
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncFromStore(); tick(); setTimeout(() => engine.flush(), 1500); } });
-  engine.flush();
   document.documentElement.dataset.ready = '1';
 }
 
