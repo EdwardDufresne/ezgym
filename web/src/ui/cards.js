@@ -106,7 +106,7 @@ export function renderCards(app, cover, now) {
     else h += `<section class="abs" style="left:16px;right:16px;top:732px;display:flex;flex-direction:column;gap:4px"><span class="caps muted">Not trained today</span><span class="label">${esc(untrainedSlots(w, w.catalog).join(' · ') || 'Every slot')}</span></section>`;
     h += `<div class="abs" style="left:16px;right:16px;bottom:24px">${A('openCard', EZ().Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', size: 'lg', block: true }))}</div>`;
   } else {
-    // progress leads (it is what a glance wants); End workout is a quiet ghost on the right, still a 72 px target
+    // progress leads (it is what a glance wants); End workout is a quiet secondary pill on the right, still a 72 px target
     h += `<header class="abs" style="left:12px;right:16px;top:8px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px">${restCover || `<span class="ez-num num-md" style="white-space:nowrap">${esc(w.title)} · ${sm.done}/${sm.sets}</span>`}${dots}</div>` +
       `<div class="endc">${A('endAsk', EZ().Button({ label: 'End workout', icon: 'skip-all', variant: 'secondary' }))}</div></header>`;
     h += syncPill(app.syncView).replace('class="sync-pill', 'class="sync-pill cards-pill');

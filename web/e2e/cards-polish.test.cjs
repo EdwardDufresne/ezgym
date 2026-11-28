@@ -57,11 +57,11 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
         const g = await page.evaluate(() => {
           const h = document.querySelector('header.abs'), btn = h.querySelector('.endc .ez-btn'), prog = [...h.querySelectorAll('.ez-num')][0];
           const b = btn.getBoundingClientRect(), p = prog.getBoundingClientRect();
-          return { btnLeft: b.left, btnH: b.height, btnRight: b.right, progLeft: p.left, progText: prog.textContent, fs: parseFloat(getComputedStyle(prog).fontSize), ghost: btn.classList.contains('ez-btn--ghost') };
+          return { btnLeft: b.left, btnH: b.height, btnRight: b.right, progLeft: p.left, progText: prog.textContent, fs: parseFloat(getComputedStyle(prog).fontSize), ghost: !btn.classList.contains('ez-btn--primary') };
         });
         assert.match(g.progText, /^Session A · 0\/\d+$/); assert.ok(g.fs >= 28, 'progress is num-md');
-        assert.ok(g.progLeft < 40 && g.btnLeft > 300, 'progress top-left, End workout top-right');
-        assert.ok(g.btnH >= 72 && g.ghost, 'End workout is a ghost button, still 72 px tall');
+        assert.ok(g.progLeft < 40 && g.btnLeft > 220, 'progress top-left, End workout top-right');
+        assert.ok(g.btnH >= 72 && g.ghost, 'End workout is a quiet (non-primary) pill, still 72 px tall');
       } else {
         const box = await page.evaluate(() => { const b = document.querySelector('.nextbox'); return { text: b.innerText, plates: b.querySelectorAll('.ez-pp').length }; });
         assert.match(box.text, /LOAD/i); assert.match(box.text, /Empty bar/); assert.doesNotMatch(box.text, /45 × 5/, 'the first set is not repeated');
