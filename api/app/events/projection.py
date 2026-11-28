@@ -224,6 +224,14 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
         elif t == "aux_set_added":
             s.aux[p["aux_id"]] = {"exercise": p["exercise"], "weight": p.get("weight"), "reps": p["reps"],
                                   "note": p.get("note"), "added_at": e.at, "deleted": False}
+        elif t == "aux_set_corrected":
+            a = s.aux.get(p["aux_id"])
+            if a is None:
+                ignored[e.id] = "aux set unknown at this point in time"
+            else:
+                for f in ("reps", "weight"):
+                    if f in p:
+                        a[f] = p[f]
         elif t == "aux_set_deleted":
             if p["aux_id"] in s.aux:
                 s.aux[p["aux_id"]]["deleted"] = True

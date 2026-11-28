@@ -21,6 +21,7 @@ import { renderPicker, newPick, afterPicker } from './ui/pickers.js';
 import { renderComplete } from './ui/complete.js';
 import { renderHistory, renderProgram } from './ui/lists.js';
 import { renderSettings } from './ui/settings.js';
+import { renderPrint } from './ui/print.js';
 
 const root = document.getElementById('app');
 const EZ = window.EZ;
@@ -140,6 +141,8 @@ const ACTIONS = {
   start: () => guard(start()),
   resumeWorkout: () => { app.view = 'workout'; app.adjustWeight = false; wake.acquire(); return doAct({ type: 'view', view: 'workout' }); },
   retryLoad: () => engine.flush(),
+  openPrint: () => { if (app.view !== 'print') app.nav.push(app.view); app.view = 'print'; render(); },     // a sub-screen: Back pops to where you were, the workout is untouched
+  printNow: () => { try { window.print(); } catch { toast('This browser cannot print.'); } },
   openSettings: () => { app.nav.push(app.view); app.view = 'settings'; render(); },
   popScreen: () => { app.view = app.nav.pop() || 'today'; render(); },
   tab: (el) => { app.view = el.dataset.tab; app.nav = []; if (app.view === 'history') refreshHistory(); render(); },
@@ -262,6 +265,7 @@ function render() {
   if (inWorkout) body = (app.w.screen === 'ring' ? renderRing(app, c, t) : renderCards(app, c, t)) + (app.pick ? renderPicker(app, c) : '');
   else if (app.view === 'complete' && app.w) body = renderComplete(app, c, t);
   else if (app.view === 'settings') body = renderSettings(app, c);
+  else if (app.view === 'print') body = renderPrint(app, c, t);
   else if (app.view === 'history') body = renderHistory(app, c);
   else if (app.view === 'program') body = renderProgram(app, c);
   else body = renderToday(app, c, t);

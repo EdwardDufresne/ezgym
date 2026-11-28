@@ -147,7 +147,7 @@ function goTo(w, card, i) {
 
 const ev = (w, type, payload) => ({ type, session_id: w.sessionId, program_id: w.programId, payload });
 
-function restKindOf(step) {
+export function restKindOf(step) {
   if (step.aux) return step.restOf || 'work';
   if (step.kind === 'bar') return 'bar';
   if (step.kind === 'warmup') return 'warmup';
@@ -230,9 +230,13 @@ export function reduce(state, a, ctx = {}) {
       const miss = step.amrap && reps < step.reps;
       if (step.aux) {
         const exercise = step.name, note = step.group;
-        if (prev && prev.status !== 'skipped' && step.auxId) events.push(ev(w, 'aux_set_deleted', { aux_id: step.auxId }));
-        step.auxId = newId();
-        events.push(ev(w, 'aux_set_added', { aux_id: step.auxId, exercise, reps, ...(weight != null ? { weight } : {}), note }));
+        if (prev && prev.status !== 'skipped' && step.auxId) {
+          // a correction of a logged AUX set: one aux_set_corrected (the id stays; weight null clears it)
+          events.push(ev(w, 'aux_set_corrected', { aux_id: step.auxId, reps, weight: weight == null ? null : weight }));
+        } else {
+          step.auxId = newId();
+          events.push(ev(w, 'aux_set_added', { aux_id: step.auxId, exercise, reps, ...(weight != null ? { weight } : {}), note }));
+        }
       } else {
         const payload = { slot: step.slot, reps };
         if (prev && prev.status !== 'skipped') {

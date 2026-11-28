@@ -77,7 +77,7 @@ export function renderToday(app, cover, now) {
     body = `<span class="caps muted">Next session</span><span class="title">${esc(rx.title)}</span><span class="meta muted2">${esc(lifts(rx))} · ${esc(blk(rx))}</span>` + inlineRows(app, rows, cover, false) +
       (waiting ? `<span class="meta muted2">A TM change you accepted shows in the weights once it has synced.</span>` : '') + startBtn('Start workout', cover);
   }
-  return `<div class="screen has-tabs${app.bannerOn ? ' has-banner' : ''}"><div class="stack"><div class="row sp"><h1 class="title" style="margin:0">Today</h1>${A('openSettings', EZ().IconButton({ icon: 'gear', label: 'Settings', size: cover ? 'cover' : null }))}</div>` +
+  return `<div class="screen has-tabs${app.bannerOn ? ' has-banner' : ''}"><div class="stack"><div class="row sp"><h1 class="title" style="margin:0;flex:1">Today</h1>${rx || w ? A('openPrint', EZ().Button({ label: 'Print', variant: 'ghost', size: cover ? 'cover' : null })) : ''}${A('openSettings', EZ().IconButton({ icon: 'gear', label: 'Settings', size: cover ? 'cover' : null }))}</div>` +
     `<section class="panel" data-today>${body}</section>` +
     (app.store && app.store.volatile ? '<p class="meta" style="color:var(--red);margin:0">This browser cannot keep data on the phone. Sets are only held until the page closes.</p>' : '') + '</div></div>' + tabBar('today', cover);
 }

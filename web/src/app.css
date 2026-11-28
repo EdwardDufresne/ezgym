@@ -141,3 +141,42 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 .cv-plates .ez-plates { gap: 3px; }
 .cv-plates .ez-plates__dot { display: none; }
 .cv-plates .ez-pp, .cv-plates :is(.ez-pp--plate-5, .ez-pp--plate-2-5, .ez-pp--plate-1-25) { min-width: 28px; height: 28px; padding: 0 3px; font-size: 15px; }
+
+/* paper copy: always black on white, on screen as a preview and on paper */
+.pp-sheet { background: #fff; color: #000; border-radius: var(--radius-m); padding: 16px 12px; font: 14px/1.35 var(--font-sans); -webkit-user-select: text; user-select: text; }
+.cover .pp-sheet { padding: 12px 8px; }
+.pp-sheet h1 { margin: 0 0 2px; font-size: 22px; line-height: 1.15; }
+.pp-sheet h2 { margin: 14px 0 4px; font-size: 17px; line-height: 1.2; border-bottom: 2px solid #000; padding-bottom: 2px; }
+.pp-sheet p { margin: 2px 0; }
+.pp-key, .pp-note { font-size: 12px; color: #333; break-after: avoid; page-break-after: avoid; }
+.pp-sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pp-sheet th, .pp-sheet td { padding: 5px 4px; border-bottom: 1px solid #999; text-align: left; vertical-align: middle; font-size: 13px; overflow-wrap: anywhere; }
+.pp-sheet thead th { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #333; border-bottom: 1.5px solid #000; }
+.pp-sheet tr { break-inside: avoid; page-break-inside: avoid; }
+.pp-sheet .pp-g th { padding-top: 8px; font-size: 11px; letter-spacing: .06em; background: #eee; color: #000; border-bottom: 1px solid #999; }
+.pp-sheet .pp-c { width: 38px; text-align: center; }
+.pp-sheet .pp-r { width: 42px; }
+.pp-sheet .pp-w { width: 54px; border-left: 1px solid #999; }
+.pp-sheet .pp-tg { width: 30%; font-variant-numeric: tabular-nums; }
+.pp-sheet .pp-t { font-weight: 700; font-size: 14px; }
+.pp-sheet .pp-beat { display: block; font-size: 11px; color: #333; }
+.pp-sheet .is-partner td:nth-child(2) { font-style: italic; }
+.pp-box { display: inline-block; width: 18px; height: 18px; border: 2px solid #000; border-radius: 3px; vertical-align: middle; box-sizing: border-box; }
+
+@media print {
+  @page { margin: 12mm; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  #app, #app.open, #app.cover { position: static !important; inset: auto !important; transform: none !important; width: auto !important; max-width: none !important; height: auto !important; overflow: visible !important; background: #fff !important; }
+  #app .screen { position: static !important; overflow: visible !important; }
+  #app .stack { padding: 0 !important; }
+  .no-print, .banner, .toast-wrap, .dialog-wrap, .tabs-wrap, .sync-pill { display: none !important; }
+  .pp-sheet { border-radius: 0; padding: 0; font-size: 12pt; }
+  .pp-sheet h1 { font-size: 20pt; }
+  .pp-sheet h2 { break-after: avoid; page-break-after: avoid; }
+  .pp-sheet th, .pp-sheet td { font-size: 11pt; padding: 6px 4px; }
+  .pp-sheet .pp-g th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pp-sheet .pp-c { width: 46px; }
+  .pp-sheet .pp-w { width: 80px; }
+  .pp-sheet .pp-r { width: 52px; }
+  .pp-box { width: 20px; height: 20px; }
+}
