@@ -125,6 +125,7 @@ test('a slow /state after a sync is never answered from the service worker cache
     await A.goto(rig.url); await ready(A);
     await A.reload(); await ready(A);                      // the worker now controls the page and has /state cached
     await until(() => A.evaluate(() => !!navigator.serviceWorker.controller), 'worker in control');
+    await until(async () => !!(await kvGet(A, 'state')), 'state cached');
     const before = await kvGet(A, 'state');
     assert.notEqual(before.settings.second_buzz_offset_s, 240);
     const seen = [];
