@@ -130,6 +130,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 /* history */
 .hist-row { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: var(--radius-m); background: var(--surface-1); }
 .toast-wrap.undo { z-index: 50; }
+/* the Undo strip: its action is a real tap target (48 open, 72 cover); the strip grows to hold it */
+.toast-wrap.undo .ez-toast--slim { min-height: 56px; }
+.toast-wrap.undo .ez-toast__act { min-height: 48px; }
+.cover .toast-wrap.undo .ez-toast--slim { min-height: 80px; }
+.cover .toast-wrap.undo .ez-toast__act { min-height: 72px; }
 
 /* cover: the weight is a visible 72 px button, not a hidden tap on the number */
 .wt-btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 96px; min-height: 72px; padding: 0 10px; border-radius: var(--radius-m); box-shadow: inset 0 0 0 1.5px var(--line-strong); cursor: pointer; touch-action: manipulation; }

@@ -33,6 +33,7 @@ test('classifyResponse: login walls, outages and bad requests', () => {
   assert.equal(classifyResponse({ status: 200, contentType: 'application/json' }), 'ok');
   assert.equal(classifyResponse({ status: 502 }), 'retry');
   assert.equal(classifyResponse({ status: 429 }), 'retry');
+  assert.equal(classifyResponse({ status: 503, contentType: 'application/json' }), 'retry');   // the API's database_busy answer
   assert.equal(classifyResponse({ status: 0 }), 'retry');
   assert.equal(classifyResponse({ status: 422, contentType: 'application/json' }), 'bad');
 });

@@ -47,7 +47,7 @@ function inlineRows(app, rows, cover, done) {
   return h + '</div>';
 }
 
-function startBtn(label, cover, variant = 'primary') { return A('start', EZ().Button({ label, icon: 'play', variant, size: cover ? 'cover' : 'lg', block: true })); }
+function startBtnRaw(label, cover, variant = 'primary') { return A('start', EZ().Button({ label, icon: 'play', variant, size: cover ? 'cover' : 'lg', block: true })); }
 
 export function renderToday(app, cover, now) {
   const w = app.w, rx = app.cache && app.cache.next_session, rows = reviewOf(app);
@@ -56,6 +56,9 @@ export function renderToday(app, cover, now) {
   const sz = cover ? 'cover' : 'lg';
   const stale = nextIsStale(app.cache, app.lastStartedSeq);
   const dt = app.doneToday;
+  // Start is refused (not just hidden) in main.js too: nothing could be kept, or the saved workout must not be overwritten
+  const noStore = !!(app.store && app.store.unavailable), blocked = noStore || !!app.renderFailed;
+  const startBtn = (...a) => (blocked ? '' : startBtnRaw(...a));
   let body;
   if (w && !w.ended) {
     const sm = summary(w, now);
@@ -70,6 +73,9 @@ export function renderToday(app, cover, now) {
       ? `<span class="caps muted">Done for today</span><span class="label">${esc(dt.title)}</span><span class="meta muted2">${doneLine(dt)}</span>` + startBtn(`Start ${rx.title}`, cover, 'secondary') + inlineRows(app, rows, cover, true)
       : `<span class="caps muted">Done for today</span><span class="title">${esc(dt.title)}</span><span class="meta muted2">${doneLine(dt)}</span>` +
       `<span class="caps muted">Next session</span><span class="label">${esc(rx.title)}</span><span class="meta muted2">${esc(lifts(rx))} · ${esc(blk(rx))}</span>` + startBtn(`Start ${rx.title}`, cover, 'secondary') + inlineRows(app, rows, cover, true);
+  } else if (stale && rx) {
+    // the last session was started here and its events have not synced: the cached "next" is the same one, so Start would repeat it
+    body = `<span class="caps muted">Next session</span><span class="body muted2">The next session loads after your last sets sync.</span>` + A('retryLoad', EZ().Button({ label: 'Check now', variant: 'secondary', size: sz, block: true }));
   } else if (!rx) {
     body = `<span class="caps muted">No program loaded</span><span class="body muted2">Open ezgym once with a connection to load the first session. After that it works without one.</span>` + A('retryLoad', EZ().Button({ label: 'Try again', variant: 'secondary', size: sz, block: true }));
   } else {
@@ -79,5 +85,7 @@ export function renderToday(app, cover, now) {
   }
   return `<div class="screen has-tabs${app.bannerOn ? ' has-banner' : ''}"><div class="stack"><div class="row sp"><h1 class="title" style="margin:0;flex:1">Today</h1>${rx || w ? A('openPrint', EZ().Button({ label: 'Print', variant: 'ghost', size: cover ? 'cover' : null })) : ''}${A('openSettings', EZ().IconButton({ icon: 'gear', label: 'Settings', size: cover ? 'cover' : null }))}</div>` +
     `<section class="panel" data-today>${body}</section>` +
-    (app.store && app.store.volatile ? '<p class="meta" style="color:var(--red);margin:0">This browser cannot keep data on the phone. Sets are only held until the page closes.</p>' : '') + '</div></div>' + tabBar('today', cover);
+    (noStore ? '<p class="meta" style="color:var(--red);margin:0" data-storage-unavailable>Storage unavailable. Workouts can\'t be saved on this phone, so Start is off. Close and reopen ezgym, or restart the phone.</p>'
+      : app.renderFailed ? '<p class="meta" style="color:var(--red);margin:0">Your saved workout could not be shown. It is kept safe on this phone; Start is off until it is looked at.</p>'
+      : app.store && app.store.volatile ? '<p class="meta" style="color:var(--red);margin:0">This browser cannot keep data on the phone. Sets are only held until the page closes.</p>' : '') + '</div></div>' + tabBar('today', cover);
 }

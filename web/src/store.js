@@ -134,14 +134,25 @@ export async function createIdbStore({ indexedDB = globalThis.indexedDB, name = 
   };
 }
 
-/** IndexedDB if it works, else memory with `volatile: true` so the UI can warn that nothing survives a restart. */
+/**
+ * IndexedDB if it works. A failed open is retried (a transient error right after an update or a low-memory restart is common);
+ * if it still fails, a memory store flagged `volatile` and `unavailable` comes back so the UI can say so and refuse to start
+ * a workout that nothing would keep.
+ */
 export async function openStore(opts = {}) {
-  try {
-    if (!globalThis.indexedDB) throw new Error('no indexedDB');
-    return await createIdbStore(opts);
-  } catch (err) {
-    const s = createMemoryStore(opts);
-    s.fallbackReason = String(err && err.message || err);
-    return s;
+  const { retries = 2, delayMs = 400 } = opts;
+  let last;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      if (!globalThis.indexedDB && !opts.indexedDB) throw new Error('no indexedDB');
+      return await createIdbStore(opts);
+    } catch (err) {
+      last = err;
+      if (i < retries) await new Promise((r) => setTimeout(r, delayMs));
+    }
   }
+  const s = createMemoryStore(opts);
+  s.unavailable = true;
+  s.fallbackReason = String(last && last.message || last);
+  return s;
 }
