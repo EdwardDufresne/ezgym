@@ -108,4 +108,4 @@ The cache tables (`sessions`, `set_logs`, `aux_sets`, `session_accessories`, `tm
 
 * **Accessory double-progression bumps and rest-target suggestions.** The `suggestion_decided` event and its storage exist so the log format is stable, but the server derives no such suggestions yet. They need rest times and accessory top-of-range history in the log (a `rest` field on `set_logged`) and a rule per accessory; no half-built logic is shipped.
 * **Program switching** (Settings > Program). One program file is loaded at startup; events already carry `program_id` and sessions store it.
-* **Nightly export into the ESD vault and the cycle-end summary note** (consumers of `GET /export`).
+* **Nightly export into the ESD vault and the cycle-end summary note**: built as `deploy/vault_export.py`, which reads the DB directly (read-only) and mirrors `GET /export` / `GET /export.csv`; see [ops.md](ops.md).
