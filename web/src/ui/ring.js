@@ -96,7 +96,7 @@ export function renderRing(app, cover, now) {
   if (!cover) {
     h += `<header class="wk-head">${A('cards', EZ().Button({ label: 'Cards', icon: 'back', variant: 'secondary' }))}` +
       `<div class="mid"><span class="heading">${esc(card.name)}</span><span class="meta muted">${esc(sub)}</span></div>` +
-      (card.editing ? A('cancelEdit', EZ().Button({ label: 'Cancel', variant: 'ghost' })) : `<span class="ez-num num-sm muted2">${pos} / ${card.steps.length}</span>`) + '</header>';
+      (card.editing ? A('cancelEdit', EZ().Button({ label: 'Cancel', icon: 'close', variant: 'secondary' })) : `<span class="ez-num num-sm muted2">${pos} / ${card.steps.length}</span>`) + '</header>';
     h += `<div class="abs" style="left:16px;top:76px;width:379px;height:379px">${rg}${syncPill(app.syncView)}<div class="abs" style="inset:21%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center">${centre(w, card, step, false, now)}</div></div>`;
     h += `<div class="abs" style="left:16px;right:16px;top:467px;display:flex;flex-direction:column;gap:8px">${card.done ? '' : (bw ? '' : weightStepper(step, card.draft)) + repsStepper(step, card.draft, 'compact')}</div>`;
     h += `<div class="abs" style="left:16px;right:16px;top:${bw ? 540 : 600}px;bottom:174px;display:flex;align-items:center;min-height:0;overflow:hidden">${platePanel(w, card, step, false)}</div>`;

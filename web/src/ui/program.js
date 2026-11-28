@@ -1,6 +1,6 @@
 // Program tab (brief 5.3): timeline of blocks with "you are here" -> a block's sessions (past with results, future prescribed
 // by the server) -> a lift's TM history with an e1RM chart. Every number comes from the server; see logic/program.js.
-import { A, esc, fmtW, coverBack } from './common.js';
+import { A, esc, fmtW, coverBack, hdrBtn, backName, emptyCard } from './common.js';
 import { tabBar } from './today.js';
 import { timelineBlocks, tmRows, groupByWeek, stateText, sessionTitle, topSet, workLine, resultLine, fslLine, shortDate, tmChain,
   chartModel, LIFT_NAME, LIFT_SHORT } from '../logic/program.js';
@@ -8,9 +8,9 @@ import { timelineBlocks, tmRows, groupByWeek, stateText, sessionTitle, topSet, w
 const EZ = () => window.EZ;
 const wrap = (app, cover, inner, tabs) => `<div class="screen${tabs ? ' has-tabs' : ' sub'}${app.bannerOn ? ' has-banner' : ''}"><div class="stack pg">${inner}</div></div>` + (tabs ? tabBar('program', cover) : cover ? coverBack(app) : '');
 const note = (text) => `<p class="body muted2" data-pg-note>${esc(text)}</p>`;
-const back = (label = 'Program') => A('popScreen', EZ().Button({ label, icon: 'back', variant: 'secondary' }), ' class="pg-back"');
+const back = (app) => hdrBtn('popScreen', backName(app, 'program'), 'back', false, 'secondary', ' class="pg-back"');
 /** The title, with Back above it on the open screen. On the cover Back is the band button (coverBack), so the title takes the top. */
-const top = (cover, title) => cover ? `<h1 class="title" style="margin:0">${title}</h1>` : `${back()}<h1 class="title" style="margin:0">${title}</h1>`;
+const top = (app, cover, title) => cover ? `<h1 class="title" style="margin:0">${title}</h1>` : `${back(app)}<h1 class="title" style="margin:0">${title}</h1>`;
 
 /* ---------- tab root ---------- */
 function timelineHtml(app, cover) {
@@ -31,7 +31,7 @@ function tmListHtml(app, cover) {
 
 export function renderProgram(app, cover) {
   const c = app.cache;
-  if (!c) return wrap(app, cover, `<h1 class="title" style="margin:0">Program</h1>${note('The program loads when there is a connection.')}`, true);
+  if (!c) return wrap(app, cover, `<h1 class="title" style="margin:0">Program</h1>${emptyCard('program', 'Program is offline', 'The program loads when there is a connection.')}`, true);
   const sub = `${(c.program && c.program.name) || ''}`;
   if (!cover) {
     return wrap(app, cover, `<div class="pg-head"><h1 class="title" style="margin:0">Program</h1><span class="meta muted2">${esc(sub)} · ${c.completed_sessions || 0} done</span></div>` +
@@ -79,7 +79,7 @@ export function renderProgramBlock(app, cover) {
   const title = (st && st.data && st.data.block.name) || (meta && meta.name) || 'Block';
   let body;
   if (!st || st.status === 'loading') body = note('Loading the block…');
-  else if (!st.data) body = note('This block loads when there is a connection.');
+  else if (!st.data) body = emptyCard('program', 'Block is offline', 'This block loads when there is a connection.');
   else {
     const d = st.data, b = d.block;
     const chips = Object.entries(d.current_tms).map(([k, v]) => EZ().Chip({ label: `${LIFT_NAME[k] || k} ${fmtW(v)}` })).join('');
@@ -88,7 +88,7 @@ export function renderProgramBlock(app, cover) {
       `<span class="caps muted">${esc(d.current_tm_label)}</span><div class="pg-chips">${chips}</div>${weeks}` +
       (st.stale ? note('Showing the last copy saved on this phone.') : '');
   }
-  return wrap(app, cover, `${top(cover, esc(title))}${body}`, false);
+  return wrap(app, cover, `${top(app, cover, esc(title))}${body}`, false);
 }
 
 /* ---------- lift: TM history + chart ---------- */
@@ -112,13 +112,13 @@ export function renderProgramLift(app, cover) {
   const name = LIFT_NAME[lift] || lift;
   let body;
   if (!st || st.status === 'loading') body = note('Loading…');
-  else if (!st.data) body = note('The history loads when there is a connection.');
+  else if (!st.data) body = emptyCard('program', 'Lift history is offline', 'The history loads when there is a connection.');
   else {
     const d = st.data, chain = tmChain(d.history, 4);
     const nowCover = `<span class="meta muted2 ez-num">Now <b>${fmtW(d.current_tm)}</b> lb${chain.length > 1 ? ' · ' + chain.map(fmtW).join(' → ') : ''}</span>`;
     const now = cover ? nowCover : `<section class="panel pg-now-tm"><span class="caps muted">Now</span><span class="ez-num num-lg">${fmtW(d.current_tm)}<span class="meta muted2"> lb</span></span>` +
       (chain.length > 1 ? `<span class="meta muted2 ez-num">${chain.map(fmtW).join(' → ')}</span>` : '') + '</section>';
-    const chart = d.points.length ? chartSvg(d) : note('The chart appears after your first finished session.');
+    const chart = d.points.length ? chartSvg(d) : emptyCard('program', 'No chart yet', 'The chart appears after your first finished session.', { compact: true });
     const hist = [...d.history].reverse().map((h, i) => {
       const date = h.set_at ? shortDate(h.set_at) : 'Start';
       const delta = h.delta == null ? '' : `${h.delta > 0 ? '+' : h.delta < 0 ? '−' : '±'}${fmtW(Math.abs(h.delta))}`;
@@ -126,5 +126,5 @@ export function renderProgramLift(app, cover) {
     }).join('');
     body = now + `<span class="caps muted">e1RM per session</span>${chart}<span class="caps muted">Training max history</span><div class="pg-hist">${hist}</div>`;
   }
-  return wrap(app, cover, `${top(cover, esc(name) + (cover ? '' : ' training max'))}${body}`, false);
+  return wrap(app, cover, `${top(app, cover, esc(name) + (cover ? '' : ' training max'))}${body}`, false);
 }

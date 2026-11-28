@@ -57,7 +57,7 @@ export function restRows(settings, program) {
     rows.push({ key: `${l.key}:supplemental`, label: `${LIFT_NAMES[l.key] || l.name} FSL`, value: restTarget(settings, l.key, 'supplemental') });
   }
   const g = (settings && settings.rest_targets) || {};
-  rows.push({ key: 'amrap', label: 'Top set (AMRAP)', value: g.amrap ?? 240, global: true });
+  rows.push({ key: 'amrap', label: 'AMRAP set', value: g.amrap ?? 240, global: true });
   rows.push({ key: 'warmup', label: 'Warm-up sets', value: g.warmup ?? 60, global: true });
   rows.push({ key: 'accessory', label: 'Accessories', value: g.accessory ?? 75, global: true });
   return rows;

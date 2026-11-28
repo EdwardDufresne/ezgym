@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"EZ","components":[{"name":"Button"},{"name":"IconButton"},{"name":"Stepper"},{"name":"Chip"},{"name":"SetRing"},{"name":"LiftCard"},{"name":"TimerDisplay"},{"name":"HalfBar"},{"name":"PlateList"},{"name":"PowerBlock"},{"name":"TabBar"},{"name":"ListRow"},{"name":"ProposalCard"},{"name":"Timeline"},{"name":"BottomSheet"},{"name":"Dialog"},{"name":"Toast"},{"name":"CoverBand"}]} */
+/* @ds-bundle: {"format":4,"namespace":"EZ","components":[{"name":"Button"},{"name":"IconButton"},{"name":"Stepper"},{"name":"Chip"},{"name":"Toggle"},{"name":"EmptyState"},{"name":"SetRing"},{"name":"LiftCard"},{"name":"TimerDisplay"},{"name":"HalfBar"},{"name":"PlateList"},{"name":"PowerBlock"},{"name":"TabBar"},{"name":"ListRow"},{"name":"ProposalCard"},{"name":"Timeline"},{"name":"BottomSheet"},{"name":"Dialog"},{"name":"Toast"},{"name":"CoverBand"}]} */
 /* ezgym components. Plain ES5-safe script, no framework: every component is a function
    that takes a props object and returns an HTML string. Mount with el.innerHTML = EZ.Button({...}).
    Styling lives in bundle.css (ez- prefix); every colour, size and radius comes from tokens.css. */
@@ -20,7 +20,8 @@
     skip: '<path d="M5 5l9 7-9 7z"/><path d="M18 5v14"/>',
     'skip-all': '<path d="M2.5 6l7 6-7 6z"/><path d="M10.5 6l7 6-7 6z"/><path d="M21 5v14"/>',
     swap: '<path d="M4 8h15M15 4l4 4-4 4"/><path d="M20 16H5M9 12l-4 4 4 4"/>',
-    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    print: '<path d="M7 9V4h10v5M7 17H4.5V10h15v7H17"/><rect x="7" y="14" width="10" height="6" rx="1"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>',
     trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
@@ -76,6 +77,21 @@
   function Chip(p) {
     p = p || {};
     return '<span class="' + cls('ez-chip', p.tone && 'ez-chip--' + p.tone, p.selected && 'is-selected', p.tap && 'ez-chip--tap') + '">' + (p.icon ? icon(p.icon, 16) : '') + esc(p.label) + '</span>';
+  }
+
+  /* ---------- Toggle: the one on/off switch. On = surface-3 with ink "On" and a green dot, off = outline. Chalk stays for the one primary button. ---------- */
+  function Toggle(p) {
+    p = p || {};
+    return '<button type="button" role="switch" aria-checked="' + (p.on ? 'true' : 'false') + '"' + (p.label ? ' aria-label="' + esc(p.label) + '"' : '') + ' class="' + cls('ez-toggle', p.on && 'is-on', p.size && 'ez-toggle--' + p.size) + '">' +
+      (p.on ? '<span class="ez-toggle__dot"></span>' : '') + (p.on ? 'On' : 'Off') + '</button>';
+  }
+
+  /* ---------- EmptyState: nothing to show yet, or it has not loaded. A card with an outline icon, a heading and one sentence. ---------- */
+  function EmptyState(p) {
+    p = p || {};
+    return '<div class="' + cls('ez-empty', p.size && 'ez-empty--' + p.size) + '"' + (p.attrs ? ' ' + p.attrs : '') + '>' +
+      (p.icon ? '<span class="ez-empty__icon">' + icon(p.icon, 28) + '</span>' : '') +
+      '<h2 class="heading ez-empty__title">' + esc(p.title) + '</h2>' + (p.body ? '<p class="body ez-empty__body">' + esc(p.body) + '</p>' : '') + '</div>';
   }
 
   /* ---------- Set markers, shared by SetRing and LiftCard ---------- */
@@ -453,7 +469,7 @@
   }
 
   var EZ = { icon: icon, ICONS: ICONS, PLATES: PLATES, marker: marker, setStrip: setStrip, Option: Option,
-    Button: Button, IconButton: IconButton, Stepper: Stepper, Chip: Chip, SetRing: SetRing, LiftCard: LiftCard, TimerDisplay: TimerDisplay,
+    Button: Button, IconButton: IconButton, Stepper: Stepper, Chip: Chip, Toggle: Toggle, EmptyState: EmptyState, SetRing: SetRing, LiftCard: LiftCard, TimerDisplay: TimerDisplay,
     HalfBar: HalfBar, PlateList: PlateList, PowerBlock: PowerBlock, pbSplit: pbSplit, TabBar: TabBar, ListRow: ListRow, ProposalCard: ProposalCard, Timeline: Timeline,
     BottomSheet: BottomSheet, Dialog: Dialog, Toast: Toast, CoverBand: CoverBand };
   /* Sample data from the brief (Session A, Leader 1, week 1), for previews and mockups. */

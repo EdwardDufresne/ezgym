@@ -86,7 +86,7 @@ export function renderCards(app, cover, now) {
   let h = '';
   if (!cover) {
     h += `<header class="abs cards-head" style="left:16px;right:16px;top:12px;height:72px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><h1 class="title" style="margin:0">${esc(w.title)}</h1>` +
-      `<span class="meta muted cards-sub">${esc(block)}${block ? ' · ' : ''}${sm.done}/${sm.sets}${sm.skipped ? ` · ${sm.skipped} skipped` : ''}</span></div>${restChip}${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</header>`;
+      `<span class="meta muted cards-sub">${esc(block)}${block ? ' · ' : ''}${sm.done}/${sm.sets}${sm.skipped ? ` · ${sm.skipped} skipped` : ''}</span></div>${restChip}${A('endAsk', EZ().Button({ label: 'End workout', icon: 'skip-all', variant: 'secondary' }))}</header>`;
     h += syncPill(app.syncView).replace('class="sync-pill', 'class="sync-pill cards-pill');
     h += `<div class="abs deck" data-swipe="deck" style="top:100px;left:0;right:0;height:540px"><div class="track" data-swipe-track data-x="${x}" style="transform:translateX(${x}px)">${cards}</div></div>`;
     h += `<nav class="abs" style="left:16px;right:16px;top:656px;display:flex;align-items:center;justify-content:space-between">${A('prev', EZ().Button({ label: '', icon: 'back', variant: 'secondary' }), w.focus === 0 ? ' class="dis"' : '')}${dots}${A('next', EZ().Button({ label: '', icon: 'next', variant: 'secondary' }), w.focus === n ? ' class="dis"' : '')}</nav>`;
@@ -95,7 +95,7 @@ export function renderCards(app, cover, now) {
     else h += `<section class="abs" style="left:16px;right:16px;top:732px;display:flex;flex-direction:column;gap:4px"><span class="caps muted">Not trained today</span><span class="label">${esc(untrainedSlots(w, w.catalog).join(' · ') || 'Every slot')}</span></section>`;
     h += `<div class="abs" style="left:16px;right:16px;bottom:24px">${A('openCard', EZ().Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', size: 'lg', block: true }))}</div>`;
   } else {
-    h += `<header class="abs" style="left:12px;right:16px;top:8px;display:flex;align-items:center;gap:12px"><div class="endc">${A('endAsk', EZ().Button({ label: 'End workout', variant: 'ghost' }))}</div>` +
+    h += `<header class="abs" style="left:12px;right:16px;top:8px;display:flex;align-items:center;gap:12px"><div class="endc">${A('endAsk', EZ().Button({ label: 'End workout', icon: 'skip-all', variant: 'secondary' }))}</div>` +
       `<div style="flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:6px">${restCover || `<span class="heading">${esc(w.title)} · ${sm.done}/${sm.sets}</span>`}${dots}</div></header>`;
     h += syncPill(app.syncView).replace('class="sync-pill', 'class="sync-pill cards-pill');
     h += `<div class="abs deck" data-swipe="deck" style="top:88px;left:0;right:0;height:240px"><div class="track" data-swipe-track data-x="${x}" style="transform:translateX(${x}px)">${cards}</div>` +

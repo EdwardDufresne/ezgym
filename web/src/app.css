@@ -58,7 +58,6 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 .srow .sctl { flex: 0 0 196px; }
 .srow .sswatch { flex-direction: row; align-items: center; gap: 10px; }
 .cover .srow { min-height: 72px; }
-.cover .opt-row .ez-chip--tap { min-height: 72px; min-width: 72px; justify-content: center; }
 .cover .srow .sctl { flex-basis: 288px; }
 .rej { padding: 8px 12px; border-radius: var(--radius-m); background: var(--surface-2); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -147,7 +146,6 @@ span.cards-rest { display: inline-flex; flex-direction: row; align-items: baseli
 .cover .pk .pk-tabs .ez-chip--tap { min-height: 72px; font-size: 18px; }
 .cover .ez-sheet__head .ez-ibtn { min-width: 72px; min-height: 72px; }
 .cover .ez-opt { min-height: 72px; }
-.cover .opt-row .ez-chip--tap { min-height: 72px; min-width: 72px; }
 .cover .screen.is-settings { bottom: 156px; }  /* scrolling list: stop above the camera band */
 
 /* workout complete */

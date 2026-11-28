@@ -1,0 +1,17 @@
+<!-- @dsCard group="Inputs" height=220 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Toggle — preview</title>
+<style>.pv{padding:16px;display:flex;flex-direction:column;gap:16px}.pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-cap{margin:0;color:var(--ink-3)}</style>
+</head>
+<body>
+<div id="root" class="pv"></div>
+<script>
+(function(){
+var h='<p class="caps pv-cap">Open screen · 48 px</p><div class="pv-row">'+EZ.Toggle({on:true,label:'Rest buzz'})+EZ.Toggle({on:false,label:'Keep screen awake'})+'</div>'+
+'<p class="caps pv-cap">Cover screen · 72 px</p><div class="pv-row">'+EZ.Toggle({on:true,label:'Rest buzz',size:'cover'})+EZ.Toggle({on:false,label:'Keep screen awake',size:'cover'})+'</div>';
+document.getElementById('root').innerHTML=h;
+})();
+</script>
+</body>
+</html>

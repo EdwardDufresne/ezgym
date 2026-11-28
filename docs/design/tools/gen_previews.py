@@ -9,7 +9,7 @@ var h='<p class="caps pv-cap">Open screen · 56 / 48 px</p>'+EZ.Button({label:'C
 '<p class="caps pv-cap">Cover screen · 72 px</p><div class="pv-row">'+EZ.Button({icon:'check',label:'Done',variant:'primary',size:'cover'})+EZ.Button({icon:'back',label:'Back',variant:'secondary',size:'cover'})+'</div>';
 """)
 prev("IconButton","Actions",220,"""
-var h='<div class="pv-row" style="gap:20px">'+EZ.IconButton({icon:'pause',label:'Pause'})+EZ.IconButton({icon:'plus',label:'+ Set'})+EZ.IconButton({icon:'swap',label:'Swap'})+EZ.IconButton({icon:'skip',label:'Skip'})+EZ.IconButton({icon:'gear',label:'Settings'})+EZ.IconButton({icon:'play',label:'Resume',active:true})+EZ.IconButton({icon:'close',label:'Delete set',tone:'red'})+'</div>'+
+var h='<div class="pv-row" style="gap:20px">'+EZ.IconButton({icon:'pause',label:'Pause'})+EZ.IconButton({icon:'plus',label:'+ Set'})+EZ.IconButton({icon:'swap',label:'Swap'})+EZ.IconButton({icon:'skip',label:'Skip'})+EZ.IconButton({icon:'sliders',label:'Settings'})+EZ.IconButton({icon:'play',label:'Resume',active:true})+EZ.IconButton({icon:'close',label:'Delete set',tone:'red'})+'</div>'+
 '<div class="pv-row" style="gap:20px">'+EZ.IconButton({icon:'pause',label:'Pause',size:'cover'})+EZ.IconButton({icon:'plus',label:'+ Set',size:'cover'})+'</div>';
 """)
 prev("Stepper","Inputs",580,"""

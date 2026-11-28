@@ -28,6 +28,10 @@ export function routeBack(s) {
   return { type: 'ask', dialog: 'exitApp' };
 }
 
+/** The name of the screen a Back button returns to, so the button says where it goes ("Today", "History") instead of "Back". `view` is the top of app.nav. */
+const BACK_NAMES = { today: 'Today', history: 'History', program: 'Program', historyDetail: 'Session', deleted: 'Recently deleted', programBlock: 'Block', programLift: 'Lift', settings: 'Settings', print: 'Paper copy', workout: 'Workout', complete: 'Summary' };
+export function backLabel(view) { return BACK_NAMES[view] || 'Back'; }
+
 /** Only this action may leave the page, and only from the Today root. */
 export function mayClose(action, view) {
   return action === 'exitApp' && view === 'today';

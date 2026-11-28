@@ -1,4 +1,5 @@
 // Small helpers shared by the screens. Screens return HTML strings built from the design system (window.EZ).
+import { backLabel } from '../logic/back.js';
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const A = (name, inner, extra = '') => `<div data-a="${name}"${extra}>${inner}</div>`;
 export const fmtW = (w) => String(Math.round(w * 100) / 100);
@@ -23,6 +24,14 @@ export function syncPill(v) {
   return `<button type="button" class="sync-pill is-${v.kind}" data-a="${act}" data-sync-text><span class="caps">${esc(label)}</span></button>`;
 }
 
+/** The one header-button style (design system: Button, "Header actions"): a dark secondary pill with an icon and a label, 48 px open / 72 px cover.
+ *  Delete session passes variant 'destructive' (red outline); nothing in a header is ghost, chalk or icon-only. */
+export const hdrBtn = (action, label, icon, cover, variant = 'secondary', extra = '') => A(action, EZ().Button({ label, icon, variant, size: cover ? 'cover' : null }), extra);
+/** What the Back button should say: the screen on top of the nav stack (where popScreen goes), or the fallback when the stack is empty. */
+export const backName = (app, fallback = 'today') => backLabel((app && app.nav && app.nav.length ? app.nav[app.nav.length - 1] : fallback));
+/** An empty or could-not-load state: the design system's EmptyState card. `attrs` carries a data- hook for tests. */
+export const emptyCard = (icon, title, body, o = {}) => EZ().EmptyState({ icon, title, body, size: o.compact ? 'compact' : null, attrs: o.attrs });
+
 /** The cover's Back: bottom-left, in the zone beside the cameras. Every cover sub-screen uses it (History detail, Program, Settings, Paper copy), so Back is always in one place. */
-export const coverBack = (app, label = 'Back') => `<div class="abs band${app && app.dialog ? ' dis' : ''}" style="left:12px;top:421px;width:194px;height:132px;display:flex">` +
+export const coverBack = (app, label = backName(app)) => `<div class="abs band${app && app.dialog ? ' dis' : ''}" style="left:12px;top:421px;width:194px;height:132px;display:flex">` +
   `<div data-a="popScreen" style="flex:1">${EZ().Button({ label, icon: 'back', variant: 'secondary', size: 'cover' })}</div></div>`;

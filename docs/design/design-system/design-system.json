@@ -27,7 +27,6 @@
     "close.svg",
     "skip.svg",
     "swap.svg",
-    "gear.svg",
     "star.svg",
     "trash.svg",
     "undo.svg",
@@ -35,7 +34,9 @@
     "history.svg",
     "program.svg",
     "more.svg",
-    "timer.svg"
+    "timer.svg",
+    "sliders.svg",
+    "print.svg"
    ],
    "files": {
     "check.svg": {
@@ -98,12 +99,6 @@
      "size": 249,
      "type": "image/svg+xml"
     },
-    "gear.svg": {
-     "name": "gear.svg",
-     "blob": "2c2191afccbb3c44335435cda10fe57b",
-     "size": 332,
-     "type": "image/svg+xml"
-    },
     "star.svg": {
      "name": "star.svg",
      "blob": "f206b227d81b699bef079774f3d1d909",
@@ -150,6 +145,18 @@
      "name": "timer.svg",
      "blob": "f6c88bf62cc819c039e7e22d81969197",
      "size": 257,
+     "type": "image/svg+xml"
+    },
+    "sliders.svg": {
+     "name": "sliders.svg",
+     "blob": "a7e313445ea1ae62a8de43f034602127",
+     "size": 282,
+     "type": "image/svg+xml"
+    },
+    "print.svg": {
+     "name": "print.svg",
+     "blob": "84e44b70bf4214ae66f45aa6fea4ff04",
+     "size": 274,
      "type": "image/svg+xml"
     }
    }

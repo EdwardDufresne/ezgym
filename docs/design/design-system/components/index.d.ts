@@ -1,5 +1,5 @@
 // ezgym components: window.EZ. Every component is a function that returns an HTML string.
-export type IconName = 'check'|'back'|'next'|'pause'|'play'|'plus'|'minus'|'close'|'skip'|'swap'|'gear'|'star'|'trash'|'undo'|'today'|'history'|'program'|'more'|'timer';
+export type IconName = 'check'|'back'|'next'|'pause'|'play'|'plus'|'minus'|'close'|'skip'|'swap'|'sliders'|'print'|'star'|'trash'|'undo'|'today'|'history'|'program'|'more'|'timer';
 export type SetKind = 'bar'|'warmup'|'work'|'amrap'|'fsl'|'partner'|'aux';
 export type SetState = 'todo'|'current'|'done'|'skipped'|'missed';
 export interface SetItem { kind: SetKind; state?: SetState; group?: string; weight?: number; reps?: number }
@@ -13,6 +13,10 @@ export interface StepperProps { kind?: 'weight'|'reps'|'amrap'; value: number|st
 export declare function Stepper(props: StepperProps): string;
 export interface ChipProps { label: string; tone?: 'amrap'|'green'|'red'|'muted'; icon?: IconName; tap?: boolean; selected?: boolean }
 export declare function Chip(props: ChipProps): string;
+export interface ToggleProps { on: boolean; label?: string; size?: 'cover' }
+export declare function Toggle(props: ToggleProps): string;
+export interface EmptyStateProps { title: string; body?: string; icon?: IconName; size?: 'compact'; attrs?: string }
+export declare function EmptyState(props: EmptyStateProps): string;
 export interface SetRingProps { sets: SetItem[]; centre?: string; id?: string; label?: string; labels?: boolean }
 export declare function SetRing(props: SetRingProps): string;
 export interface LiftCardProps { kind?: 'add'; name?: string; sets?: SetItem[]; topWeight?: number; top?: string; topAmrap?: boolean; last?: string; legend?: string; done?: boolean; result?: string; resultTone?: 'green'|'red' }

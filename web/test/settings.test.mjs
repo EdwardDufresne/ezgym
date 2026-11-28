@@ -123,3 +123,9 @@ test('settings.js is precached so Settings works offline', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(sw, /"src\/logic\/settings\.js"/);
 });
+
+test('restRows: the global AMRAP row is "AMRAP set", not "Top set (AMRAP)" (which clashes with the cards\' TOP SET)', () => {
+  const rows = restRows(base, program);
+  assert.ok(rows.some((r) => r.key === 'amrap' && r.label === 'AMRAP set'));
+  assert.ok(!rows.some((r) => /Top set/.test(r.label)));
+});

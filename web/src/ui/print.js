@@ -1,6 +1,6 @@
 // The paper backup screen: the current session on one printable sheet. Always shown as black on white paper (also on
 // screen, as a preview); the Print button calls window.print() and app.css has the @media print rules.
-import { A, esc, coverBack } from './common.js';
+import { A, esc, coverBack, hdrBtn, backName, emptyCard } from './common.js';
 import { nextIsStale } from './today.js';
 import { printSource, printModel } from '../logic/print.js';
 import { fullDate } from '../logic/dates.js';
@@ -24,11 +24,12 @@ export function renderPrint(app, cover, now) {
   const src = printSource({ w: app.w, cache: app.cache, stale });
   // cover: Back is the band button and nobody prints from the closed phone, so the heading is the whole header and the sheet stops above the band
   const head = cover ? '<div class="row no-print"><h1 class="title" style="margin:0;flex:1">Paper copy</h1></div>'
-    : `<div class="row no-print" style="gap:8px">${A('popScreen', EZ().IconButton({ icon: 'back', label: 'Back', hideLabel: true }))}<h1 class="title" style="margin:0;flex:1">Paper copy</h1>` +
+    : `<div class="row no-print" style="gap:8px">${hdrBtn('popScreen', backName(app), 'back', false)}<h1 class="title" style="margin:0;flex:1">Paper copy</h1>` +
     (src ? A('printNow', EZ().Button({ label: 'Print', variant: 'primary' })) : '') + '</div>';
   let sheet;
   if (!src) {
-    sheet = `<p class="body muted2">${app.cache ? 'The next session loads after your last sets sync, then it can be printed.' : 'Nothing to print yet. Open ezgym once with a connection to load the session.'}</p>`;
+    sheet = app.cache ? emptyCard('print', 'Not ready to print', 'The next session loads after your last sets sync, then it can be printed.')
+      : emptyCard('print', 'Nothing to print yet', 'Open ezgym once with a connection to load the session.');
   } else {
     const m = printModel(src, (app.cache && app.cache.settings) || {});
     const when = fullDate(now);

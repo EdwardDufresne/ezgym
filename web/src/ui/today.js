@@ -1,4 +1,4 @@
-import { A, esc, fmtW } from './common.js';
+import { A, esc, fmtW, hdrBtn } from './common.js';
 import { summary } from '../logic/session.js';
 import { reviewRows } from '../logic/proposals.js';
 import { LIFT_SHORT, LIFT_NAME } from '../logic/program.js';
@@ -109,7 +109,7 @@ export function renderToday(app, cover, now) {
       : `<span class="caps muted">Next session</span><span class="title">${esc(rx.title)}</span><span class="meta muted2">${esc(lifts(rx))} · ${esc(blk(rx))}</span>`) + qn +
       startBtn('Start workout', cover) + inlineRows(app, rows, cover, false);
   }
-  return `<div class="screen has-tabs${app.bannerOn ? ' has-banner' : ''}"><div class="stack"><div class="row sp"><h1 class="title" style="margin:0;flex:1">Today</h1>${rx || w ? A('openPrint', EZ().Button({ label: 'Print', variant: 'ghost', size: cover ? 'cover' : null })) : ''}${A('openSettings', EZ().IconButton({ icon: 'gear', label: 'Settings', size: cover ? 'cover' : null, hideLabel: !!cover }))}</div>` +
+  return `<div class="screen has-tabs${app.bannerOn ? ' has-banner' : ''}"><div class="stack"><div class="row sp"><h1 class="title" style="margin:0;flex:1">Today</h1>${rx || w ? hdrBtn('openPrint', 'Print', 'print', cover) : ''}${hdrBtn('openSettings', 'Settings', 'sliders', cover)}</div>` +
     `<section class="panel" data-today>${body}</section>` +
     (noStore ? '<p class="body start-off-why" data-storage-unavailable>Close and reopen ezgym, or restart the phone.</p>'
       : app.renderFailed ? '<p class="meta" style="color:var(--red);margin:0">Your saved workout could not be shown. It is kept safe on this phone; Start is off until it is looked at.</p>'
