@@ -124,17 +124,17 @@ async function loadDetail(id) {
   if (app.hd && app.hd.id === id) { app.hd.loading = false; render(); }
   return ok;
 }
-let prefetching = false;
+let prefetchingDetails = false;
 async function prefetchDetails(list) {
-  if (prefetching) return;
-  prefetching = true;
+  if (prefetchingDetails) return;
+  prefetchingDetails = true;
   try {
     for (const h of list.filter((x) => x.status === 'done').slice(0, 8)) {
       const { res, json } = await getHistoryDetail(h.id);
       if (classifyResponse(res) !== 'ok' || !json || !json.prescription) return;
       await app.store.set('detail:' + h.id, json);
     }
-  } finally { prefetching = false; }
+  } finally { prefetchingDetails = false; }
 }
 function lastTops(list) {
   const out = {};
