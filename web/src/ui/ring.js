@@ -63,7 +63,7 @@ function platePanel(w, card, step, cover) {
   const plates = platesFor(w, step, d.weight);
   const cap = eq === 'pulley' ? 'Pulley · per side' : 'On the bar · per side';
   const empty = eq === 'pulley' ? 'No plates' : 'Empty bar';
-  if (cover) return `<span class="caps muted">${eq === 'pulley' ? 'Pulley · per side' : 'Per side'}</span><span class="cv-plates${plates.length > 6 ? ' is-dense' : ''}">${EZ().PlateList({ plates, empty })}</span>`;   // a fixed 3-column grid of 48 x 32 pills, so five plates never leave an orphan on a second row
+  if (cover) return `<span class="caps muted">${eq === 'pulley' ? 'Pulley · per side' : 'Per side'}</span><span class="cv-plates${plates.length > 6 || plates.length === 4 ? ' is-dense' : ''}">${EZ().PlateList({ plates, empty })}</span>`;   // 3 columns of 48 x 32 pills; 4 or 7+ plates use 4 narrower columns, so no pill sits alone on a second row
   return `<div style="display:flex;flex-direction:column;gap:2px;width:100%"><span class="caps muted">${cap}</span>` +
     EZ().HalfBar({ plates, fitTo: fitPlates(card, step), variant: eq === 'pulley' ? 'pulley' : 'bar', width: 379, height: 100, caption: false, labels: false }) +
     `<span class="rg-plates" data-plate-pills>${EZ().PlateList({ plates, size: 'lg', empty })}</span></div>`;

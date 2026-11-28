@@ -24,7 +24,7 @@ export function renderComplete(app, cover, now) {
   // once synced the server's proposals are listed here (title, old -> new, reason); before that only the line says "after sync"
   const listed = pending > 0 ? [] : reviewRows({ proposals: (app.cache && app.cache.pending_proposals) || [], suggestions: (app.cache && app.cache.pending_suggestions) || [], decided: app.decided || {} });
   const propList = listed.length ? `<section class="cp-sec" data-proposal-list><span class="caps muted">Proposals</span>` + listed.map((r) =>
-    `<div class="cp-row" data-proposal="${esc(r.id)}"><span class="cp-main"><span class="label">${esc(r.title)}</span>${cover || !r.detail ? '' : `<span class="meta muted2">${esc(r.detail)}</span>`}</span><span class="ez-num num-sm" style="white-space:nowrap"><span class="muted">${esc(r.was)}</span> → ${esc(r.now)}</span></div>`).join('') + '</section>' : '';
+    `<div class="cp-row" data-proposal="${esc(r.id)}"><span class="cp-main"><span class="label">${esc(r.label || r.title)}</span>${cover || !r.detail ? '' : `<span class="meta muted2">${esc(r.detail)}</span>`}</span><span class="ez-num num-sm" style="white-space:nowrap"><span class="muted">${esc(r.was)}</span> → ${esc(r.now)}</span></div>`).join('') + '</section>' : '';
   const props = proposalsLine({ pending, serverProposals: listed.length });
   const sync = pending > 0 ? `${pending} not synced yet. It sends itself when a connection is back.` : 'All synced';
   const head = `<div><h1 class="${cover ? 'heading' : 'title'}" style="margin:0">Workout complete</h1><span class="meta muted2">${sm.done} working sets logged · ${sm.skipped} skipped · <b class="ez-num cp-min">${sm.minutes} min</b>${w.endedEarly ? ' · ended early' : ''}</span></div>`;

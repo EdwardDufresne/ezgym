@@ -23,7 +23,7 @@ export function reviewRows({ proposals = [], suggestions = [], decided = {} }) {
   for (const p of proposals) {
     if (p.status && p.status !== 'pending') continue;
     if (decided[p.id]) continue;
-    rows.push({ id: p.id, kind: 'tm', lift: p.lift, title: `${LIFT_NAME[p.lift] || p.lift} training max`, was: r2(p.current_tm), now: r2(p.proposed_tm),
+    rows.push({ id: p.id, kind: 'tm', lift: p.lift, title: `${LIFT_NAME[p.lift] || p.lift} training max`, label: LIFT_NAME[p.lift] || p.lift, was: r2(p.current_tm), now: r2(p.proposed_tm),
       detail: reasonText(p), yes: 'Accept', no: 'Hold', proposal: p });
   }
   for (const s of suggestions) {

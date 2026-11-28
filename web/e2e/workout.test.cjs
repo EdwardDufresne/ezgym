@@ -266,9 +266,10 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
         const rb = await page.locator('[data-review]').first().boundingBox(); assert.ok(rb.y + rb.height <= 337, 'the review row is above the tab strip');
         assert.match(today, /2 left/i);
       }
-      assert.match(today, /training max/i);
+      assert.match(today, /\bTM\b/);
       const lab = await page.locator('[data-review]').first().innerText();
-      assert.match(lab, /training max/i);
+      assert.match(lab, /\bTM\b/);                                                        // the row title is the lift; 'training max' lives in the aria-label
+      assert.match(await page.locator('[data-a="reviewYes"]').first().getAttribute('aria-label'), /training max/i);
       assert.equal(await page.locator('[data-a="reviewYes"]').first().getAttribute('aria-label') !== null, true);
       assert.match(await page.locator('[data-a="reviewNo"]').first().getAttribute('aria-label'), /^Hold /);
 

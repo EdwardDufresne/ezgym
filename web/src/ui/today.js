@@ -31,7 +31,7 @@ function row(r, cover, left) {
   const btn = (act, label, icon, v, cap) => `<div data-a="${act}" data-id="${esc(r.id)}" role="button" aria-label="${esc(label)}" class="rv-b">${EZ().Button({ icon, variant: v, size: sz })}<span class="caps rv-cap" aria-hidden="true">${esc(cap)}</span></div>`;
   const bg = (cl, ic) => `<div class="rv-bg ${cl}" aria-hidden="true">${EZ().icon(ic, 26)}</div>`;
   return `<div class="rv-swipe" data-swipe="review" data-review="${esc(r.id)}" data-id="${esc(r.id)}"${r.detail ? ` title="${esc(r.detail)}"` : ''}>${bg('rv-l', 'check')}${bg('rv-r', 'close')}` +
-    `<div class="rv-row${cover ? ' is-cover' : ''}" data-swipe-track data-x="0"><div class="rv-main"><span class="label rv-t">${esc(r.title)}</span>` +
+    `<div class="rv-row${cover ? ' is-cover' : ''}" data-swipe-track data-x="0"><div class="rv-main"><span class="label rv-t">${esc(r.label || r.title)}</span>` +
     `<span class="rv-vals"><span class="ez-num num-sm muted">${esc(r.was)}</span><span class="ez-num num-sm" aria-hidden="true">→</span><span class="ez-num num-sm">${esc(r.now)}</span><span class="meta muted2">${esc(TAG[r.kind] || '')}${left ? ` · ${left} left` : ''}</span></span></div>` +
     `${btn('reviewNo', `${r.no} ${r.title}`, 'close', 'ghost', r.no)}${btn('reviewYes', `${r.yes} ${r.title}`, 'check', 'secondary', r.yes)}</div></div>`;
 }
