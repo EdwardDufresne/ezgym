@@ -2,7 +2,7 @@
 // delete with a confirm, and "Recently deleted" to bring one back. Rules live in logic/history.js; this only draws them.
 import { A, esc, fmtW } from './common.js';
 import { tabBar } from './today.js';
-import { overlayList, groupSessions, resultsOf, countsLine, dayLabel, minutesOf, buildDetail, applyPending, groupRows, findRow, setCountOf } from '../logic/history.js';
+import { overlayList, overlayEntries, groupSessions, resultsOf, countsLine, dayLabel, minutesOf, buildDetail, applyPending, groupRows, findRow, setCountOf } from '../logic/history.js';
 
 const EZ = () => window.EZ;
 
@@ -18,7 +18,7 @@ function sessionRow(h, cover) {
 }
 
 export function renderHistory(app, cover) {
-  const { shown, deleted } = overlayList(app.history, app.syncView.entries);
+  const { shown, deleted } = overlayList(app.history, overlayEntries(app.syncView));
   const groups = groupSessions(shown, app.cache && app.cache.blocks);
   const body = groups.map((g) => `<section class="hd-grp"><span class="caps muted">${esc(g.label)}</span><div class="ez-group">${g.rows.map((h) => sessionRow(h, cover)).join('')}</div></section>`).join('');
   const empty = `<p class="body muted2">${app.historyLoaded ? 'No sessions yet. The first one shows here once it has synced.' : 'History loads when there is a connection.'}</p>`;
@@ -29,7 +29,7 @@ export function renderHistory(app, cover) {
 /* ---------- recently deleted ---------- */
 
 export function renderDeleted(app, cover) {
-  const { deleted } = overlayList(app.history, app.syncView.entries);
+  const { deleted } = overlayList(app.history, overlayEntries(app.syncView));
   const rows = deleted.map((h) => `<article class="panel hd-del" data-deleted="${esc(h.id)}"><span class="label">${esc(dayLabel(h.started_at))} · Session ${esc(h.session_key)}</span>` +
     `<span class="meta muted2">${esc(resultsOf(h).map((r) => `${r.name} ${fmtW(r.weight)} × ${r.reps}`).join(' · ') || countsLine(h))}</span>` +
     A('restoreSession', EZ().Button({ label: 'Restore session', icon: 'undo', variant: 'secondary', size: cover ? 'cover' : null, block: true }), ` data-id="${esc(h.id)}"`) + '</article>').join('');
@@ -80,7 +80,7 @@ export function renderHistoryDetail(app, cover) {
     const msg = hd.loading ? 'Loading this session…' : 'This session loads when there is a connection.';
     return wrap(`<div class="stack">${cover ? '' : `<div class="row">${back}</div>`}<p class="body muted2" data-detail-empty>${msg}</p>${hd.loading ? '' : A('hdRetry', EZ().Button({ label: 'Try again', variant: 'secondary', size: cover ? 'cover' : null, block: true }))}</div>`);
   }
-  const d = applyPending(raw, app.syncView.entries), sections = app.hdSections = buildDetail(d, { catalog: (app.cache && app.cache.next_session && app.cache.next_session.catalog) || [] });
+  const d = applyPending(raw, overlayEntries(app.syncView)), sections = app.hdSections = buildDetail(d, { catalog: (app.cache && app.cache.next_session && app.cache.next_session.catalog) || [] });
   const editing = hd.edit ? findRow(sections, hd.edit.id) : null;
   const mins = minutesOf(d), block = (app.cache && (app.cache.blocks || []).find((b) => b.key === d.block_key)) || null;
   const title = `${dayLabel(d.started_at)} · Session ${d.session_key}`;

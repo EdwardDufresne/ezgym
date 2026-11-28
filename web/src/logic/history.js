@@ -13,6 +13,9 @@ export const UNDO_MS = 8000;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const pendingEntries = (entries) => (entries || []).filter((e) => e.status === 'pending').sort((a, b) => a.n - b.n);
 
+/** Unsent events plus those the server accepted but the screens have not re-read yet (`sent`), so nothing flickers back. */
+export const overlayEntries = (view) => ((view && view.entries) || []).concat(((view && view.sent) || []).map((e) => ({ ...e, status: 'pending' })));
+
 /* ------------------------------------------------------------------ the list */
 
 /** The sessions on screen and the recently deleted ones, with unsent deletes and restores already applied. */

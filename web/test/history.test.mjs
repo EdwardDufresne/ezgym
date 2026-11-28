@@ -148,3 +148,10 @@ test('Android back closes the correction first, then pops the detail, then goes 
   assert.equal(routeBack({ ...base, view: 'deleted' }).type, 'pop');
   assert.deepEqual(routeBack({ ...base, view: 'history', navDepth: 0 }), { type: 'tab', to: 'today' });
 });
+
+test('overlayEntries keeps sent-but-unrefreshed events as pending so a delete never flickers back', async () => {
+  const { overlayEntries, overlayList } = await import('../src/logic/history.js');
+  const view = { entries: [], sent: [{ n: 1, status: 'pending', event: { type: 'session_deleted', session_id: 'S1' } }] };
+  const { shown, deleted } = overlayList([{ id: 'S1', status: 'done' }], overlayEntries(view));
+  assert.equal(shown.length, 0); assert.equal(deleted.length, 1);
+});

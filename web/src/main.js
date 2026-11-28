@@ -21,7 +21,7 @@ import { renderPicker, newPick, afterPicker } from './ui/pickers.js';
 import { renderComplete } from './ui/complete.js';
 import { renderProgram } from './ui/lists.js';
 import { renderHistory, renderHistoryDetail, renderDeleted, afterHistory } from './ui/history.js';
-import { overlayList, startEdit, stepEdit, correctionEvents, findRow, setCountOf, deleteEvent, restoreEvent, dayLabel, UNDO_MS as HUNDO_MS } from './logic/history.js';
+import { overlayList, overlayEntries, startEdit, stepEdit, correctionEvents, findRow, setCountOf, deleteEvent, restoreEvent, dayLabel, UNDO_MS as HUNDO_MS } from './logic/history.js';
 import { renderSettings } from './ui/settings.js';
 
 const root = document.getElementById('app');
@@ -80,17 +80,20 @@ async function refreshState() {
     await app.store.commit({ set: { state: json, decided } });
     render();
   }
-  await refreshHistory();
+  if (!(await refreshHistory())) throw new Error('history not refreshed');
 }
 async function refreshHistory() {
   const { res, json } = await getHistory();
-  if (classifyResponse(res) !== 'ok' || !json) return;
+  if (classifyResponse(res) !== 'ok' || !json) return false;
   const list = Array.isArray(json) ? json : json.sessions || json.history || [];
   app.history = list; app.historyLoaded = true; app.lastTop = lastTops(list);
   await app.store.set('history', list);
   render();
-  if (app.hd && app.view === 'historyDetail') loadDetail(app.hd.id).catch(() => {});
+  let ok = true;
+  // Awaited: the engine drops its overlay of sent events only once the list AND the open detail are fresh.
+  if (app.hd && app.view === 'historyDetail') { try { ok = await loadDetail(app.hd.id); } catch { ok = false; } }
   prefetchDetails(list).catch(() => {});
+  return ok;
 }
 /* ---------- History detail: cached on the phone so a session opens offline ---------- */
 async function loadDetail(id) {
@@ -100,11 +103,13 @@ async function loadDetail(id) {
     if (cached && app.hd && app.hd.id === id) { app.hdData = cached; render(); }
   }
   const { res, json } = await getHistoryDetail(id);
-  if (classifyResponse(res) === 'ok' && json && json.prescription) {
+  const ok = classifyResponse(res) === 'ok' && !!json && !!json.prescription;
+  if (ok) {
     await app.store.set(key, json);
     if (app.hd && app.hd.id === id) app.hdData = json;
   }
   if (app.hd && app.hd.id === id) { app.hd.loading = false; render(); }
+  return ok;
 }
 let prefetching = false;
 async function prefetchDetails(list) {
@@ -191,7 +196,7 @@ async function restoreSession(id, fromList) {
   app.hundo = null;
   await persist({ events: [restoreEvent(id, programId())] });
   await engine.refreshView();
-  if (fromList) { const left = overlayList(app.history, app.syncView.entries).deleted.length; if (!left) app.view = app.nav.pop() || 'history'; toast('Session restored'); } else render();
+  if (fromList) { const left = overlayList(app.history, overlayEntries(app.syncView)).deleted.length; if (!left) app.view = app.nav.pop() || 'history'; toast('Session restored'); } else render();
 }
 const hundoShown = () => !!(app.hundo && now() <= app.hundo.until && !(app.w && app.w.undo));
 
