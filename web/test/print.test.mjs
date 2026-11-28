@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { printSource, printModel, platesText } from '../src/logic/print.js';
 import { startWorkout, reduce } from '../src/logic/session.js';
-import { setsLine } from '../src/ui/lists.js';
+import { countsLine as setsLine } from '../src/logic/history.js';
 
 const state = JSON.parse(readFileSync(new URL('./fixtures/state_A.json', import.meta.url)));
 const rx = state.next_session;

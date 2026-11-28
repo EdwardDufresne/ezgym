@@ -161,6 +161,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       const auxRow = page.locator('[data-row^="aux:"]').first();
       await auxRow.scrollIntoViewIfNeeded();
       await auxRow.click();
+      await shot('aux-editor');
       await page.locator('[data-a="hreps"] .ez-step__btn').nth(1).click();
       await click('hdSave');
       await flush();
