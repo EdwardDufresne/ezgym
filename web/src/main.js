@@ -88,14 +88,18 @@ async function refreshState() {
   if (!(await refreshHistory())) throw new Error('history not refreshed');
 }
 let prefetching = false;
-/** Fire and forget: keeps block and lift detail in the service worker's cache for offline use. */
+/** Keeps block and lift detail in the service worker's cache for offline use. Runs a few seconds after a refresh, not during it, and
+ *  not while a new version is waiting: a burst of requests keeps the old worker busy and a waiting one then takes ~20 s to take over. */
 function prefetchAll() {
   if (prefetching) return;
   prefetching = true;
-  prefetchProgram(app.cache, {
-    fetchBlock: getProgramBlock, fetchLift: getProgramLift, classify: classifyResponse,
-    onData: (kind, key, json) => { const slot = app.prog[kind]; if (!(slot[key] && slot[key].data)) slot[key] = { status: 'ok', data: json }; },
-  }).finally(() => { prefetching = false; });
+  setTimeout(() => {
+    if (app.updateWaiting || !app.cache) { prefetching = false; return; }
+    prefetchProgram(app.cache, {
+      fetchBlock: getProgramBlock, fetchLift: getProgramLift, classify: classifyResponse, cancelled: () => app.updateWaiting,
+      onData: (kind, key, json) => { const slot = app.prog[kind]; if (!(slot[key] && slot[key].data)) slot[key] = { status: 'ok', data: json }; },
+    }).finally(() => { prefetching = false; });
+  }, 3000);
 }
 async function refreshHistory() {
   const { res, json } = await getHistory();

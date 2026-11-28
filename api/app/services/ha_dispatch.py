@@ -116,7 +116,8 @@ def _dispatch(hooks, conn, program, raw_events, results, now) -> None:
     if found is None:
         return
     nxt, kind = found
-    rest_s = int(settings["rest_targets"].get(kind, 0))
+    targets = settings["rest_targets"]
+    rest_s = int(targets.get(f"{nxt['exercise']}:{kind}", targets.get(kind, 0)))      # a per-lift target (Settings) beats the kind's
     body = {"event": "rest_end", "session_id": sid, "logged_slot": payload["slot"], "rest_seconds": rest_s,
             "next": {"slot": nxt["slot"], "exercise": nxt["exercise"], "name": nxt["name"], "kind": nxt["kind"],
                      "weight": nxt["weight"], "reps": nxt["reps"], "reps_max": nxt["reps_max"], "amrap": nxt["amrap"],

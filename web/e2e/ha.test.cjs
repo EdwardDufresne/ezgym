@@ -58,7 +58,8 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await until(async () => (await view()) === 'settings', 'settings');
       const text = await page.locator('#app').innerText();
       assert.match(text, /Home Assistant/i); assert.match(text, /On start/); assert.match(text, /On finish/); assert.match(text, /Rest over/);
-      await page.locator('[data-a="toggleHaEnd"]').scrollIntoViewIfNeeded();
+      await page.evaluate(() => { const e = document.querySelector('[data-a="toggleHaEnd"]'); if (e) e.scrollIntoView({ block: 'center' }); });
+      await page.waitForTimeout(300);
       await page.screenshot({ path: path.join(SHOTS, `${size}-ha-settings.png`) });
       // tap targets of the new toggles
       for (const a of ['toggleHaStart', 'toggleHaEnd', 'toggleHaRest']) {
