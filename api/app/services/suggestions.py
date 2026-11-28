@@ -27,6 +27,9 @@ REST_SESSIONS = 3              # sessions looked at, per rest kind
 REST_MIN_SAMPLES = 4           # gaps needed across those sessions before anything is suggested
 REST_DIFF_S = 30               # median must differ from the target by at least this much
 REST_ROUND_S = 15
+# A log gap is rest plus the next set itself (unrack, reps, re-rack, plate changes), because a set is logged when it
+# ends. Seconds taken off a gap per kind of the NEXT set, so a lifter who obeys the timer measures about the target.
+SET_DURATION_S = {"bar": 20, "warmup": 30, "work": 45, "amrap": 60, "supplemental": 45, "accessory": 40}
 GAP_MIN_S, GAP_MAX_S = 10, 20 * 60     # a gap outside this is a batch-logged set or a break, not a rest
 REST_LOOKBACK_SESSIONS = 8
 REST_LABEL = {"bar": "Empty-bar", "warmup": "Warm-up", "work": "Work set", "amrap": "AMRAP set",
@@ -189,7 +192,8 @@ def accessory_next(conn: sqlite3.Connection, program: ProgramConfig, inventory: 
 # ------------------------------------------------------------------------------------------------ rest
 def _rest_samples(conn: sqlite3.Connection, program: ProgramConfig, sessions: list[sqlite3.Row]) -> dict[str, dict[str, list[int]]]:
     """kind -> session id -> gaps (seconds) between a logged set and the next one, attributed to the kind of the
-    earlier set (that is the rest timer that ran). Only pairs of one exercise, or a main lift and its paired
+    earlier set (that is the rest timer that ran), less an allowance for the time the later set took
+    (SET_DURATION_S, by the later set's kind). Only pairs of one exercise, or a main lift and its paired
     accessory, count: a move to another lift is not a rest. FSL straight into its partner has no timer at all."""
     from datetime import datetime
     out: dict[str, dict[str, list[int]]] = {}
@@ -222,7 +226,8 @@ def _rest_samples(conn: sqlite3.Connection, program: ProgramConfig, sessions: li
                 continue                                  # straight into the partner: no rest timer ran
             gap = (datetime.fromisoformat(tb.replace("Z", "+00:00")) - datetime.fromisoformat(ta.replace("Z", "+00:00"))).total_seconds()
             if GAP_MIN_S <= gap <= GAP_MAX_S:
-                out.setdefault(a["kind"], {}).setdefault(s["id"], []).append(round(gap))
+                rest = max(gap - SET_DURATION_S.get(b["kind"], 0), 0)
+                out.setdefault(a["kind"], {}).setdefault(s["id"], []).append(round(rest))
     return out
 
 

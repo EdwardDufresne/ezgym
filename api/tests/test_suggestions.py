@@ -137,8 +137,8 @@ def test_swapped_accessory_follows_its_name(client):
 
 def test_rest_suggestion_from_actual_gaps(client):
     for _ in range(3):
-        run_session(client, gap=120)
-        run_session(client, gap=120)
+        run_session(client, gap=165)           # 165 s between taps = 120 s rest + ~45 s for the next set
+        run_session(client, gap=165)
     work = by_title(pending(client), "Work set rest")[0]
     assert (work["was"], work["now"], work["apply"]) == ("3:00", "2:00", {"rest_targets": {"work": 120}})
     assert work["sessions"] == 3 and work["samples"] >= 4
@@ -148,7 +148,16 @@ def test_rest_suggestion_from_actual_gaps(client):
 
 
 def test_rest_close_to_target_suggests_nothing(client):
-    run_session(client, gap=170)           # 10 s from the 180 s target
+    run_session(client, gap=210)           # 30 s from the 180 s target on the raw gap, ~165 s of rest once set time is taken off
+    assert by_title(pending(client), "Work set rest") == []
+
+
+def test_rest_obeying_the_timer_does_not_ratchet_the_target_up(client):
+    """Tap-to-tap gap = rest + the next set (45 s on work, 60 on AMRAP). A lifter who rests exactly the target must not
+    be told to lengthen it, cycle after cycle."""
+    for _ in range(3):
+        run_session(client, gap=180 + 45)
+        run_session(client, gap=180 + 45)
     assert by_title(pending(client), "Work set rest") == []
 
 
