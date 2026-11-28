@@ -2,7 +2,7 @@
 // delete with a confirm, and "Recently deleted" to bring one back. Rules live in logic/history.js; this only draws them.
 import { A, esc, fmtW } from './common.js';
 import { tabBar } from './today.js';
-import { overlayList, overlayEntries, groupSessions, resultsOf, countsLine, dayLabel, minutesOf, buildDetail, applyPending, groupRows, findRow, setCountOf } from '../logic/history.js';
+import { overlayList, overlayEntries, groupSessions, resultsOf, countsLine, dayLabel, minutesOf, buildDetail, applyPending, groupRows, findRow, setCountOf, localRows } from '../logic/history.js';
 
 const EZ = () => window.EZ;
 
@@ -11,14 +11,14 @@ const EZ = () => window.EZ;
 function sessionRow(h, cover) {
   const res = resultsOf(h);
   const meta = res.map((r) => `${esc(r.name)} ${esc(fmtW(r.weight))} × ${r.reps}`).concat([esc(countsLine(h)) + (h.ended_early ? ' · ended early' : '')]);
-  const trail = h.status === 'in_progress' ? EZ().Chip({ label: 'In progress' }) : h.waiting ? EZ().Chip({ label: 'Not synced' }) : '';
+  const trail = h.status === 'in_progress' ? EZ().Chip({ label: 'In progress' }) : h.waiting || h.local ? EZ().Chip({ label: 'Not synced' }) : '';
   const row = EZ().ListRow({ title: `${dayLabel(h.started_at)} · Session ${h.session_key}`, meta: '\u0001', trail, chevron: h.status !== 'in_progress', size: cover ? 'cover' : null })
     .replace('\u0001', meta.join('</span><span class="meta">'));
   return h.status === 'in_progress' ? `<div data-session="${esc(h.id)}">${row}</div>` : A('openSession', row, ` data-id="${esc(h.id)}" data-session="${esc(h.id)}"`);
 }
 
 export function renderHistory(app, cover) {
-  const { shown, deleted } = overlayList(app.history, overlayEntries(app.syncView));
+  const { shown, deleted } = overlayList(localRows(app.local, app.history).concat(app.history || []), overlayEntries(app.syncView));
   const groups = groupSessions(shown, app.cache && app.cache.blocks);
   const body = groups.map((g) => `<section class="hd-grp"><span class="caps muted">${esc(g.label)}</span><div class="ez-group">${g.rows.map((h) => sessionRow(h, cover)).join('')}</div></section>`).join('');
   const empty = `<p class="body muted2">${app.historyLoaded ? 'No sessions yet. The first one shows here once it has synced.' : 'History loads when there is a connection.'}</p>`;
@@ -29,7 +29,7 @@ export function renderHistory(app, cover) {
 /* ---------- recently deleted ---------- */
 
 export function renderDeleted(app, cover) {
-  const { deleted } = overlayList(app.history, overlayEntries(app.syncView));
+  const { deleted } = overlayList(localRows(app.local, app.history).concat(app.history || []), overlayEntries(app.syncView));
   const rows = deleted.map((h) => `<article class="panel hd-del" data-deleted="${esc(h.id)}"><span class="label">${esc(dayLabel(h.started_at))} · Session ${esc(h.session_key)}</span>` +
     `<span class="meta muted2">${esc(resultsOf(h).map((r) => `${r.name} ${fmtW(r.weight)} × ${r.reps}`).join(' · ') || countsLine(h))}</span>` +
     A('restoreSession', EZ().Button({ label: 'Restore session', icon: 'undo', variant: 'secondary', size: cover ? 'cover' : null, block: true }), ` data-id="${esc(h.id)}"`) + '</article>').join('');
@@ -89,7 +89,7 @@ export function renderHistoryDetail(app, cover) {
   const head = cover
     ? `<header class="hd-head"><div class="hd-head__t"><span class="heading">${esc(title)}</span><span class="meta muted">${esc(sub)}</span></div>${del}</header>`
     : `<header class="hd-head">${back}<div style="flex:1"></div>${del}</header><div style="display:flex;flex-direction:column;gap:4px"><h1 class="title" style="margin:0">${esc(title)}</h1><span class="meta muted">${esc(sub)}</span></div>`;
-  const waiting = d.waiting ? `<p class="meta muted2 hd-wait" data-waiting style="margin:0">${d.waiting} change${d.waiting > 1 ? 's' : ''} waiting to sync. Results and proposals update once they are sent.</p>` : '';
+  const waiting = d.local ? `<p class="meta muted2 hd-wait" data-waiting data-local style="margin:0">Not synced yet. Fixes you make here are sent after the session, once there is a connection.</p>` : d.waiting ? `<p class="meta muted2 hd-wait" data-waiting style="margin:0">${d.waiting} change${d.waiting > 1 ? 's' : ''} waiting to sync. Results and proposals update once they are sent.</p>` : '';
   const note = d.note ? `<p class="meta muted2" style="margin:0" data-note>“${esc(d.note)}”</p>` : '';
   const secs = sections.map((s) => {
     const r = s.result;

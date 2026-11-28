@@ -747,7 +747,7 @@ async function playSession(browser, size, vp, issues, log) {
   await shot('today-done'); await audit('today done');
   {
     const t = await text();
-    ck(/done for today/i.test(t), `${size} Today says done for today`);
+    ck(/Session A done/.test(t), `${size} Today shows the finished session line`);
     ck(/Session B/.test(t), `${size} Today previews Session B`);
   }
   await tap('[data-a="tab"][data-tab="history"]');

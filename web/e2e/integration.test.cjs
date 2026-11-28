@@ -111,7 +111,8 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await until(async () => /All synced/.test(await text()), 'synced');
       await until(() => page.locator('[data-proposal-list]').count(), 'pending items listed on Complete');
       const srv1 = await state();
-      assert.equal(await page.locator('[data-proposal]').count(), srv1.pending_proposals.length + srv1.pending_suggestions.length, 'Complete lists what the server still has pending');
+      const n1 = srv1.pending_proposals.length + srv1.pending_suggestions.length;
+      assert.equal((await page.locator('[data-proposal-count]').innerText()).trim(), `${n1} ${n1 === 1 ? 'proposal' : 'proposals'} · review on Today`, 'Complete counts what the server still has pending, on one line');
       await page.waitForTimeout(300); await shot('02-complete'); await audit('complete');
       await click('finishDone');
       await until(async () => (await view()) === 'today', 'today');

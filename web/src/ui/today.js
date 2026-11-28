@@ -1,9 +1,21 @@
 import { A, esc, fmtW } from './common.js';
 import { summary } from '../logic/session.js';
 import { reviewRows } from '../logic/proposals.js';
-import { LIFT_SHORT, LIFT_NAME } from '../logic/program.js';
+import { LIFT_SHORT, LIFT_NAME, fmtSet } from '../logic/program.js';
 
 const EZ = () => window.EZ;
+
+/** The top set of each main lift of a prescribed session, "Squat 215 × 5+ · Bench 167.5 × 5+" (the AMRAP set when the lift has one, else its last work set). */
+export function topSetsLine(rx) {
+  const out = [];
+  for (const l of (rx && rx.lifts) || []) {
+    const work = (l.sets || []).filter((x) => x.kind === 'work' || x.kind === 'amrap' || x.main);   // Anchor weeks send the top set as kind 'amrap'
+    const am = (x) => !!(x.amrap || x.kind === 'amrap' || (x.label && x.label.kind === 'amrap'));
+    const t = work.find(am) || work[work.length - 1];
+    if (t && t.weight != null) out.push(`${LIFT_SHORT[l.lift] || l.name} ${fmtSet(t.weight, t.reps, am(t))}`);
+  }
+  return out.join(' · ');
+}
 
 /** Is the cached next session already used up (started or done here) and waiting for a sync to move on? */
 export function nextIsStale(cache, lastStartedSeq) {
@@ -19,6 +31,9 @@ export const tabBar = (active, cover) => {
 
 /** The one definition of a set count: working sets lifted (warm-ups and AUX sets never count; skipped sets are named, not counted). */
 export const doneLine = (dt) => `${dt.done} working sets logged${dt.skipped ? ` · ${dt.skipped} skipped` : ''} · ${dt.minutes} min`;
+
+/** The finished session as one line: "✓ Session A done · 14 sets logged · 14 skipped" (same counts as doneLine, no minutes). */
+export const doneCheckLine = (dt) => `✓ ${dt.title} done · ${dt.done} sets logged${dt.skipped ? ` · ${dt.skipped} skipped` : ''}`;
 
 export function reviewOf(app) {
   return reviewRows({ proposals: (app.cache && app.cache.pending_proposals) || [], suggestions: (app.cache && app.cache.pending_suggestions) || [], decided: app.decided || {} });
@@ -66,6 +81,9 @@ export function tmQueuedNote(app) {
 
 function startBtnRaw(label, cover, variant = 'primary') { return A('start', EZ().Button({ label, icon: 'play', variant, size: cover ? 'cover' : 'lg', block: true })); }
 
+/** The one-line preview of each main lift's top set, at num-sm so it reads from a step away. */
+const topsEl = (rx) => { const t = topSetsLine(rx); return t ? `<span class="ez-num num-sm" data-top-sets>${esc(t)}</span>` : ''; };
+
 export function renderToday(app, cover, now) {
   const w = app.w, rx = app.cache && app.cache.next_session, rows = reviewOf(app);
   const lifts = (r) => r.lifts.map((l) => l.name).join(' + ');
@@ -89,10 +107,11 @@ export function renderToday(app, cover, now) {
       inlineRows(app, rows, cover, true) + waitCopy(STALE_COPY) + printPaper(rx, sz);
   } else if (dt && rx) {
     // cover: no room for the next session's lifts, so Start comes straight after the done line and stays above the tab strip
+    // the next session leads (it is what he acts on); the finished one folds into one check-mark line under Start
+    const dn = `<span class="meta muted2" data-done-line>${esc(doneCheckLine(dt))}</span>`;
     body = cover
-      ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span class="heading">${esc(dt.title)}</span><span class="meta muted2" style="white-space:nowrap">Done for today</span></div><span class="meta muted2">${doneLine(dt)}</span>` + startBtn(`Start ${rx.title}`, cover, 'secondary') + inlineRows(app, rows, cover, true)
-      : `<span class="caps muted">Done for today</span><span class="title">${esc(dt.title)}</span><span class="meta muted2">${doneLine(dt)}</span>` +
-      `<span class="caps muted">Next session</span><span class="label">${esc(rx.title)}</span><span class="meta muted2">${esc(lifts(rx))} · ${esc(blk(rx))}</span>` + (tmQueuedNote(app) ? `<span class="meta" data-tm-queued>${esc(tmQueuedNote(app))}</span>` : '') + startBtn(`Start ${rx.title}`, cover, 'secondary') + inlineRows(app, rows, cover, true);
+      ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span class="heading">${esc(rx.title)}</span><span class="meta muted2" style="white-space:nowrap">Next session</span></div>` + startBtn(`Start ${rx.title}`, cover) + dn + inlineRows(app, rows, cover, true)
+      : `<span class="caps muted">Next session</span><span class="title">${esc(rx.title)}</span><span class="meta muted2">${esc(lifts(rx))} · ${esc(blk(rx))}</span>` + topsEl(rx) + (tmQueuedNote(app) ? `<span class="meta" data-tm-queued>${esc(tmQueuedNote(app))}</span>` : '') + startBtn(`Start ${rx.title}`, cover) + dn + inlineRows(app, rows, cover, true);
   } else if (stale && rx) {
     // the last session was started here and its events have not synced: the cached "next" is the same one, so Start would repeat it
     body = `<span class="caps muted">Next session</span>` + waitCopy(STALE_COPY) + printPaper(rx, sz);
@@ -106,8 +125,8 @@ export function renderToday(app, cover, now) {
     // cover: one heading line (no room for a title and a meta line above Start), the block on its right
     body = (cover
       ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span class="heading">${esc(rx.title)} · ${esc(shortLifts(rx))}</span><span class="meta muted2" style="white-space:nowrap">${esc(blk(rx))}</span></div>`
-      : `<span class="caps muted">Next session</span><span class="title">${esc(rx.title)}</span><span class="meta muted2">${esc(lifts(rx))} · ${esc(blk(rx))}</span>`) + qn +
-      startBtn('Start workout', cover) + inlineRows(app, rows, cover, false);
+      : `<span class="caps muted">Next session</span><span class="title">${esc(rx.title)}</span><span class="meta muted2">${esc(lifts(rx))} · ${esc(blk(rx))}</span>` + topsEl(rx)) + qn +
+      startBtn('Start workout', cover) + (cover && !rows.length ? topsEl(rx) : '') + inlineRows(app, rows, cover, false);
   }
   return `<div class="screen has-tabs${app.bannerOn ? ' has-banner' : ''}"><div class="stack"><div class="row sp"><h1 class="title" style="margin:0;flex:1">Today</h1>${rx || w ? A('openPrint', EZ().Button({ label: 'Print', variant: 'ghost', size: cover ? 'cover' : null })) : ''}${A('openSettings', EZ().IconButton({ icon: 'gear', label: 'Settings', size: cover ? 'cover' : null, hideLabel: !!cover }))}</div>` +
     `<section class="panel" data-today>${body}</section>` +

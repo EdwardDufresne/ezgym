@@ -21,7 +21,7 @@ import { renderCards } from './ui/cards.js';
 import { renderPicker, newPick, afterPicker } from './ui/pickers.js';
 import { renderComplete } from './ui/complete.js';
 import { renderHistory, renderHistoryDetail, renderDeleted, afterHistory } from './ui/history.js';
-import { overlayList, overlayEntries, startEdit, stepEdit, correctionEvents, findRow, setCountOf, deleteEvent, restoreEvent, dayLabel, UNDO_MS as HUNDO_MS } from './logic/history.js';
+import { overlayList, overlayEntries, localSession, localRows, pruneLocal, startEdit, stepEdit, correctionEvents, findRow, setCountOf, deleteEvent, restoreEvent, dayLabel, UNDO_MS as HUNDO_MS } from './logic/history.js';
 import { renderProgram, renderProgramBlock, renderProgramLift } from './ui/program.js';
 import { renderSettings } from './ui/settings.js';
 import { applySettings, overlayPending, restRows, restChange, stepRest, plateChange, incrementRows, stepIncrement, stepOffset, accessoryRows, accessoryChange } from './logic/settings.js';
@@ -32,7 +32,7 @@ const EZ = window.EZ;
 const app = {
   view: 'today', nav: [], dialog: null, toast: null, adjustWeight: false, pick: null, sheet: null, pendingProgram: null, reviewMore: false, note: '',
   w: null, cache: null, history: [], historyLoaded: false, lastTop: {}, decided: {}, doneToday: null, lastStartedSeq: null, store: null,
-  hd: null, hdData: null, hdSections: [], hundo: null, pendingDec: [],
+  hd: null, hdData: null, hdSections: [], hundo: null, pendingDec: [], local: {},
   syncView: { kind: 'idle', pending: 0, rejected: 0, text: '', entries: [] }, bannerOn: false,
   version: '', updateWaiting: false,
   prog: { blocks: {}, lifts: {} }, progBlockKey: null, progLiftKey: null, progOpen: null, progCv: 'blocks',
@@ -81,6 +81,7 @@ async function reloadWorkout() {
   app.doneToday = (await app.store.get('doneToday')) || (app.w ? app.doneToday : null);
   app.lastStartedSeq = (await app.store.get('lastStartedSeq')) ?? null;   // another window may have discarded the workout and put the session back
   app.cache = (await app.store.get('state')) || app.cache;
+  app.local = (await app.store.get('localSessions')) || app.local;
   if (isActive(app.w) && app.view === 'workout') wake.acquire(); else wake.release();
   render();
 }
@@ -102,6 +103,10 @@ async function doAct(a) {
     const sm = summary(w, now());
     app.doneToday = { title: w.title, seq: w.seq, done: sm.done, skipped: sm.skipped, minutes: sm.minutes, early: w.endedEarly };
     Object.assign(set, { doneToday: app.doneToday, accW: w.accW, recents: w.recents });
+    // the finished session also goes into History at once (not synced), so a mislogged set can be fixed before it syncs
+    const ls = localSession(w);
+    app.local = { ...app.local, [w.sessionId]: ls };
+    set.localSessions = app.local;
   }
   if (a.type === 'swap' || a.type === 'addAccessory') set.recents = w.recents;
   await persist({ w, events, set });
@@ -146,6 +151,10 @@ async function refreshHistory() {
   const list = Array.isArray(json) ? json : json.sessions || json.history || [];
   app.history = list; app.historyLoaded = true; app.lastTop = lastTops(list);
   await app.store.set('history', list);
+  if (Object.keys(app.local).length) {
+    const kept = pruneLocal(app.local, (await app.store.outbox()).concat(overlayEntries(app.syncView)));
+    if (Object.keys(kept).length !== Object.keys(app.local).length) { app.local = kept; await app.store.set('localSessions', kept); }
+  }
   render();
   let ok = true;
   // Awaited: the engine drops its overlay of sent events only once the list AND the open detail are fresh.
@@ -155,6 +164,12 @@ async function refreshHistory() {
 }
 /* ---------- History detail: cached on the phone so a session opens offline ---------- */
 async function loadDetail(id) {
+  const mine = app.local[id];
+  if (mine && !(app.history || []).some((h) => h.id === id)) {   // not on the server yet: the phone's own copy is the detail
+    app.hdData = mine.detail;
+    if (app.hd && app.hd.id === id) { app.hd.loading = false; render(); }
+    return true;
+  }
   const key = 'detail:' + id;
   if (app.hd && app.hd.id === id && !app.hdData) {
     const cached = await app.store.get(key);
@@ -256,7 +271,11 @@ function goHome() { app.dialog = null; app.view = 'today'; app.pick = null; retu
 async function finishDone() {
   app.dialog = null;
   const text = (app.note || '').trim();
-  if (app.w && text) await doAct({ type: 'note', text });
+  if (app.w && text) {
+    await doAct({ type: 'note', text });
+    const l = app.local[app.w.sessionId];
+    if (l) { l.row.note = text; l.detail.note = text; await persist({ set: { localSessions: app.local } }); }
+  }
   await persist({ w: undefined, del: ['workout', 'workoutActive', 'noteDraft'] }); app.w = null; app.note = '';
   app.view = 'today'; render();
   engine.flush();
@@ -340,7 +359,7 @@ async function restoreSession(id, fromList) {
   app.hundo = null;
   await persist({ events: [restoreEvent(id, programId())] });
   await engine.refreshView();
-  if (fromList) { const left = overlayList(app.history, overlayEntries(app.syncView)).deleted.length; if (!left) app.view = app.nav.pop() || 'history'; toast('Session restored'); } else render();
+  if (fromList) { const left = overlayList(localRows(app.local, app.history).concat(app.history || []), overlayEntries(app.syncView)).deleted.length; if (!left) app.view = app.nav.pop() || 'history'; toast('Session restored'); } else render();
 }
 const hundoShown = () => !!(app.hundo && now() <= app.hundo.until && !(app.w && app.w.undo));
 
@@ -610,6 +629,7 @@ async function boot() {
   wake = createWakeLock({ wanted: () => isActive(app.w) && app.view === 'workout' && settings().keep_awake !== false });
 
   app.cache = (await app.store.get('state')) || null;
+  app.local = (await app.store.get('localSessions')) || {};
   app.history = (await app.store.get('history')) || []; app.lastTop = lastTops(app.history); app.historyLoaded = app.history.length > 0;
   app.decided = (await app.store.get('decided')) || {};
   app.pendingDec = (await app.store.get('pendingDecisions')) || [];

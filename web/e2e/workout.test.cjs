@@ -268,7 +268,12 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await page.waitForTimeout(400);
       await shot('22-today-done-review');
       const today = await page.locator('#app').innerText();
-      assert.match(today, /done for today/i); assert.match(today, /Session B/);
+      assert.match(today, /Session A done/); assert.match(today, /Session B/);
+      // the next session leads: its Start is above the one-line check-mark summary of the finished one
+      assert.match(await page.locator('[data-done-line]').innerText(), /^✓ Session A done · \d+ sets logged( · \d+ skipped)?$/);
+      assert.ok(today.indexOf('Session B') < today.indexOf('Session A done'), 'next session first, finished session folded below');
+      assert.ok((await page.locator('[data-a="start"]').first().boundingBox()).y < (await page.locator('[data-done-line]').boundingBox()).y, 'Start above the done line');
+      if (size !== 'cover') assert.match(await page.locator('[data-top-sets]').innerText(), /^(Deadlift|Squat|Bench|Press) [\d.]+ × \d+\+?( · .+)?$/, 'top sets line under the title');
       assert.ok(await page.locator('[data-a="start"]').first().isVisible(), 'Start stays visible');
       if (size === 'cover') {
         // the review row sits in the first view, with its title and values, above the tab strip
@@ -348,7 +353,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       assert.equal(st.completed_sessions, 1); assert.equal(st.current_session, null);
       assert.equal((await outboxRows(page)).length, 0);
       await page.waitForTimeout(300); await shot('3-today');
-      assert.match(await page.locator('#app').innerText(), /done for today/i);
+      assert.match(await page.locator('#app').innerText(), /Session A done/);
     } finally { await browser.close(); await rig.stop(); }
   });
 }

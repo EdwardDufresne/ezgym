@@ -16,6 +16,75 @@ const pendingEntries = (entries) => (entries || []).filter((e) => e.status === '
 /** Unsent events plus those the server accepted but the screens have not re-read yet (`sent`), so nothing flickers back. */
 export const overlayEntries = (view) => ((view && view.entries) || []).concat(((view && view.sent) || []).map((e) => ({ ...e, status: 'pending' })));
 
+/* ------------------------------------------------------------------ a session that has not reached the server */
+
+const iso = (ms) => new Date(ms).toISOString();
+const logOf = (lg, prescribed) => {
+  if (!lg) return { status: 'unlogged', weight: null, reps: null, prescribed_weight: null, skip_reason: null, logged_at: null };
+  if (lg.status === 'skipped') return { status: 'skipped', weight: null, reps: null, prescribed_weight: null, skip_reason: null, logged_at: null };
+  return { status: 'logged', weight: lg.weight ?? null, reps: lg.reps, prescribed_weight: prescribed ?? null, skip_reason: null, logged_at: null };
+};
+
+/**
+ * A finished workout as the History list row and the detail the server would send, built from the phone's own copy so the
+ * session can be opened and corrected before it syncs. The shapes match GET /history and GET /history/{id}, so the same
+ * screens and steppers draw it. Corrections are ordinary events behind the session's own in the outbox.
+ * Returns { row, detail }; `local: true` marks both (the screens say "Not synced" until the server lists the session).
+ */
+export function localSession(w) {
+  const logs = new Map();
+  for (const c of w.cards) for (const s of c.steps) if (!s.aux) logs.set(s.slot, c.log[s.id]);
+  const lifts = (w.rx.lifts || []).map((l) => ({ ...JSON.parse(JSON.stringify(l)), sets: l.sets.map((set) => ({ ...JSON.parse(JSON.stringify(set)), log: logOf(logs.get(set.slot), set.weight) })) }));
+  const accessories = (w.rx.accessories || []).filter((a) => !a.added).map((a) => {
+    const step = w.cards.flatMap((c) => c.steps).find((s) => !s.aux && s.accKey === a.key);
+    return { ...JSON.parse(JSON.stringify(a)), chosen_name: step ? step.name : a.name, chosen_equipment: step ? step.equipment : a.equipment,
+      logs: a.slots.map((slot) => ({ ...logOf(logs.get(slot), null), slot })) };
+  });
+  const added = w.cards.filter((c) => c.added).map((c) => {
+    const steps = c.steps.filter((s) => !s.aux), f = steps[0] || {};
+    return { key: c.key, name: c.name, sets: steps.length, reps: f.reps, reps_max: f.repsMax || null, per_side: !!f.perSide, equipment: f.equipment || 'bodyweight',
+      logs: steps.map((s) => ({ ...logOf(c.log[s.id], null), slot: s.slot })) };
+  });
+  let k = 0;
+  const aux = [];
+  for (const c of w.cards) for (const s of c.steps) {
+    const lg = c.log[s.id];
+    if (s.aux && s.auxId && lg && lg.status !== 'skipped') aux.push({ aux_id: s.auxId, exercise: s.name, weight: lg.weight ?? null, reps: lg.reps, note: s.group || null, added_at: iso(w.startedAt + (++k)) });
+  }
+  const top = [];
+  for (const c of w.cards) {
+    if (!c.main) continue;
+    const works = c.steps.filter((s) => s.kind === 'work' && !s.aux), t = works.find((s) => s.amrap) || works[works.length - 1], lg = t && c.log[t.id];
+    if (lg && lg.status !== 'skipped') { const weight = lg.weight ?? t.weight; top.push({ lift: c.key, slot: t.slot, weight, reps: lg.reps, e1rm: weight ? e1rm(weight, lg.reps) : null }); }
+  }
+  let done = 0, skipped = 0, sets = 0, setsSkipped = 0;
+  for (const c of w.cards) for (const s of c.steps) {
+    const lg = c.log[s.id];
+    if (s.aux) continue;
+    if (lg && lg.status !== 'skipped') { sets++; if (!isWarm(s)) done++; } else if (lg) { setsSkipped++; if (!isWarm(s)) skipped++; }
+  }
+  const b = w.rx.block || {};
+  const row = { id: w.sessionId, seq: w.seq, session_key: w.sessionKey, program_id: w.programId, block_key: b.key || '', wave: b.wave || 0, started_at: iso(w.startedAt), ended_at: w.endedAt ? iso(w.endedAt) : null,
+    status: 'done', ended_early: !!w.endedEarly, minimum: false, note: w.noteSent || null, sets_logged: sets, sets_skipped: setsSkipped, work_logged: done, work_skipped: skipped, top_sets: top, deleted: false, local: true };
+  const detail = { ...row, tms: w.rx.tms || {}, prescription: { tms: w.rx.tms || {}, lifts, accessories }, added_accessories: added, aux_sets: aux, plates: w.rx.plates || { inventory: [] } };
+  return { row, detail };
+}
+
+/** The unsynced sessions to show above the server's list: those it does not list yet, newest first. */
+export function localRows(local, list) {
+  const known = new Set((list || []).map((h) => h.id));
+  return Object.values(local || {}).map((x) => x.row).filter((r) => !known.has(r.id)).sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)));
+}
+
+/**
+ * The local sessions to keep after the server's list was read: only those with an event still queued, sent-but-not-reread or
+ * parked as rejected. Once the outbox holds nothing for a session the server knows it (a deleted one is not listed either).
+ */
+export function pruneLocal(local, entries) {
+  const busy = new Set((entries || []).map((e) => e.event && e.event.session_id).filter(Boolean));
+  return Object.fromEntries(Object.entries(local || {}).filter(([id]) => busy.has(id)));
+}
+
 /* ------------------------------------------------------------------ the list */
 
 /** The sessions on screen and the recently deleted ones, with unsent deletes and restores already applied. */
