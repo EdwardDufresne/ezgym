@@ -125,4 +125,4 @@ The cache tables (`sessions`, `set_logs`, `aux_sets`, `session_accessories`, `tm
 
 ## Not built (TODO, on purpose)
 
-* **Nightly export into the ESD vault and the cycle-end summary note** (consumers of `GET /export`).
+* **Nightly export into the ESD vault and the cycle-end summary note**: built as `deploy/vault_export.py`, which reads the DB directly (read-only) and mirrors `GET /export` / `GET /export.csv`; see [ops.md](ops.md).
