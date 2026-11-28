@@ -137,7 +137,8 @@ def test_rest_end_schedules_next_set_with_plates(db_path, clock_box, stub):
     app, hooks = make(db_path, clock_box, env_for(stub), timer=FakeTimer)
     with TestClient(app) as c:
         sid = start_session(c)
-        post_events(c, [event("set_logged", {"slot": "squat:bar:1", "reps": 5, "weight": 45}, session_id=sid)])
+        at = FIXED_NOW.strftime("%Y-%m-%dT%H:%M:%S.000Z")          # not tick(): its counter drifts over a whole suite run
+        post_events(c, [event("set_logged", {"slot": "squat:bar:1", "reps": 5, "weight": 45}, session_id=sid, at=at)])
         assert len(FakeTimer.made) == 1
         t = FakeTimer.made[0]
         assert 55 <= t.delay <= 65                          # bar rest target is 60 s from the event time
