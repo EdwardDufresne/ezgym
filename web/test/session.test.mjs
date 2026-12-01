@@ -681,6 +681,48 @@ test('rest targets: the week-1 calibration set runs the AMRAP rest, the partner 
   assert.equal(r.w.rest.target, 135);
 });
 
+test('undo strip: a skipped set that is logged, then D1-skipped again, is not brought back by the old Undo', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }, { type: 'skip' }).w;                              // skip the bar set: the strip is open
+  const s0 = w.cards[0].steps[0];
+  assert.equal(w.undo.kind, 'skip');
+  w = run(w, { type: 'open', i: 0 }, { type: 'complete' }).w;                        // tap its dot, Complete: logged
+  assert.equal(w.undo, null, 'the strip had only this set, and it is logged now');
+  // two sets skipped together: logging one leaves the strip for the other
+  let o = run(R(w, { type: 'skipWarmups' }).w);
+  w = o.w; assert.ok(w.undo && w.undo.steps.length > 1);
+  const first = w.undo.steps[0], i = w.cards[0].steps.findIndex((x) => x.id === first);
+  const n = w.undo.steps.length;
+  w = run(w, { type: 'open', i }, { type: 'complete' }).w;
+  assert.equal(w.undo.steps.length, n - 1); assert.ok(!w.undo.steps.includes(first));
+  assert.ok(!w.undo.inverse.some((e) => e.payload.slot === s0.slot || e.payload.slot === w.cards[0].steps[i].slot));
+  // log, reopen, Skip set (D1), then Undo: nothing is un-skipped for that set
+  const j = w.cards[0].steps.findIndex((x) => x.id === w.undo.steps[0]);
+  const slotJ = w.cards[0].steps[j].slot;
+  w = run(w, { type: 'open', i: j }, { type: 'complete' }).w;
+  const before = w.undo ? w.undo.steps.slice() : [];
+  w = run(w, { type: 'open', i: j }, { type: 'skip' }).w;
+  const u = R(w, { type: 'undo' });
+  assert.ok(!u.events.some((e) => e.type === 'set_unskipped' && e.payload.slot === slotJ), 'phone and server agree: the set stays skipped');
+  assert.equal(u.w.cards[0].log[w.cards[0].steps[j].id].status, 'skipped');
+  assert.ok(!before.includes(w.cards[0].steps[j].id));
+});
+
+test('an AUX set added on an FSL partner row runs that lift\'s own FSL rest', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }, { type: 'skipWarmups' }).w;
+  const c = w.cards[0], p = c.steps.findIndex((x) => x.accessory && x.partnerOf === 'supplemental');
+  assert.ok(p > 0);
+  w = R(w, { type: 'open', i: p }).w;
+  w = R(w, { type: 'addSet' }).w;
+  const ai = w.cards[0].steps.findIndex((x) => x.aux);
+  assert.ok(ai > p); assert.equal(w.cards[0].steps[ai].pairLift, 'squat');
+  w = R(w, { type: 'open', i: ai }).w;
+  const settings = { rest_targets: { ...rx.settings.rest_targets, 'squat:supplemental': 150, supplemental: 120, accessory: 75 } };
+  const r = reduce(w, { type: 'complete' }, { now: (clock += 1000), newId: () => `id-${++idn}`, settings });
+  assert.equal(r.w.rest.target, 150);
+});
+
 test('restKindOf: a calibration set whose step lost its amrap flag still takes the AMRAP rest', () => {
   assert.equal(restKindOf({ kind: 'work', amrap: false, calibration: true }), 'amrap');
   assert.equal(restKindOf({ kind: 'work', amrap: false, calibration: false }), 'work');

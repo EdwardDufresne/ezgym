@@ -144,6 +144,15 @@ function draftFor(w, card, i) {
   return { weight: s.weight, reps: s.reps };
 }
 
+/** A set that was logged or skipped again is no longer what the open "Skipped" undo strip would restore: drop it from the strip. */
+function dropFromUndo(w, card, step) {
+  const u = w.undo;
+  if (!u || u.kind !== 'skip' || u.card !== card.key || !(u.steps || []).includes(step.id)) return;
+  u.steps = u.steps.filter((id) => id !== step.id);
+  u.inverse = u.inverse.filter((e) => e.payload.slot !== step.slot);
+  if (!u.steps.length) w.undo = null;
+}
+
 function goTo(w, card, i) {
   if (i < 0) { card.cur = Math.max(0, card.steps.length - 1); card.editing = false; card.done = true; card.draft = draftFor(w, card, card.cur); return card; }
   card.done = false; card.cur = i; card.draft = draftFor(w, card, i); card.editing = !!card.log[card.steps[i].id];
@@ -168,7 +177,7 @@ export function restKindOf(step) {
 function targetFor(w, step, settings) {
   const t = (settings || {}).rest_targets || (w.rx.settings || {}).rest_targets || {};
   const kind = restKindOf(step);
-  const lift = step.accessory && step.partnerOf ? step.pairLift : step.lift;
+  const lift = step.pairLift || step.lift;   // a partner set (and an AUX set added on one) takes its FSL lift's own rest
   const perLift = (kind === 'work' || kind === 'supplemental') && lift ? t[`${lift}:${kind}`] : undefined;   // Settings: each main lift's own work and FSL rest
   return perLift || t[kind] || 90;
 }
@@ -285,6 +294,7 @@ export function reduce(state, a, ctx = {}) {
           events.push(ev(w, 'set_logged', payload));
         }
       }
+      dropFromUndo(w, card, step);
       card.log[step.id] = { status: miss ? 'missed' : 'done', weight: weight ?? null, reps, ...(step.accessory ? { name: step.name } : {}) };
       if (step.accessory && weight != null) w.accW[step.name] = weight;
       if (!card.editing || !prev) {
@@ -308,6 +318,7 @@ export function reduce(state, a, ctx = {}) {
         const lg = card.log[step.id];
         if (!lg || lg.status === 'skipped') return noop();
         events.push(ev(w, 'set_skipped', { slot: step.slot }));
+        dropFromUndo(w, card, step);
         card.log[step.id] = { status: 'skipped', weight: step.weight, reps: step.reps };
         finishCard(w, card, idx, false);
         return { w, events };
@@ -526,7 +537,7 @@ function addAux(w, card, auxId) {
     of: base.aux ? base.of : base.ringKind, sec, restOf: restKindOf(base), n: 0,
     lift: base.lift, liftName: base.liftName, name: base.name, weight, reps: lg ? lg.reps : base.reps, repsMax: null,
     amrap: false, amrapText: '', amrapLong: '', calibration: false, main: false,
-    plates: !base.accessory && weight === base.weight ? base.plates.slice() : [], flags: [], stepW: base.stepW, equipment: base.equipment, perSide: base.perSide, partnerOf: null, startWeight: weight,
+    plates: !base.accessory && weight === base.weight ? base.plates.slice() : [], flags: [], stepW: base.stepW, equipment: base.equipment, perSide: base.perSide, partnerOf: null, pairLift: base.pairLift || null, startWeight: weight,
   };
   const at = end + 1;
   card.steps.splice(at, 0, aux);
