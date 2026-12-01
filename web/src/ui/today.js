@@ -32,8 +32,8 @@ export const tabBar = (active, cover) => {
 /** The one definition of a set count (setCountsText): main-lift work sets and accessory sets apart, warm-ups and AUX sets never count, skipped sets named. */
 export const doneLine = (dt) => `${setCountsText({ done: dt.done, acc: dt.acc, skipped: dt.skipped })} · ${dt.minutes} min`;
 
-/** The finished session as one line: "✓ Session A done · 16 work sets · 13 accessory" (same counts as doneLine, no minutes). */
-export const doneCheckLine = (dt) => `✓ ${dt.title} done · ${setCountsText({ done: dt.done, acc: dt.acc, skipped: dt.skipped })}`;
+/** The finished session as one line, short enough for one line at 411 px: "✓ Session A done · 9 work · 5 acc · 14 skipped" (the long wording lives in doneLine / History). */
+export const doneCheckLine = (dt) => `✓ ${dt.title} done · ${dt.done} work${dt.acc ? ` · ${dt.acc} acc` : ''}${dt.skipped ? ` · ${dt.skipped} skipped` : ''}`;
 
 export function reviewOf(app) {
   return reviewRows({ proposals: (app.cache && app.cache.pending_proposals) || [], suggestions: (app.cache && app.cache.pending_suggestions) || [], decided: app.decided || {} });

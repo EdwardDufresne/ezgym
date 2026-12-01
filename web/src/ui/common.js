@@ -24,6 +24,16 @@ export function syncPill(v) {
   return `<button type="button" class="sync-pill is-${v.kind}" data-a="${act}" data-sync-text><span class="caps">${esc(label)}</span></button>`;
 }
 
+/** The sync state in words ("4 not synced", "Sign in to sync", "2 rejected"), or '' when there is nothing to say. */
+export const syncWords = (v) => (v.kind === 'idle' ? '' : v.kind === 'auth' ? 'Sign in to sync' : v.kind === 'rejected' ? `${v.rejected} rejected` : v.text);
+/** The sync pill's quiet stand-in while a rest chip owns the slot the pill normally sits in: a small round count (a "!" for sign-in / rejected),
+ *  not a control (the pill and its tap come back once the rest is over; the open screen's header says the same in words). `style` places it. */
+export function syncBadge(v, style) {
+  if (v.kind === 'idle') return '';
+  const n = v.kind === 'auth' || v.kind === 'rejected' ? '!' : String(v.pending);
+  return `<span class="sync-dot is-${v.kind}" data-sync-dot role="img" aria-label="${esc(syncWords(v))}" style="${style}">${n}</span>`;
+}
+
 /** The one header-button style (design system: Button, "Header actions"): a dark secondary pill with an icon and a label, 48 px open / 72 px cover.
  *  Delete session passes variant 'destructive' (red outline); nothing in a header is ghost, chalk or icon-only. */
 export const hdrBtn = (action, label, icon, cover, variant = 'secondary', extra = '') => A(action, EZ().Button({ label, icon, variant, size: cover ? 'cover' : null }), extra);

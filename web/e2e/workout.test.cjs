@@ -149,9 +149,9 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       assert.ok(sec(t2) >= sec(t1) && sec(t2) - sec(t1) < 15, `timer continued ${t1} -> ${t2}`);
       // the rest timer is a hero number on the cards too (and Print is not in the in-workout header)
       await click('cards'); await until(async () => (await screen()) === 'cards', 'cards mid-rest');
-      const chip = page.locator('[data-cards-rest]').first();
-      assert.match((await chip.innerText()).replace(/\s+/g, ' '), /^(REST|Rest) \d:\d\d/i, 'rest shows on the cards header');
-      assert.ok(parseFloat(await chip.locator('b').evaluate((e) => getComputedStyle(e).fontSize)) >= 28, 'rest on the cards is num-md or larger');
+      const chip = page.locator('[data-rest-chip]').first();
+      assert.match((await chip.innerText()).replace(/\s+/g, ' '), /^(REST|Rest) \d:\d\d/i, 'rest shows on the cards, in the ring\'s own chip');
+      assert.ok(parseFloat(await chip.locator('[data-rc="elapsed"]').evaluate((e) => getComputedStyle(e).fontSize)) >= 28, 'rest on the cards is 28 px or larger');
       assert.equal(await page.locator('[data-a="openPrint"]').count(), 0, 'no Print button while a workout runs');
       await click('openCard'); await until(async () => (await screen()) === 'ring', 'ring after the cards check');
 
@@ -160,8 +160,9 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await tap('complete');                                    // warm-up 3
       await tap('complete');                                    // work 1
       await until(async () => (await pending()) >= 2, 'queued offline');
-      await until(() => page.locator('.sync-pill').count(), 'not synced pill');
-      assert.match(await page.locator('.sync-pill').innerText(), /not synced/i);
+      // a rest is running here, so the chip owns the pill's slot: the state is said in the header (open) or as the small count badge (cover)
+      const syncSaid = () => page.evaluate(() => { const e = document.querySelector('.sync-pill'); if (e) return e.innerText; const d = document.querySelector('[data-sync-dot]'); if (d) return d.getAttribute('aria-label'); const m = document.querySelector('.wk-head .mid'); return m ? m.innerText : ''; });
+      await until(async () => /not synced/i.test(await syncSaid()), 'not synced said on the ring');
       await shot('07-ring-offline');
       await ctx.setOffline(false);
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -273,7 +274,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       const today = await page.locator('#app').innerText();
       assert.match(today, /Session A done/); assert.match(today, /Session B/);
       // the next session leads: its Start is above the one-line check-mark summary of the finished one
-      assert.match(await page.locator('[data-done-line]').innerText(), /^✓ Session A done · \d+ work sets( · \d+ accessory)?( · \d+ skipped)?$/);
+      assert.match(await page.locator('[data-done-line]').innerText(), /^✓ Session A done · \d+ work( · \d+ acc)?( · \d+ skipped)?$/);
       assert.ok(today.indexOf('Session B') < today.indexOf('Session A done'), 'next session first, finished session folded below');
       assert.ok((await page.locator('[data-a="start"]').first().boundingBox()).y < (await page.locator('[data-done-line]').boundingBox()).y, 'Start above the done line');
       if (size !== 'cover') assert.match(await page.locator('[data-top-sets]').innerText(), /^(Deadlift|Squat|Bench|Press) [\d.]+ × \d+\+?( · .+)?$/, 'top sets line under the title');

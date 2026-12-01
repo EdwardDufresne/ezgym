@@ -612,7 +612,6 @@ function tick() {
   if (app.view !== 'workout' || app.dialog || app.pick) return;
   const v = restView(w.rest, t);
   if (!v) return;
-  const cr = root.querySelector('[data-cards-rest] b'); if (cr) cr.textContent = mmss(v.elapsed);
   const chip = root.querySelector('[data-rest-chip]');
   if (!chip) return;
   const want = restPhase(v);

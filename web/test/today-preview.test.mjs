@@ -17,7 +17,7 @@ test('top sets line: each main lift\'s AMRAP set through the shared formatter, w
 });
 
 test('the finished session folds into one check-mark line', () => {
-  assert.equal(doneCheckLine({ title: 'Session A', done: 14, acc: 0, skipped: 14 }), '✓ Session A done · 14 work sets · 14 skipped');
-  assert.equal(doneCheckLine({ title: 'Session B', done: 16, acc: 13, skipped: 0 }), '✓ Session B done · 16 work sets · 13 accessory');
+  assert.equal(doneCheckLine({ title: 'Session A', done: 14, acc: 0, skipped: 14 }), '✓ Session A done · 14 work · 14 skipped');
+  assert.equal(doneCheckLine({ title: 'Session B', done: 16, acc: 13, skipped: 0 }), '✓ Session B done · 16 work · 13 acc');
 });
 

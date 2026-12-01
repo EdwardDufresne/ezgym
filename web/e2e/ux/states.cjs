@@ -10,6 +10,7 @@
 //   browse        24 seeded sessions: Today (+ review), History, Program, Settings, Print, banners, stale, program switched
 //   workout-a     14 seeded sessions (next = Anchor week 1, the AMRAP block): Session A end to end
 //   workout-b     same DB, Session B: deadlift, press, bodyweight / pulley / PowerBlock accessories, barbell add, rack rule
+//   ring-d1       D1 editing / Not done and the unsynced pill beside the rest chip
 //   long-names    a program with very long accessory names
 //   storage       IndexedDB blocked
 //
@@ -95,6 +96,8 @@ async function firstRun(o) {
     await f.advanceTo('squat:work:3', { amrapPlus: 0 });
     await f.clearRest();
     await t.state('ring', 'amrap-calibration-rir', { workout: true, notes: 'first-ever session: AMRAP @ 2 RIR; ' + CLEAR });
+    // the 2 RIR cue is the point of the calibration set: both sizes must say it (the cover's weight button reads "AMRAP · 2 RIR")
+    if (!/2 RIR/i.test(await t.text())) throw new Error('the calibration AMRAP does not say "2 RIR" on the ' + t.size + ' screen');
   });
 }
 
@@ -418,6 +421,29 @@ async function workoutB(o) {
   });
 }
 
+/** D1 and the sync pill vs the rest chip: sets logged while the link is down (so they sit unsynced) with a rest running, then a logged set opened for editing,
+ *  then Not done. These are the states where the pill used to sit under the chip. */
+async function ringD1(o) {
+  return scenario('ring-d1', { ...o, seed: async (rig) => { await seedHistory(rig.apiUrl, { sessions: 14 }); }, ready: '[data-a="start"]' }, async (t) => {
+    const { page, rig } = t, f = flow(t);
+    const S = (screen, state, notes, extra = {}) => t.state(screen, state, { workout: true, notes, ...extra });
+    await t.open();
+    await t.click('start'); await until(async () => (await t.screen()) === 'cards', 'cards');
+    await t.click('openCard'); await until(async () => (await t.screen()) === 'ring', 'ring');
+    await f.tap('complete'); await page.waitForTimeout(600);        // the empty bar, synced
+    rig.flags.down = true;
+    await f.tap('complete'); await page.waitForTimeout(600);        // warm-up 1 with the link down: unsynced, rest running
+    await until(() => page.locator('.sync-pill, [data-sync-dot], .wk-head .mid').count(), 'sync indicator');
+    await S('ring', 'rest-running-not-synced', 'rest running with sets unsynced: the chip owns the pill\'s slot; open says it in the header, cover shows the small count beside the chip');
+    await page.locator('.ez-ring-set[data-i="1"]').first().click();
+    await until(async () => (await f.wk()).cards[0].editing === true, 'editing');
+    await S('ring', 'editing-logged-set', 'D1: a logged set opened for editing (Not done in the fourth slot, Save the one chalk button), rest chip and unsynced indicator both visible');
+    await t.click('notDone'); await until(async () => (await f.wk()).cards[0].editing === false, 'cleared');
+    await S('ring', 'after-not-done', 'D1: after Not done the set is open again, the rest keeps running');
+    rig.flags.down = false;
+  });
+}
+
 async function longNames(o) {
   const big = bigProgram();
   return scenario('long-names', { ...o, rigOpts: { programsDir: big.empty, env: { EZGYM_PROGRAM_FILE: big.file } }, seed: async (rig) => { await seedHistory(rig.apiUrl, { sessions: 4 }); }, ready: '[data-a="start"]' }, async (t) => {
@@ -449,7 +475,7 @@ async function storage(o) {
   });
 }
 
-const SCENARIOS = { 'first-run': firstRun, browse, 'workout-a': workoutA, 'workout-b': workoutB, 'long-names': longNames, storage };
+const SCENARIOS = { 'first-run': firstRun, browse, 'workout-a': workoutA, 'workout-b': workoutB, 'ring-d1': ringD1, 'long-names': longNames, storage };
 
 async function walk({ size, onState, onMissing, only }) {
   const names = only && only.length ? only : Object.keys(SCENARIOS);

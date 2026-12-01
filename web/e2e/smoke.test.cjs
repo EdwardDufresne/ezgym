@@ -44,6 +44,8 @@ const version = (p) => p.evaluate(() => document.documentElement.dataset.version
 const serverEvents = async () => (await (await fetch(rig.apiUrl + 'events?limit=500')).json()).events || [];
 const shot = async (p, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
 async function newPage(opts) { const p = await ctx.newPage(); await p.addInitScript(INIT); if (opts) await p.setViewportSize(opts); return p; }
+/** The sync state as words wherever the screen says it: the pill, or (a rest chip owns the pill's slot while a rest runs) the open header line / the cover's count badge. */
+const syncText = (p) => p.evaluate(() => { const e = document.querySelector('.sync-pill'); if (e) return e.innerText; const d = document.querySelector('[data-sync-dot]'); if (d) return d.getAttribute('aria-label'); const m = document.querySelector('.wk-head .mid'); return m ? m.innerText : ''; });
 const click = (p, a) => p.locator(`[data-a="${a}"]`).first().click();
 
 before(async () => {
@@ -84,7 +86,7 @@ test('logging offline, then killing the tab mid-set: same set, same draft, same 
   await until(() => page.locator('[data-a="complete"]').count(), 'ring screen');
   for (let i = 0; i < 3; i++) { await click(page, 'complete'); await page.waitForTimeout(450); }
   await until(async () => (await outboxRows(page)).length === 4, '4 queued events');
-  assert.match(await page.locator('.sync-pill').innerText(), /4 not synced/i);
+  assert.match(await syncText(page), /4 not synced/i);
   await click(page, 'reps'); // no-op area click: nothing happens outside the buttons
   await page.locator('[data-a="reps"] .ez-step__btn').nth(1).click();   // draft reps +1 (not logged)
   await page.waitForTimeout(1200);
@@ -117,11 +119,11 @@ test('login redirect: queue kept, "Sign in to sync" shown, sign-in round trip th
   rig.flags.auth = false;                                  // the forward-auth session expired
   await page.waitForTimeout(450); await click(page, 'complete');
   await until(async () => (await outboxRows(page)).length === 1, 'event queued');
-  await until(() => page.locator('.sync-pill').count(), 'sync pill');
-  await until(async () => /Sign in to sync/i.test(await page.locator('.sync-pill').innerText()), 'Sign in to sync');
+  await until(async () => /Sign in to sync/i.test(await syncText(page)), 'Sign in to sync');
   assert.equal((await outboxRows(page)).length, 1);
   assert.equal((await serverEvents).length === undefined, false);
   await shot(page, '03-sign-in');
+  await click(page, 'cards'); await until(() => page.locator('.sync-pill').count(), 'the pill on the cards screen (the ring has the rest chip in its slot)');
   await page.locator('.sync-pill').click();                // full-page navigation: the SSO flow runs
   await page.waitForURL('**/__login');
   assert.ok(rig.flags.loginHits >= 1);
@@ -131,13 +133,15 @@ test('login redirect: queue kept, "Sign in to sync" shown, sign-in round trip th
   assert.equal(await view(page), 'workout');               // the workout is exactly where it was
   await until(async () => (await pendingCount(page)) === 0, 'queue drained after sign-in');
   assert.equal((await serverEvents()).filter((e) => e.type === 'set_logged').length, 4);
+  await click(page, 'openCard');                           // back on the ring (the pill was tapped from the cards screen)
+  await until(() => page.locator('[data-a="complete"]').count(), 'ring again');
 });
 
 test('a login page served with 200 (HTML) also counts as not synced', async () => {
   const p = page;
   await p.route('**/api/v2/events', (r) => r.request().method() === 'POST' ? r.fulfill({ status: 200, contentType: 'text/html', body: '<html>login</html>' }) : r.continue());
   await p.waitForTimeout(450); await click(p, 'complete');
-  await until(async () => /Sign in to sync/i.test(await p.locator('.sync-pill').innerText().catch(() => '')), 'Sign in to sync (html)');
+  await until(async () => /Sign in to sync/i.test(await syncText(p).catch(() => '')), 'Sign in to sync (html)');
   assert.equal(await pendingCount(p), 1);
   await p.unroute('**/api/v2/events');
   await p.evaluate(() => window.dispatchEvent(new Event('online')));

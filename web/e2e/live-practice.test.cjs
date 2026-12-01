@@ -567,8 +567,8 @@ async function playSession(browser, size, vp, issues, log) {
   await complete('bench wu3 offline');
   await until(async () => (await pendingN()) >= 2, 'queued offline');
   await sleep(300);
-  ck(await page.locator('.sync-pill').count(), `${size} a "not synced" pill shows in the ring while offline`);
-  ck(/not synced/i.test(await page.locator('.sync-pill').innerText().catch(() => '')), `${size} pill says "not synced"`);
+  const syncSaid = await page.evaluate(() => { const e = document.querySelector('.sync-pill'); if (e) return e.innerText; const d = document.querySelector('[data-sync-dot]'); if (d) return d.getAttribute('aria-label'); const m = document.querySelector('.wk-head .mid'); return m ? m.innerText : ''; });
+  ck(/not synced/i.test(syncSaid), `${size} "not synced" is said on the ring while offline (pill, or the rest chip's header line / count badge)`);
   await shot('ring-offline'); await audit('offline ring');
   const pendBefore = await pendingN();
   const { s: sOff } = await cur();
@@ -576,7 +576,7 @@ async function playSession(browser, size, vp, issues, log) {
   await page.goto(TARGET); await ready();               // cold launch while offline
   ck((await view()) === 'workout' && (await screen()) === 'ring', `${size} cold launch offline mid-workout resumes the ring`);
   ck((await cur()).s.id === sOff.id, `${size} cold launch offline: same set (${sOff.id} -> ${(await cur()).s.id})`);
-  ck((await pendingN()) === pendBefore, `${size} outbox survived the kill (${pendBefore} -> ${await pendingN()})`);
+  { const n = await pendingN(); ck(n >= pendBefore && n <= pendBefore + 1, `${size} outbox survived the kill (${pendBefore} -> ${n}; the app_visible telemetry event of the relaunch may join the queue)`); }
   await shot('ring-cold-offline');
   await complete('bench work1 offline');              // keep logging offline after the kill
 
@@ -729,8 +729,8 @@ async function playSession(browser, size, vp, issues, log) {
     const t = await text();
     ck(/Workout complete/.test(t) && /ended early/.test(t), `${size} Workout complete says ended early`);
     ck(/All synced/.test(t), `${size} Workout complete says All synced`);
-    const wn = /(\d+) working sets logged · (\d+) skipped/.exec(t);
-    const works = [...exp.entries()].filter(([k, v]) => v.status === 'logged' && !/:(bar|warmup):/.test(k)).length;
+    const wn0 = /(\d+) work sets(?: · \d+ accessory)?(?: · (\d+) skipped)?/.exec(t), wn = wn0 && [wn0[0], wn0[1], wn0[2] || 0];   // "9 work sets · 5 accessory · 14 skipped" (the skipped part is absent at 0)
+    const works = [...exp.entries()].filter(([k, v]) => v.status === 'logged' && /^(squat|bench|deadlift|press):(work|amrap|supplemental):/.test(k)).length;   // main-lift work + FSL sets; accessory sets are counted apart
     const skippedN = [...exp.values()].filter((v) => v.status === 'skipped').length;
     ck(wn && +wn[1] === works, `${size} Complete says ${wn && wn[1]} working sets logged, I logged ${works}`);
     ck(wn && +wn[2] === skippedN, `${size} Complete says ${wn && wn[2]} skipped, I count ${skippedN}`);
@@ -834,7 +834,7 @@ async function playSession(browser, size, vp, issues, log) {
   const mine = all.filter((e) => e.session_id === sid);
   const count = (t) => mine.filter((e) => e.type === t).length;
   for (const t of Object.keys(ev)) ck(count(t) === ev[t], `${size} event ${t}: server ${count(t)} vs expected ${ev[t]}`);
-  const unexpected = [...new Set(mine.map((e) => e.type))].filter((t) => !(t in ev));
+  const unexpected = [...new Set(mine.map((e) => e.type))].filter((t) => !(t in ev) && t !== 'rest_event');   // rest_event is passive telemetry (pause / resume / target / app hidden), never asserted on here
   ck(unexpected.length === 0, `${size} unexpected event types: ${unexpected}`);
   const slotCount = {};
   for (const e of mine.filter((x) => x.type === 'set_logged')) slotCount[e.payload.slot] = (slotCount[e.payload.slot] || 0) + 1;

@@ -3,7 +3,8 @@ import { A, esc, fmtW, syncPill } from './common.js';
 import { ringFor, platesFor, summary, isWarm, shortName } from '../logic/session.js';
 import { powerBlockWords } from '../logic/plates.js';
 import { untrainedSlots } from '../logic/catalog.js';
-import { restView, mmss } from '../logic/rest.js';
+import { restView } from '../logic/rest.js';
+import { restChip } from './ring.js';
 
 const EZ = () => window.EZ;
 const warm = (x) => x.kind === 'bar' || x.kind === 'warmup';
@@ -90,14 +91,16 @@ export function renderCards(app, cover, now) {
   const primary = !F ? 'Add accessory' : F.done ? 'Open ' + cta : started ? 'Continue ' + cta : 'Start ' + cta;
   const block = w.rx.block ? `${w.rx.block.name} wk ${w.rx.block.wave_number}` : '';
   const rv = restView(w.rest, now);
-  // the rest timer is one of the three hero numbers: a chip on the open header, the header line itself on the cover. [data-cards-rest] b is ticked by main.js.
-  const restChip = rv ? `<div class="cards-rest ${rv.over ? 'is-over' : ''}" data-cards-rest><span class="caps">${rv.paused ? 'Paused' : 'Rest'}</span><span class="cards-rest__t"><b class="ez-num num-md">${mmss(rv.elapsed)}</b><span class="meta">/ ${mmss(rv.target)}</span></span></div>` : '';
-  const restCover = rv ? `<span class="cards-rest ${rv.over ? 'is-over' : ''}" data-cards-rest><span class="meta">${rv.paused ? 'Paused' : 'Rest'}</span> <b class="ez-num num-md">${mmss(rv.elapsed)}</b></span>` : '';
+  // the rest timer is a hero number here too, drawn with the ring's own chip (same fill, READY green, paused outline; main.js ticks every [data-rest-chip]).
+  // Open: in the free row between the Load box and the button. Cover: in the header's first line, where the 8 s undo toast can lie over it (nothing else is free on a 565 px screen with the camera band).
+  const restOpen = rv ? restChip(rv, false, 'left:66px;top:798px;width:280px') : '';
+  const restCover = rv ? restChip(rv, true, 'position:relative;width:210px;flex:none').replace('class="rchip ', 'class="rchip is-inline ') : '';
   let h = '';
   if (!cover) {
     h += `<header class="abs cards-head" style="left:16px;right:16px;top:12px;height:72px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><h1 class="title" style="margin:0">${esc(w.title)}</h1>` +
-      `<span class="meta muted cards-sub">${esc(block)}${block ? ' · ' : ''}${sm.done}/${sm.sets}${sm.skipped ? ` · ${sm.skipped} skipped` : ''}</span></div>${restChip}${A('endAsk', EZ().Button({ label: 'End workout', icon: 'skip-all', variant: 'secondary' }))}</header>`;
+      `<span class="meta muted cards-sub">${esc(block)}${block ? ' · ' : ''}${sm.done}/${sm.sets}${sm.skipped ? ` · ${sm.skipped} skipped` : ''}</span></div>${A('endAsk', EZ().Button({ label: 'End workout', icon: 'skip-all', variant: 'secondary' }))}</header>`;
     h += syncPill(app.syncView).replace('class="sync-pill', 'class="sync-pill cards-pill');
+    h += restOpen;
     h += `<div class="abs deck" data-swipe="deck" style="top:100px;left:0;right:0;height:540px"><div class="track" data-swipe-track data-x="${x}" style="transform:translateX(${x}px)">${cards}</div></div>`;
     h += `<nav class="abs" style="left:16px;right:16px;top:656px;display:flex;align-items:center;justify-content:space-between">${A('prev', EZ().Button({ label: '', icon: 'back', variant: 'secondary' }), w.focus === 0 ? ' class="dis"' : '')}${dots}${A('next', EZ().Button({ label: '', icon: 'next', variant: 'secondary' }), w.focus === n ? ' class="dis"' : '')}</nav>`;
     // the box is the load, not the set: the set is already in the ring's centre

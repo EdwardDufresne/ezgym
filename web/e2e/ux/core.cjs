@@ -126,13 +126,29 @@ function measureInPage({ cover, band }) {
     }
   }
 
-  /* ---- chalk: the primary style (--chalk #ece8dd, pressed #c9c4b6) on a visible control */
-  const chalkBg = new Set(['rgb(236, 232, 221)', 'rgb(201, 196, 182)']);
-  for (const el of document.querySelectorAll('.ez-btn, button, [role="button"], a, .ez-chip, .ez-tab')) {
-    if (hidden(el) || !chalkBg.has(cs(el).backgroundColor)) continue;
+  /* ---- chalk: the primary style (--chalk #ece8dd, pressed #c9c4b6) on a visible control. --ink (#f4f2ec) is the same cream to the eye, so a control
+   *      filled with it (the old active Resume disc, the Undo toast button, the sign-in pill) counts too; for the icon buttons it is the disc that is filled. */
+  const chalkBg = new Set(['rgb(236, 232, 221)', 'rgb(201, 196, 182)', 'rgb(244, 242, 236)']);
+  for (const el of document.querySelectorAll('.ez-btn, button, [role="button"], a, .ez-chip, .ez-tab, .ez-toast__act')) {
+    if (hidden(el)) continue;
+    const disc = el.querySelector(':scope > .ez-ibtn__disc');
+    const INK = 'rgb(244, 242, 236)', selected = el.matches('.ez-chip, .ez-tab, [aria-selected="true"], [aria-pressed="true"], [aria-current]');   // a chosen tab / chip is a state, not a button
+    const own = cs(el).backgroundColor, filled = (chalkBg.has(own) && !(own === INK && selected)) || (disc && chalkBg.has(cs(disc).backgroundColor));
+    if (!filled) continue;
     const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
     const cl = clipTo(el, r); if (cl.w < 1 || cl.h < 1 || !topIs(el, cl)) continue;
     out.chalk.count++; out.chalk.names.push(name(el));
+  }
+
+  /* ---- sync indicator vs rest chip: the pill / badge must never sit under (or over) the chip */
+  out.syncOverlap = [];
+  {
+    const chip = document.querySelector('[data-rest-chip]');
+    const syncEls = [...document.querySelectorAll('.sync-pill, [data-sync-dot]')].filter((e) => !hidden(e));
+    if (chip && !hidden(chip)) {
+      const c = chip.getBoundingClientRect();
+      for (const e of syncEls) { const r = e.getBoundingClientRect(); if (r.width && r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top) out.syncOverlap.push({ name: name(e) }); }
+    }
   }
 
   /* ---- main numbers: weight / reps / rest / next set on workout screens, the big number on cards and results */
@@ -154,7 +170,6 @@ function measureInPage({ cover, band }) {
   addNum('rest', document.querySelector('[data-rest-chip].is-over [data-rc="over"]'));
   for (const n of document.querySelectorAll('.ez-card .ez-num')) addNum('card', n);
   addNum('amrap-target', document.querySelector('[data-amrap-target]'));       // "beat N" in the ring centre (open and cover)
-  addNum('cards-rest', document.querySelector('[data-cards-rest] b'));          // the rest timer on the cards header (open chip, cover line)
   for (const n of document.querySelectorAll('.cp-res .ez-num.num-lg, .cp-res .ez-num.num-md')) addNum('result', n);
 
   /* ---- text contrast: every visible text node, colour vs the background it really sits on */
@@ -213,8 +228,8 @@ async function measure(page, size) {
 /* ------------------------------------------------------------------------------------------------ the floors */
 /** The thresholds (see ux-floors.test.cjs for how they were chosen). Font floors in rendered CSS px, per size. */
 const FONT_FLOOR = {
-  open: { weight: 40, reps: 28, rest: 28, card: 28, result: 28, 'amrap-target': 28, 'cards-rest': 28 },
-  cover: { weight: 40, reps: 28, rest: 28, card: 28, result: 28, 'amrap-target': 28, 'cards-rest': 28 },
+  open: { weight: 40, reps: 28, rest: 28, card: 28, result: 28, 'amrap-target': 28 },
+  cover: { weight: 40, reps: 28, rest: 28, card: 28, result: 28, 'amrap-target': 28 },
 };
 const CONTRAST_FLOOR = 4.5;
 
@@ -236,6 +251,7 @@ function evaluate(m, size) {
     f.push({ floor: 'camera-band', element: `${b.length} item${b.length > 1 ? 's' : ''} in the band, e.g. ${b.slice(0, 3).map((x) => `${x.kind} "${x.name}"`).join(', ')}`, measured: `y ${y0}-${y1}`, required: `nothing in y ${BAND.top}-${BAND.bottom} (except ring check/Back, x ${BAND.x0}-${BAND.x1})` });
   }
   for (const o of m.ringOverlap || []) f.push({ floor: 'ring-overlap', element: `"${o.name}" over ring marker ${o.mark}`, measured: 'boxes intersect', required: 'ring centre content clear of every set marker' });
+  for (const o of m.syncOverlap || []) f.push({ floor: 'sync-overlap', element: `"${o.name}" over the rest chip`, measured: 'boxes intersect', required: 'the sync indicator clear of the rest chip' });
   if (m.chalk.count > 1) f.push({ floor: 'one-chalk', element: m.chalk.names.map((x) => `"${x}"`).join(', '), measured: `${m.chalk.count} chalk controls`, required: '<= 1' });
   return f;
 }
