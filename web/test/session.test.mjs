@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { nextAfter, buildCards, startWorkout, reduce, firstOpen, summary, ringFor, isActive, stepsOf, nextUndone, platesFor, restKindOf } from '../src/logic/session.js';
 import { nextIsStale } from '../src/ui/today.js';
 import { loggedCount, discardWorkout } from '../src/logic/session.js';
-import { restView, buzzDue, newRest, mmss } from '../src/logic/rest.js';
+import { restView, buzzDue, newRest, mmss, targetOnTime } from '../src/logic/rest.js';
 import { restoreWorkout, initialView } from '../src/logic/draft.js';
 
 const state = JSON.parse(readFileSync(new URL('./fixtures/state_A.json', import.meta.url)));
@@ -686,4 +686,44 @@ test('restKindOf: a calibration set whose step lost its amrap flag still takes t
   assert.equal(restKindOf({ kind: 'work', amrap: false, calibration: false }), 'work');
   assert.equal(restKindOf({ kind: 'accessory', accessory: true, partnerOf: 'supplemental' }), 'supplemental');
   assert.equal(restKindOf({ kind: 'accessory', accessory: true, partnerOf: null }), 'accessory');
+});
+
+test('rest telemetry: pause, resume and the on-time target send rest_event once each, nothing is sent for repeats', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }, { type: 'complete' }).w;                  // a rest is running, the next set is on screen
+  const slot = cur(w).slot;
+  const kinds = (r) => r.events.map((e) => e.type === 'rest_event' ? e.payload.kind : e.type);
+  let r = R(w, { type: 'pause' }); w = r.w;
+  assert.deepEqual(r.events.map((e) => e.payload), [{ kind: 'pause', slot_after: slot }]);
+  assert.equal(r.events[0].session_id, 'S1');
+  assert.deepEqual(kinds(R(w, { type: 'pause' })), [], 'already paused');
+  r = R(w, { type: 'resume' }); w = r.w;
+  assert.deepEqual(kinds(r), ['resume']);
+  assert.deepEqual(kinds(R(w, { type: 'resume' })), [], 'not paused');
+  assert.deepEqual(kinds(R(w, { type: 'buzzed', buzzes: 1, onTime: true })), ['target_reached']);
+  assert.deepEqual(kinds(R(w, { type: 'buzzed', buzzes: 1, onTime: false })), [], 'a stale buzz is not a real moment');
+  const b = R(w, { type: 'buzzed', buzzes: 1, onTime: true }).w;
+  assert.deepEqual(kinds(R(b, { type: 'buzzed', buzzes: 2, onTime: true })), [], 'the second buzz is not the target');
+  assert.deepEqual(kinds(R({ ...w, rest: null }, { type: 'pause' })), [], 'no rest, no event');
+});
+
+test('rest telemetry: the app going away is sent once, coming back only after going away', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }, { type: 'complete' }).w;
+  assert.deepEqual(R(w, { type: 'visibility', hidden: false }).events, [], 'never hidden: nothing to come back from');
+  let r = R(w, { type: 'visibility', hidden: true }); w = r.w;
+  assert.deepEqual(r.events.map((e) => e.payload.kind), ['app_hidden']);
+  assert.equal(R(w, { type: 'visibility', hidden: true }).events.length, 0);
+  r = R(w, { type: 'visibility', hidden: false }); w = r.w;
+  assert.deepEqual(r.events.map((e) => e.payload.kind), ['app_visible']);
+  assert.equal(R(w, { type: 'visibility', hidden: false }).events.length, 0);
+  assert.equal(R({ ...w, ended: true }, { type: 'visibility', hidden: true }).events.length, 0, 'an ended workout sends nothing');
+});
+
+test('rest: targetOnTime is true only in the moment after the target, not for a buzz found long overdue', () => {
+  const r = newRest({ now: 0, target: 60, after: '' });
+  assert.equal(targetOnTime(r, 59_000), false);
+  assert.equal(targetOnTime(r, 60_500), true);
+  assert.equal(targetOnTime(r, 70_000), false);
+  assert.equal(targetOnTime({ ...r, pausedAt: 1 }, 60_500), false);
 });

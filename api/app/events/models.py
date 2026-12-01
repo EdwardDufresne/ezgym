@@ -67,6 +67,16 @@ class SetCleared(_P):
     slot: str = Slot
 
 
+REST_EVENT_KINDS = ("pause", "resume", "target_reached", "app_hidden", "app_visible")
+
+
+class RestEvent(_P):
+    """Rest-timer telemetry sent by the phone, so real rest can be told apart from set time later. Stored and
+    exported only: it never changes a projection decision. `slot_after` is the set the rest led to (when known)."""
+    kind: Literal["pause", "resume", "target_reached", "app_hidden", "app_visible"]
+    slot_after: str | None = Field(default=None, min_length=1, max_length=64)
+
+
 class AuxSetAdded(_P):
     aux_id: UUID
     exercise: str = Field(min_length=1, max_length=80)
@@ -216,7 +226,7 @@ class SuggestionDecided(_P):
 
 PAYLOADS: dict[str, type[_P]] = {
     "session_started": SessionStarted, "set_logged": SetLogged, "set_corrected": SetCorrected,
-    "set_skipped": SetSkipped, "set_unskipped": SetUnskipped, "set_cleared": SetCleared, "aux_set_added": AuxSetAdded,
+    "rest_event": RestEvent, "set_skipped": SetSkipped, "set_unskipped": SetUnskipped, "set_cleared": SetCleared, "aux_set_added": AuxSetAdded,
     "aux_set_corrected": AuxSetCorrected, "aux_set_deleted": AuxSetDeleted, "accessory_swapped": AccessorySwapped, "accessory_added": AccessoryAdded,
     "session_ended": SessionEnded, "session_deleted": SessionDeleted, "session_restored": SessionRestored,
     "tm_proposal_decided": TmProposalDecided, "suggestion_decided": SuggestionDecided,

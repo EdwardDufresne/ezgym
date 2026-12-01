@@ -40,7 +40,8 @@ EXPORT_SCHEMA = 1          # keep in step with api/app/services/state.py
 PROJECTION_TABLES = ("sessions", "set_logs", "aux_sets", "session_accessories", "tm_proposals", "tm_history",
                      "suggestion_decisions", "settings")
 CSV_COLUMNS = ["session_id", "seq", "session_key", "block_key", "wave", "started_at", "ended_at", "deleted",
-               "exercise", "slot", "kind", "n", "pct", "prescribed_weight", "weight", "reps", "skipped", "note"]
+               "exercise", "slot", "kind", "n", "pct", "prescribed_weight", "weight", "reps", "skipped", "note",
+               "gap_s", "paused_s", "rest_s", "weekday", "local_time"]
 WORKSTREAM_LINK = "[[WS - Lifting Comeback]]"
 FORBIDDEN_IN_NAMES = '/\\:*?"<>|'
 
@@ -187,30 +188,113 @@ def open_readonly(path: Path) -> sqlite3.Connection:
     return conn
 
 
-def build_export_json(conn: sqlite3.Connection, program: Program, now: datetime) -> dict:
+# ------------------------------------------------------------------------------------------------ rest telemetry
+# A copy of api/app/services/rest_summary.py (this script runs without the app package). A test keeps the exports equal.
+
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def _rs_t(s: str) -> float:
+    dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp()
+
+
+def _rs_overlap(spans, lo: float, hi: float) -> float:
+    return sum(max(0.0, min(b, hi) - max(a, lo)) for a, b in spans)
+
+
+def _rs_spans(evs, open_kind, close_kind, closers, end):
+    """[(start, end)] for open_kind ... close_kind pairs; an open span also ends at any `closers` event or at `end`."""
+    spans, start = [], None
+    for e in evs:
+        kind = e["payload"].get("kind") if e["type"] == "rest_event" else None
+        if start is None:
+            start = e["t"] if kind == open_kind else None
+        elif kind == close_kind or e["type"] in closers:
+            spans.append((start, max(start, e["t"]))); start = None
+    if start is not None:
+        spans.append((start, max(start, end)))
+    return spans
+
+
+def rest_summary(events: list[dict], sessions: list[dict], tz) -> list[dict]:
+    by: dict[str, list[dict]] = {}
+    for e in events:
+        if e.get("session_id") and e["type"] in ("rest_event", "set_logged", "set_skipped", "set_unskipped", "set_cleared",
+                                                  "session_ended"):
+            by.setdefault(e["session_id"], []).append({**e, "t": _rs_t(e["at"])})
+    out = []
+    for s in sorted(sessions, key=lambda r: (r["seq"], r["started_at"])):
+        evs = sorted(by.get(s["id"], []), key=lambda e: (e["t"], e["ord"]))
+        start = _rs_t(s["started_at"])
+        end = max([e["t"] for e in evs] + [start])
+        logged: dict[str, tuple[float, str]] = {}     # slot -> (when, device time text) its current value was logged
+        skipped: set[str] = set()
+        for e in evs:
+            slot = e["payload"].get("slot")
+            if e["type"] == "set_logged":
+                logged[slot] = (e["t"], e["at"]); skipped.discard(slot)
+            elif e["type"] == "set_skipped":
+                skipped.add(slot)
+            elif e["type"] == "set_unskipped":
+                skipped.discard(slot)
+            elif e["type"] == "set_cleared":
+                logged.pop(slot, None); skipped.discard(slot)
+        pauses = _rs_spans(evs, "pause", "resume", ("set_logged", "session_ended"), end)
+        hidden = _rs_spans(evs, "app_hidden", "app_visible", ("session_ended",), end)
+        sets, prev = [], None
+        for slot, (at, at_s) in sorted(logged.items(), key=lambda kv: (kv[1][0], kv[0])):
+            if slot in skipped:
+                continue
+            row = {"slot": slot, "logged_at": at_s, "gap_s": None, "paused_s": None, "hidden_s": None, "rest_s": None}
+            if prev is not None:
+                gap, paused = at - prev, _rs_overlap(pauses, prev, at)
+                row.update(gap_s=round(gap), paused_s=round(paused), hidden_s=round(_rs_overlap(hidden, prev, at)),
+                           rest_s=round(gap - paused))
+            sets.append(row); prev = at
+        local = datetime.fromtimestamp(start, tz)
+        rest_evs = [e for e in evs if e["type"] == "rest_event"]
+        out.append({"session_id": s["id"], "seq": s["seq"], "deleted": s["deleted"], "started_at": s["started_at"],
+                    "weekday": WEEKDAYS[local.weekday()], "local_time": local.strftime("%H:%M"),
+                    "telemetry": bool(rest_evs),
+                    "paused_s": round(sum(b - a for a, b in pauses)), "hidden_s": round(sum(b - a for a, b in hidden)),
+                    "target_reached": sum(1 for e in rest_evs if e["payload"].get("kind") == "target_reached"),
+                    "sets": sets})
+    return out
+
+
+def build_export_json(conn: sqlite3.Connection, program: Program, now: datetime, tz) -> dict:
     events = [{"ord": e["ord"], "id": e["id"], "type": e["type"], "at": e["device_time"],
                "received_at": e["received_at"], "program_id": e["program_id"], "session_id": e["session_id"],
                "payload": json.loads(e["payload_json"])} for e in conn.execute("SELECT * FROM events ORDER BY ord")]
     tables = {t: [dict(r) for r in conn.execute(f"SELECT * FROM {t}")] for t in PROJECTION_TABLES}
     return {"export_schema": EXPORT_SCHEMA, "exported_at": iso_z(now), "program": {"id": program.id, "name": program.name},
-            "events": events, "projection": tables}
+            "events": events, "projection": tables, "rest_summary": rest_summary(events, tables["sessions"], tz)}
 
 
-def build_sets_csv(conn: sqlite3.Connection) -> str:
+def build_sets_csv(conn: sqlite3.Connection, tz) -> str:
     def n(v):
         return "" if v is None else v
     out = io.StringIO()
     w = csv.writer(out, lineterminator="\n")
     w.writerow(CSV_COLUMNS)
+    events = [{"ord": e["ord"], "type": e["type"], "at": e["device_time"], "session_id": e["session_id"],
+               "payload": json.loads(e["payload_json"])}
+              for e in conn.execute("SELECT * FROM events WHERE session_id IS NOT NULL ORDER BY ord")]
+    summ = {r["session_id"]: r for r in rest_summary(events, [dict(r) for r in conn.execute("SELECT * FROM sessions")], tz)}
     for s in conn.execute("SELECT * FROM sessions ORDER BY seq, started_at").fetchall():
         head = [s["id"], s["seq"], s["session_key"], s["block_key"], s["wave"], s["started_at"], s["ended_at"] or "",
                 s["deleted"]]
+        ss = summ[s["id"]]
+        per_set = {x["slot"]: x for x in ss["sets"]}
         for r in conn.execute("SELECT * FROM set_logs WHERE session_id = ? ORDER BY ord", (s["id"],)):
+            x = per_set.get(r["slot"]) or {}
             w.writerow(head + [r["exercise"], r["slot"], r["kind"], r["n"], n(r["pct"]), n(r["prescribed_weight"]),
-                               n(r["weight"]), n(r["reps"]), r["skipped"], ""])
+                               n(r["weight"]), n(r["reps"]), r["skipped"], "",
+                               n(x.get("gap_s")), n(x.get("paused_s")), n(x.get("rest_s")), ss["weekday"], ss["local_time"]])
         for a in conn.execute("SELECT * FROM aux_sets WHERE session_id = ? ORDER BY added_at, aux_id", (s["id"],)):
             w.writerow(head + [a["exercise"], f"aux:{a['aux_id']}", "aux", "", "", "", n(a["weight"]), a["reps"], 0,
-                               a["note"] or ""])
+                               a["note"] or "", "", "", "", ss["weekday"], ss["local_time"]])
     return out.getvalue()
 
 
@@ -502,8 +586,8 @@ def run(db: Path, out: Path, program_path: Path, tz, now: datetime, grace_days: 
     summaries: dict = {"written": [], "existing": [], "deferred": []}
     try:
         conn.execute("BEGIN")                       # one snapshot for everything below
-        export = build_export_json(conn, program, now)
-        sets_csv = build_sets_csv(conn)
+        export = build_export_json(conn, program, now, tz)
+        sets_csv = build_sets_csv(conn, tz)
         try:
             atomic_write(out / "ezgym-export.json", json.dumps(export, ensure_ascii=False, separators=(",", ":")) + "\n")
             atomic_write(out / "ezgym-sets.csv", sets_csv)

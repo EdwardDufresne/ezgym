@@ -61,6 +61,7 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 | `set_skipped` | `slot`, `reason` (optional) | A skipped set derives nothing. Allowed after `set_logged` for the same slot (the app's "Skip set" on a logged set): the row stays with `skipped = 1`, its numbers are kept for `set_unskipped`. |
 | `set_unskipped` | `slot` | The slot's last logged value, if any, counts again. |
 | `set_cleared` | `slot` | Back to pending: the slot's logged numbers and any skip are dropped and it derives nothing (no `set_logs` row; its proposals re-derive). Reversible: a later `set_logged` (or `set_corrected` with reps) logs it again. Sent by the app's "Not done" on a set opened for editing. |
+| `rest_event` | `kind` (`pause`, `resume`, `target_reached`, `app_hidden`, `app_visible`), `slot_after` (optional: the set the rest leads to) | Rest-timer telemetry the phone sends on its own, with no button: the pause and resume taps, the moment the rest target buzz is due (only when it is on time, never replayed late), and the app going to the background / coming back while a session runs (repeats of the same state are not sent; no per-second events). Stored and exported only: it never changes a projection decision, a proposal or a suggestion. A session that is not started yet is `retry unknown_session`; unknown `kind` or extra fields are `rejected invalid_event`. Replays are `duplicate` like any event. See "Export" for the derived summary. |
 | `aux_set_added` | `aux_id` (uuid), `exercise`, `reps`, `weight` (optional), `note` (optional) | An extra set outside the prescription. Never counts toward progress. |
 | `aux_set_corrected` | `aux_id`, and `reps` and/or `weight` (`weight: null` clears it) | Partial replacement of an AUX set, same rules as `set_corrected`. `retry` (`unknown_aux_set`) until its `aux_set_added` has arrived. The app sends this instead of delete + add when you edit a logged AUX set. |
 | `aux_set_deleted` | `aux_id` | |
@@ -90,11 +91,15 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 | `GET /tm-proposals?status=pending\|accepted\|held\|superseded\|all` | proposals, read-only |
 | `GET /tm-history?lift=` | TM history rows (`idx`, `lift`, `tm`, `effective_from_seq`, `set_at` (null for the initial TMs), `source` `initial`/`accepted`/`manual`, `proposal_id`) |
 | `GET /events?after=&limit=` | the raw log in arrival order |
-| `GET /export` | `{export_schema, exported_at, program, events: [...all of them...], projection: {...tables...}}`; the events alone rebuild everything |
-| `GET /export.csv` | one row per logged or skipped set plus one per aux set (`kind` `aux`), oldest session first |
+| `GET /export` | `{export_schema, exported_at, program, events: [...all of them...], projection: {...tables...}, rest_summary: [...]}`; the events alone rebuild everything (`rest_summary` is derived from them, see below) |
+| `GET /export.csv` | one row per logged or skipped set plus one per aux set (`kind` `aux`), oldest session first. The last columns are `gap_s`, `paused_s`, `rest_s` (per set, see below) and `weekday`, `local_time` (the session's start; blank `gap_s`/`rest_s` for a session's first set and for aux sets) |
 | `GET /health` | liveness + `schema` |
 
 The next-session payload also carries `catalog` (the approved accessory list: `name`, `slot`, `equipment`, `start_weight`, `reps`, `reps_max`, `per_side`; every name is a valid `accessory_swapped` target) and `rack_rule` (`{equipment, lifts}`: no such equipment while one of those lifts is still to do). It is otherwise unchanged from sprint 1 (lifts with per-set weight, plate stacks and deltas, accessories) plus: `session_id`, `in_progress`, `settings` (everything but the plate inventory), `plates.inventory` (the inventory in force for that session), and per accessory `configured_name`, `added`; the accessory `name` already reflects the swap (in progress) or the default accessory setting.
+
+### Rest telemetry in the export
+
+`rest_summary` (JSON export; the same numbers feed the CSV columns) has one entry per session, oldest first: `session_id`, `seq`, `deleted`, `started_at`, `weekday` (`Mon`..`Sun`) and `local_time` (`HH:MM`) of the start in the zone set by `EZGYM_TZ` (default `America/Los_Angeles`; `deploy/vault_export.py` uses `--tz`), `telemetry` (false when the session sent no `rest_event`: its rest numbers still include the set itself), `paused_s` and `hidden_s` totals, `target_reached` (count) and `sets`: per logged, not skipped set in log order `{slot, logged_at, gap_s, paused_s, hidden_s, rest_s}`. `gap_s` is the time since the previous logged set, `paused_s` the part of it the rest timer was paused, `rest_s = gap_s - paused_s` (all null for the first set of a session), `hidden_s` the part the app was in the background (informational, not subtracted). A `pause` with no `resume` ends at the next logged set; an `app_hidden` with no `app_visible` ends at the session's last event. The log of a set uses its latest `set_logged` (corrections and re-logs after `set_cleared` count by their own time).
 
 ## Programs (Settings > Program)
 

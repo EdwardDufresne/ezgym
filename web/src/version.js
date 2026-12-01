@@ -1,2 +1,2 @@
 // stamped by web/tools/stamp.mjs: the version of the shell this page was served from
-export const VERSION = '1.0.0+70673cc5';
+export const VERSION = '1.0.0+07f560d0';

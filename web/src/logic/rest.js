@@ -41,5 +41,12 @@ export function buzzDue(rest, now, { enabled = true, offsetS = 180 } = {}) {
   return { fire, buzzes: handled };
 }
 
+/** True when the target (buzz 0) came due just now (within STALE_MS), not while the tab was dead: a stale one is not a real moment. */
+export function targetOnTime(rest, now) {
+  if (!rest || rest.pausedAt) return false;
+  const lateMs = Math.max(0, now - rest.startedAt - rest.pausedMs) - rest.target * 1000;
+  return lateMs >= 0 && lateMs <= STALE_MS;
+}
+
 export const BUZZ_PATTERNS = [[400], [300, 120, 300]];
 export function mmss(t) { const s = Math.max(0, Math.floor(t)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }

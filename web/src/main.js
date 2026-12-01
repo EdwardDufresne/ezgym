@@ -8,7 +8,7 @@ import { classifyResponse } from './logic/outbox.js';
 import { startWorkout, reduce, isActive, summary, loggedCount, discardWorkout } from './logic/session.js';
 import { restoreWorkout, initialView } from './logic/draft.js';
 import { routeBack, mayClose } from './logic/back.js';
-import { buzzDue, restView, mmss, BUZZ_PATTERNS } from './logic/rest.js';
+import { buzzDue, restView, mmss, targetOnTime, BUZZ_PATTERNS } from './logic/rest.js';
 import { decisionEvent } from './logic/proposals.js';
 import { installBackTrap, createWakeLock, vibrate } from './platform.js';
 import { setupUpdates } from './update.js';
@@ -601,12 +601,13 @@ function tick() {
   if (w.undo && t > w.undo.until) { w.undo = null; act({ type: 'dismiss' }); return; }
   const bar = root.querySelector('.ez-toast__time');
   if (bar && w.undo) bar.style.setProperty('--ez-left', Math.max(0, (w.undo.until - t) / 8000));
+  if (isActive(w) && w.vis === 'app_hidden') act({ type: 'visibility', hidden: false });   // back on screen (also after the tab was killed while away)
   if (!isActive(w) || !w.rest) return;
   const s = settings();
   const b = buzzDue(w.rest, t, { enabled: s.rest_buzz !== false, offsetS: s.second_buzz_offset_s == null ? 180 : s.second_buzz_offset_s });
   if (b.buzzes !== w.rest.buzzes) {
     if (b.fire) vibrate(BUZZ_PATTERNS[b.buzzes - 1] || BUZZ_PATTERNS[0]);
-    act({ type: 'buzzed', buzzes: b.buzzes });
+    act({ type: 'buzzed', buzzes: b.buzzes, onTime: targetOnTime(w.rest, t) });
   }
   if (app.view !== 'workout' || app.dialog || app.pick) return;
   const v = restView(w.rest, t);
@@ -687,7 +688,9 @@ async function boot() {
   try { bc = new BroadcastChannel('ezgym'); bc.onmessage = (m) => { if (m.data && m.data.rev !== app.rev) syncFromStore(); }; } catch { bc = null; }
   window.addEventListener('resize', render);
   // back in the foreground: sync a moment later, so the update gate (update.js) can ask a waiting worker to take over while the old one is not busy serving our requests
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncFromStore(); tick(); setTimeout(() => engine.flush(), 1500); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && isActive(app.w)) act({ type: 'visibility', hidden: true });   // rest telemetry only, no UI
+    if (document.visibilityState === 'visible') { syncFromStore(); tick(); setTimeout(() => engine.flush(), 1500); } });
   document.documentElement.dataset.ready = '1';
 }
 

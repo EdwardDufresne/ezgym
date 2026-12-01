@@ -17,6 +17,7 @@ from ..program.position import ProgramPosition, position_for
 from ..program.progression import epley_e1rm
 from ..timeutil import iso_z
 from .errors import ApiError
+from .rest_summary import rest_summary
 from .suggestions import pending_suggestions
 
 RECENT_SESSIONS = 10
@@ -286,11 +287,12 @@ def export_json(conn: sqlite3.Connection, program: ProgramConfig, *, now: dateti
                   for t in ("sessions", "set_logs", "aux_sets", "session_accessories", "tm_proposals", "tm_history",
                             "suggestion_decisions", "settings")}
     return {"export_schema": EXPORT_SCHEMA, "exported_at": iso_z(now), "program": {"id": program.id, "name": program.name},
-            "events": events, "projection": tables}
+            "events": events, "projection": tables, "rest_summary": rest_summary(events, tables["sessions"])}
 
 
 CSV_COLUMNS = ["session_id", "seq", "session_key", "block_key", "wave", "started_at", "ended_at", "deleted",
-               "exercise", "slot", "kind", "n", "pct", "prescribed_weight", "weight", "reps", "skipped", "note"]
+               "exercise", "slot", "kind", "n", "pct", "prescribed_weight", "weight", "reps", "skipped", "note",
+               "gap_s", "paused_s", "rest_s", "weekday", "local_time"]
 
 
 def export_csv(conn: sqlite3.Connection) -> str:
@@ -299,15 +301,23 @@ def export_csv(conn: sqlite3.Connection) -> str:
     w = csv.writer(out, lineterminator="\n")
     w.writerow(CSV_COLUMNS)
     with read_transaction(conn):
+        events = [{"ord": e["ord"], "type": e["type"], "at": e["device_time"], "session_id": e["session_id"],
+                   "payload": json.loads(e["payload_json"])}
+                  for e in conn.execute("SELECT * FROM events WHERE session_id IS NOT NULL ORDER BY ord")]
+        summ = {r["session_id"]: r for r in rest_summary(events, [dict(r) for r in conn.execute("SELECT * FROM sessions")])}
         for s in conn.execute("SELECT * FROM sessions ORDER BY seq, started_at"):
             head = [s["id"], s["seq"], s["session_key"], s["block_key"], s["wave"], s["started_at"], s["ended_at"] or "",
                     s["deleted"]]
+            ss = summ[s["id"]]
+            per_set = {x["slot"]: x for x in ss["sets"]}
             for r in conn.execute("SELECT * FROM set_logs WHERE session_id = ? ORDER BY ord", (s["id"],)):
+                x = per_set.get(r["slot"]) or {}
                 w.writerow(head + [r["exercise"], r["slot"], r["kind"], r["n"], _n(r["pct"]), _n(r["prescribed_weight"]),
-                                   _n(r["weight"]), _n(r["reps"]), r["skipped"], ""])
+                                   _n(r["weight"]), _n(r["reps"]), r["skipped"], "",
+                                   _n(x.get("gap_s")), _n(x.get("paused_s")), _n(x.get("rest_s")), ss["weekday"], ss["local_time"]])
             for a in conn.execute("SELECT * FROM aux_sets WHERE session_id = ? ORDER BY added_at, aux_id", (s["id"],)):
                 w.writerow(head + [a["exercise"], f"aux:{a['aux_id']}", "aux", "", "", "", _n(a["weight"]), a["reps"], 0,
-                                   a["note"] or ""])
+                                   a["note"] or "", "", "", "", ss["weekday"], ss["local_time"]])
     return out.getvalue()
 
 

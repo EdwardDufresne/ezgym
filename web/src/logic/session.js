@@ -21,7 +21,7 @@ export const STATE_VERSION = 2;
 const WARM = new Set(['bar', 'warmup']);
 const UNDO_MS = 8000;
 /** Actions that leave a held accessory_added alone: navigation, the rest clock and edits of an unlogged draft. */
-const HOLD_ADD_OK = new Set(['focus', 'next', 'prev', 'ringNav', 'openCard', 'cards', 'view', 'undo', 'pause', 'resume', 'buzzed', 'step', 'open', 'cancelEdit']);
+const HOLD_ADD_OK = new Set(['focus', 'next', 'prev', 'ringNav', 'openCard', 'cards', 'view', 'undo', 'pause', 'resume', 'buzzed', 'visibility', 'step', 'open', 'cancelEdit']);
 export const DOUBLE_TAP_MS = 400;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -151,6 +151,7 @@ function goTo(w, card, i) {
 }
 
 const ev = (w, type, payload) => ({ type, session_id: w.sessionId, program_id: w.programId, payload });
+const restEv = (w, kind, step) => ev(w, 'rest_event', step && step.slot && !step.aux ? { kind, slot_after: step.slot } : { kind });
 
 export function restKindOf(step) {
   if (step.aux) return step.restOf || 'work';
@@ -359,9 +360,32 @@ export function reduce(state, a, ctx = {}) {
       else card.draft.weight = stepWeight(step.equipment, card.draft.weight, a.dir, step.stepW, inventoryOf(w));
       return { w, events };
     }
-    case 'pause': w.rest = pauseRest(w.rest, now); return { w, events };
-    case 'resume': w.rest = resumeRest(w.rest, now); return { w, events };
-    case 'buzzed': if (w.rest) w.rest.buzzes = a.buzzes; return { w, events };
+    // Rest telemetry (rest_event, no UI): the taps, the moment the target buzz is due on time, the app going away and coming back.
+    // slot_after = the set on screen, the one this rest leads to. Never per second, repeats of the same state are not sent.
+    case 'pause': {
+      const was = w.rest; w.rest = pauseRest(w.rest, now);
+      if (was && !was.pausedAt) events.push(restEv(w, 'pause', step));
+      return { w, events };
+    }
+    case 'resume': {
+      const was = w.rest; w.rest = resumeRest(w.rest, now);
+      if (was && was.pausedAt) events.push(restEv(w, 'resume', step));
+      return { w, events };
+    }
+    case 'buzzed': {
+      if (!w.rest) return { w, events };
+      const first = w.rest.buzzes === 0 && a.buzzes >= 1;
+      w.rest.buzzes = a.buzzes;
+      if (first && a.onTime) events.push(restEv(w, 'target_reached', step));
+      return { w, events };
+    }
+    case 'visibility': {      // w.vis is the last state sent: a repeat is not sent, and 'visible' only follows a 'hidden'
+      const kind = a.hidden ? 'app_hidden' : 'app_visible';
+      if (a.hidden ? w.vis === 'app_hidden' : w.vis !== 'app_hidden') return noop();
+      w.vis = kind;
+      events.push(restEv(w, kind, step));
+      return { w, events };
+    }
 
     /* ---- swap, add accessory, undo ---- */
     case 'swap': {
