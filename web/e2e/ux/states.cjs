@@ -395,6 +395,10 @@ async function workoutB(o) {
     await S('ring', 'accessory-powerblock-curl', 'PowerBlock curl, superset partner of the deadlift FSL; ' + CLEAR);
     await f.advanceTo('press:work:2', { amrapPlus: 0 }); await f.clearRest();
     await S('ring', 'press-work-set', 'overhead press work set; ' + CLEAR);
+    await f.advanceTo('press:amrap:1', { amrapPlus: 0 });
+    await S('ring', 'press-rest-before-amrap', 'rest running, next = the overhead press AMRAP (the star sits lowest-right here)');
+    await f.clearRest();
+    await S('ring', 'press-amrap', 'overhead press AMRAP; ' + CLEAR);
     await f.advanceTo('chin_up:1', { amrapPlus: 0 }); await f.clearRest();
     await S('ring', 'accessory-bodyweight-chin-up', 'bodyweight accessory (BW, no weight stepper); ' + CLEAR);
     await t.click('openSwap'); await until(() => page.locator('.ez-sheet').count(), 'swap sheet'); await page.waitForTimeout(450);

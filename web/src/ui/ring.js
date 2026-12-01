@@ -17,20 +17,21 @@ function centre(w, card, step, cover, now) {
   const amrapLbl = step.amrap ? (step.amrapText || 'AMRAP') : '';
   if (rv && !card.editing) {
     const from = w.rest && w.rest.card && w.rest.card !== card.key ? `<span class="caps next-lift">${esc(card.name)}</span>` : '';   // the rest began on another lift: say which one this is (own line, cut with … so a long name never spills out of the ring)
-    const nextLine = `<span class="caps muted next-cap">Next · ${esc(step.label)}</span>${from}<span class="ez-num num-md" data-next-set>${handText(step, d.weight)} × ${d.reps}${step.amrap && d.reps === step.reps ? '+' : ''}</span>`;
+    const nextLine = (cover && step.amrap
+      ? `<span class="caps muted next-cap">Next · <span class="amrap-lbl" data-amrap-label>AMRAP</span></span>`   // cover: the AMRAP word replaces the set number, so the box stays one line shorter and clear of the star
+      : `<span class="caps muted next-cap">Next · ${esc(step.label)}</span>`) + from + `<span class="ez-num num-md" data-next-set>${cover ? weightText(step, d.weight) : handText(step, d.weight)} × ${d.reps}${step.amrap && d.reps === step.reps ? '+' : ''}</span>`;
     return EZ().TimerDisplay({ elapsed: mmss(rv.elapsed), target: mmss(rv.target), over: mmss(Math.max(0, rv.elapsed - rv.target)), state: rv.paused ? 'paused' : rv.over ? 'over' : 'resting' }) +
-      // cover: the AMRAP label takes the "+ change" line inside the button, so it stays within the ring's inner box (a line under the box ran into the bottom dots and the star)
-      (cover ? `<span class="wt-btn is-next" data-a="toggleWeight" role="button" aria-label="Change the next set's weight or reps" data-weight>${nextLine}` +
-        (amrapLbl ? `<span class="wt-hint caps amrap-lbl" data-amrap-label>${esc(amrapLbl)}</span>` : `<span class="wt-hint caps">${EZ().icon('plus', 14)} change</span>`) + '</span>'
+      (cover ? `<span class="cv-rest-lift" aria-hidden="true"></span><span class="wt-btn is-next${step.amrap ? ' is-amrap' : ''}" data-a="toggleWeight" role="button" aria-label="Change the next set's weight or reps" data-weight>${nextLine}` +
+        (step.amrap ? '' : `<span class="wt-hint caps">${EZ().icon('plus', 14)} change</span>`) + '</span>'
         : nextLine + (amrapLbl ? `<span class="caps amrap-lbl" data-amrap-label>${esc(amrapLbl)}</span>` : ''));
   }
-  const lbl = ((card.editing ? 'Editing ' : cover && !step.accessory ? step.name + ' · ' : '') + (step.amrap && !cover ? `${step.label} · ${amrapLbl}` : step.label)).toUpperCase();   // cover: the AMRAP label sits in the weight button (below), a long caption wrapped over the ring's dots
+  const lbl = ((card.editing ? 'Editing ' : '') + (step.amrap && !cover ? `${step.label} · ${amrapLbl}` : step.label)).toUpperCase();   // cover: the AMRAP label sits in the weight button (below), the lift name is the ring's own arc label, a long caption wrapped over the dots
   const missed = step.amrap && d.reps < step.reps;
   const reps = step.amrap ? (d.reps === step.reps ? d.reps + '+' : d.reps) : step.repsMax ? `${d.reps}<span style="font-size:.5em;color:var(--ink-3)"> /${step.reps}–${step.repsMax}</span>` : d.reps;
   const rc = missed ? 'var(--red)' : step.amrap ? 'var(--amrap)' : 'var(--ink)';
   const rt = card.editing && rv ? `<span class="meta rest-tick muted">Rest <b class="ez-num" style="color:var(--ink-2)">${mmss(rv.elapsed)}</b>${rv.paused ? ' · paused' : ''}</span>` : '';
   return `<span class="caps" style="color:${card.editing ? 'var(--ink)' : step.amrap ? 'var(--amrap)' : 'var(--ink-3)'}">${esc(lbl)}</span>` +
-    (cover ? `<span class="wt-btn" data-a="toggleWeight" role="button" aria-label="Change the weight" data-weight><span class="ez-num num-xl">${weightText(step, d.weight)}</span>${step.amrap ? `<span class="wt-hint caps amrap-lbl" data-amrap-label>${esc(amrapLbl)}</span>` : '<span class="wt-hint caps">lb ±</span>'}</span>` : `<span class="ez-num num-hero" data-weight>${weightText(step, d.weight)}</span>`) +
+    (cover ? `<span class="wt-btn" data-a="toggleWeight" role="button" aria-label="Change the weight" data-weight><span class="ez-num num-xl">${weightText(step, d.weight)}</span>${step.amrap ? `<span class="wt-hint caps amrap-lbl" data-amrap-label>AMRAP</span>` : '<span class="wt-hint caps">lb ±</span>'}</span>` : `<span class="ez-num num-hero" data-weight>${weightText(step, d.weight)}</span>`) +
     `<span style="display:flex;align-items:baseline;gap:6px"><span class="meta muted">${step.equipment === 'bodyweight' ? '' : unitOf(step) + ' '}×</span><span class="ez-num ${cover ? 'num-md' : 'num-lg'}" style="color:${rc}">${reps}</span></span>` +
     (step.amrap ? `<span class="amrap-tgt" style="color:${missed ? 'var(--red)' : 'var(--amrap)'}"><span class="meta">${missed ? 'missed · min' : 'beat'}</span><span class="ez-num num-md" data-amrap-target>${step.reps}</span></span>` : '') + rt;
 }
@@ -113,8 +114,7 @@ export function renderRing(app, cover, now) {
     h += `<div class="abs" style="left:16px;right:16px;top:467px;display:flex;flex-direction:column;gap:8px">${card.done ? '' : (bw ? '' : weightStepper(step, card.draft)) + repsStepper(step, card.draft, 'compact')}</div>`;
     h += `<div class="abs" style="left:16px;right:16px;top:${bw ? 540 : 600}px;bottom:174px;display:flex;align-items:center;min-height:0;overflow:hidden">${platePanel(w, card, step, false)}</div>`;
     h += `<div class="abs acts" style="left:8px;right:8px;bottom:100px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:start">${actions(w, card, step, false).join('')}</div>`;
-    h += `<div class="abs" style="left:16px;right:16px;bottom:24px;display:flex;gap:12px">` +
-      '<span class="slot-empty" aria-hidden="true"></span>' +   // the old Back slot, kept empty so Complete set does not move (a later round decides what lives here)
+    h += `<div class="abs" style="left:16px;right:16px;bottom:max(24px, calc(var(--sab) + 4px));display:flex;gap:12px">` +
       (card.done ? A('cards', EZ().Button({ label: 'Back to cards', icon: 'check', variant: 'primary', size: 'lg', block: true }), ' style="flex:1;display:flex"')
         : A('complete', EZ().Button({ label: card.editing ? 'Save set' : 'Complete set', icon: 'check', variant: 'primary', size: 'lg', block: true }), ' style="flex:1;display:flex"')) + '</div>';
   } else {

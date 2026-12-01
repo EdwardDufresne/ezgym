@@ -2,8 +2,8 @@
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webkit-user-select: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #app { position: fixed; inset: 0; margin: 0 auto; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
 #app.open { max-width: 411px; }
-/* Bottom safe area. ezgym installs fullscreen, where Chrome on Android reports env(safe-area-inset-bottom) = 0 yet still draws the gesture pill over the page
-   (Android 15 edge-to-edge does the same for standalone PWAs). So the open screen keeps a floor of 20 px clear under anything bottom-anchored (tab bar, sheets);
+/* Bottom safe area. Chrome on Android can report env(safe-area-inset-bottom) = 0 for an installed PWA (fullscreen, and possibly standalone under Android 15 edge-to-edge; not confirmed on the Razr)
+   yet still draw the gesture pill over the page. So the open screen keeps a floor of 20 px clear under anything bottom-anchored (tab bar, sheets);
    a real inset (gesture bar reported, 3-button nav) wins when it is larger. The cover screen has its own band layout and needs none. */
 #app { --sab: max(env(safe-area-inset-bottom, 0px), 20px); }
 #app.cover { --sab: 0px; }
@@ -206,7 +206,7 @@ span.cards-rest { display: inline-flex; flex-direction: row; align-items: baseli
 .wt-btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 96px; min-height: 72px; padding: 0 10px; border-radius: var(--radius-m); box-shadow: inset 0 0 0 1.5px var(--line-strong); cursor: pointer; touch-action: manipulation; }
 .wt-btn:active { background: var(--surface-2); }
 .wt-btn .wt-hint { display: inline-flex; align-items: center; gap: 2px; color: var(--ink-3); font-size: 11px; line-height: 12px; }
-.wt-btn.is-next { gap: 0; padding: 2px 10px; }
+.wt-btn.is-next { gap: 0; padding: 2px 4px; }
 
 /* the 8 s undo strip keeps full tap targets (the design system's slim strip is 40 px) */
 .toast-wrap .ez-toast--slim .ez-toast__act { min-height: 48px; }
@@ -330,7 +330,8 @@ span.cards-rest { display: inline-flex; flex-direction: row; align-items: baseli
 
 /* Ring: the next lift's name sits on its own line and is cut with … (a long accessory name overflowed the cover ring); Back and Complete set never wrap */
 .next-lift { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
-.wt-btn.is-next { max-width: 100%; min-width: 0; }
+.wt-btn.is-next { max-width: 140px; min-width: 0; }
+.wt-btn.is-next .next-cap { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* a long set name is cut with … so the box stays one short line clear of the ring's markers */
 [data-a="complete"] .ez-btn { white-space: nowrap; }
 [data-a="complete"] .ez-btn--lg { padding-inline: 14px; }
 [data-a="complete"], [data-a="complete"] .ez-btn { min-width: 0; }
@@ -338,4 +339,7 @@ span.cards-rest { display: inline-flex; flex-direction: row; align-items: baseli
 
 /* AMRAP label: violet, inside the ring's inner box in every state (on the cover's rest button it replaces the "+ change" line) */
 .amrap-lbl, .wt-btn .wt-hint.amrap-lbl { color: var(--amrap); max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+.wt-btn .wt-hint.amrap-lbl { font-size: 14px; line-height: 16px; font-weight: 800; letter-spacing: .06em; }   /* cover: just the word, big enough to read at arm's length */
+.wt-btn.is-amrap .next-cap .amrap-lbl { font-weight: 800; font-size: 14px; }
+.cv-rest-lift { display: block; flex: none; height: 24px; margin-top: -2px; order: 99; }   /* cover rest: an empty tail 20 px tall lifts the centred timer + next-set box 10 px, so the box's bottom corners clear the lower ring markers */
 .slot-empty { flex: none; width: 112px; }

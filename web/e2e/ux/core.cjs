@@ -105,6 +105,27 @@ function measureInPage({ cover, band }) {
     if (cover && cl.y0 < 156) out.band.topHits.push({ kind: 'control', name: rec.name, y0: round(cl.y0), y1: round(cl.y1) });
   }
 
+  /* ---- ring overlap: the ring's centre content (caption, AMRAP label, weight box, timer) must never cross a set marker (dot / star) */
+  {
+    const marks = [...document.querySelectorAll('.ez-ring-set')].map((g) => {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const c of g.children) { if (c.classList.contains('ez-ring-hit')) continue; const r = c.getBoundingClientRect(); if (!r.width) continue; x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); }
+      return { i: g.getAttribute('data-i'), x0, y0, x1, y1 };
+    }).filter((m) => m.x1 > m.x0);
+    const centreBox = [...document.querySelectorAll('div.abs')].find((d) => /^2[12]%|^22%/.test(d.style.inset || '') && !hidden(d));
+    out.ringOverlap = [];
+    if (centreBox && marks.length && !document.querySelector('.ez-sheet, .ez-scrim, .toast-wrap .ez-toast')) {
+      const subs = [...centreBox.querySelectorAll('.caps, .wt-btn, .ez-timer, .ez-timer *, [data-amrap-label]')].filter((e) => !hidden(e) && !(e.closest('.ez-timer') === e) && (e.children.length === 0 || !e.closest('.ez-timer')) && (e.textContent.trim() || e.classList.contains('wt-btn')));   // the timer is measured by its leaf text (a block's union box spans the corner gaps)
+      for (const e of subs) {
+        // text spans: use the text's own box (a block span is as wide as its parent)
+        const rg = document.createRange(); rg.selectNodeContents(e);
+        const r = e.classList.contains('wt-btn') ? e.getBoundingClientRect() : rg.getBoundingClientRect();
+        if (!r.width) continue;
+        for (const m of marks) { const cx = (m.x0 + m.x1) / 2, cy = (m.y0 + m.y1) / 2, rad = Math.min(m.x1 - m.x0, m.y1 - m.y0) / 2, rr = e.classList.contains('wt-btn') ? 12 : 0, dx = Math.max(r.left + rr - cx, 0, cx - (r.right - rr)), dy = Math.max(r.top + rr - cy, 0, cy - (r.bottom - rr)); if (Math.hypot(dx, dy) - rr < rad) out.ringOverlap.push({ name: name(e), mark: m.i }); }
+      }
+    }
+  }
+
   /* ---- chalk: the primary style (--chalk #ece8dd, pressed #c9c4b6) on a visible control */
   const chalkBg = new Set(['rgb(236, 232, 221)', 'rgb(201, 196, 182)']);
   for (const el of document.querySelectorAll('.ez-btn, button, [role="button"], a, .ez-chip, .ez-tab')) {
@@ -217,6 +238,7 @@ function evaluate(m, size) {
     const b = m.band.hits, y0 = Math.min(...b.map((x) => x.y0)), y1 = Math.max(...b.map((x) => x.y1));
     f.push({ floor: 'camera-band', element: `${b.length} item${b.length > 1 ? 's' : ''} in the band, e.g. ${b.slice(0, 3).map((x) => `${x.kind} "${x.name}"`).join(', ')}`, measured: `y ${y0}-${y1}`, required: `nothing in y ${BAND.top}-${BAND.bottom} (except ring check/Back, x ${BAND.x0}-${BAND.x1})` });
   }
+  for (const o of m.ringOverlap || []) f.push({ floor: 'ring-overlap', element: `"${o.name}" over ring marker ${o.mark}`, measured: 'boxes intersect', required: 'ring centre content clear of every set marker' });
   if (m.chalk.count > 1) f.push({ floor: 'one-chalk', element: m.chalk.names.map((x) => `"${x}"`).join(', '), measured: `${m.chalk.count} chalk controls`, required: '<= 1' });
   return f;
 }

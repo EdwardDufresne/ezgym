@@ -35,5 +35,5 @@ export function renderComplete(app, cover, now) {
     propList + `<section class="cp-sec"><div class="cp-row" data-sync-line><span class="${pending > 0 ? 'body muted2' : 'label'}">${esc(sync)}</span></div>${listed.length ? '' : `<span class="label" data-proposals>${esc(props)}</span>`}</section>` +
     (sk ? `<section class="cp-sec"><span class="caps muted">Skipped sets</span>${sk}</section>` : skLine) + note;
   return `<div class="abs cp-scroll" style="${scroll}">${inner}</div>` +
-    `<div class="abs ${cover ? 'cvbtn' : ''}" style="${cover ? 'left:12px;right:12px;top:330px' : 'left:16px;right:16px;bottom:24px'}">${A('finishDone', EZ().Button({ label: 'Done', icon: 'check', variant: 'primary', size: cover ? null : 'lg', block: true }))}</div>`;
+    `<div class="abs ${cover ? 'cvbtn' : ''}" style="${cover ? 'left:12px;right:12px;top:330px' : 'left:16px;right:16px;bottom:max(24px, calc(var(--sab) + 4px))'}">${A('finishDone', EZ().Button({ label: 'Done', icon: 'check', variant: 'primary', size: cover ? null : 'lg', block: true }))}</div>`;
 }

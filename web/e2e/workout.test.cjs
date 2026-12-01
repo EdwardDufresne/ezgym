@@ -407,7 +407,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await click('openCard'); await until(async () => (await screen()) === 'ring', 'ring');
       // Edward 11-30: no back-a-set button (a ring dot reopens a set); its slot stays empty so Done / Complete set does not move
       assert.equal(await page.locator('[data-a="back"]').count(), 0, 'no back-a-set button');
-      assert.equal(await page.locator('.slot-empty').count(), 1, 'the old Back slot is kept empty');
+      assert.equal(await page.locator('.slot-empty').count(), cover ? 1 : 0, cover ? 'cover: the slot beside Done stays empty so Done never moves' : 'open: Complete set runs the full width, no empty slot');
       await click('complete'); await until(async () => (await wk()).cards[0].cur === 1, 'bar logged');
       assert.equal(await page.locator('[data-a="back"]').count(), 0);
       await click('complete'); await until(async () => (await wk()).cards[0].cur === 2, 'warm-up 1 logged');

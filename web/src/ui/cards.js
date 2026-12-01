@@ -104,7 +104,7 @@ export function renderCards(app, cover, now) {
     if (nl) h += `<section class="abs nextbox is-load" style="left:16px;right:16px;top:732px" aria-label="Load for the next set"><span class="caps muted">Load</span><span class="nextbox__v">${nl.load.plates ? EZ().PlateList({ plates: nl.load.plates }) : `<span class="label">${esc(nl.load.text)}</span>`}</span></section>`;
     else if (F) h += `<section class="abs" style="left:16px;right:16px;top:732px"><span class="label" style="color:var(--green)">${esc(F.name)} is done.</span></section>`;
     else h += `<section class="abs" style="left:16px;right:16px;top:732px;display:flex;flex-direction:column;gap:4px"><span class="caps muted">Not trained today</span><span class="label">${esc(untrainedSlots(w, w.catalog).join(' · ') || 'Every slot')}</span></section>`;
-    h += `<div class="abs" style="left:16px;right:16px;bottom:24px">${A('openCard', EZ().Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', size: 'lg', block: true }))}</div>`;
+    h += `<div class="abs" style="left:16px;right:16px;bottom:max(24px, calc(var(--sab) + 4px))">${A('openCard', EZ().Button({ label: primary, icon: F ? 'next' : 'plus', variant: 'primary', size: 'lg', block: true }))}</div>`;
   } else {
     // progress leads (it is what a glance wants); End workout is a quiet secondary pill on the right, still a 72 px target
     h += `<header class="abs" style="left:12px;right:16px;top:8px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px">${restCover || `<span class="ez-num num-md" style="white-space:nowrap">${esc(w.title)} · ${sm.done}/${sm.sets}</span>`}${dots}</div>` +
