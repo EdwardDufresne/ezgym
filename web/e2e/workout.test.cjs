@@ -273,7 +273,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       const today = await page.locator('#app').innerText();
       assert.match(today, /Session A done/); assert.match(today, /Session B/);
       // the next session leads: its Start is above the one-line check-mark summary of the finished one
-      assert.match(await page.locator('[data-done-line]').innerText(), /^✓ Session A done · \d+ sets logged( · \d+ skipped)?$/);
+      assert.match(await page.locator('[data-done-line]').innerText(), /^✓ Session A done · \d+ work sets( · \d+ accessory)?( · \d+ skipped)?$/);
       assert.ok(today.indexOf('Session B') < today.indexOf('Session A done'), 'next session first, finished session folded below');
       assert.ok((await page.locator('[data-a="start"]').first().boundingBox()).y < (await page.locator('[data-done-line]').boundingBox()).y, 'Start above the done line');
       if (size !== 'cover') assert.match(await page.locator('[data-top-sets]').innerText(), /^(Deadlift|Squat|Bench|Press) [\d.]+ × \d+\+?( · .+)?$/, 'top sets line under the title');

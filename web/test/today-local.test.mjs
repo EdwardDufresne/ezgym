@@ -24,11 +24,13 @@ test('a finished workout becomes a History row and detail like the server\'s, wi
   const { row, detail } = localSession(w);
   const sm = summary(w, clock);
   assert.equal(row.id, 'S1'); assert.equal(row.local, true); assert.equal(row.status, 'done');
-  assert.equal(row.work_logged, sm.done); assert.equal(row.work_skipped, sm.skipped);
-  assert.equal(countsLine(row), `${sm.done} working sets logged${sm.skipped ? ` · ${sm.skipped} skipped` : ''}`);
+  assert.equal(row.work_logged, sm.mainDone); assert.equal(row.work_skipped, sm.mainSkipped);
+  assert.equal(row.accessory_done, sm.accDone); assert.equal(row.accessory_skipped, sm.accSkipped);
+  assert.equal(sm.done, sm.mainDone + sm.accDone);
+  assert.equal(countsLine(row), `${sm.mainDone} work sets${sm.accDone ? ` · ${sm.accDone} accessory` : ''}${sm.skipped ? ` · ${sm.skipped} skipped` : ''}`);
   assert.equal(row.block_key, rx.block.key);
   const sections = buildDetail(applyPending(detail, []), { catalog });
-  assert.equal(setCountOf(sections), sm.done, 'the detail screen counts the same working sets');
+  assert.equal(setCountOf(sections), sm.mainDone, 'the detail screen counts the same working sets');
   assert.deepEqual(resultsOf(row).map((r) => r.lift), ['squat'], 'only squat was lifted (its card finished)');
 });
 

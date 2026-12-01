@@ -8,7 +8,7 @@ def test_summary_counts_working_sets_only(client):
     d = detail(client, sid)
     warm = sum(1 for lift in d["prescription"]["lifts"] for s in lift["sets"] if s["kind"] in ("bar", "warmup"))
     assert warm > 0
-    assert d["work_logged"] == d["sets_logged"] - warm
+    assert d["work_logged"] == d["sets_logged"] - warm - d["accessory_done"]
     assert d["work_skipped"] == 0
     listed = get(client, "/history").json()["sessions"][0]
     assert listed["work_logged"] == d["work_logged"]
@@ -62,3 +62,23 @@ def test_delete_then_restore_round_trip(client):
     assert one(client, event("session_restored", {}, session_id=sid))["status"] == "accepted"
     back = get(client, "/history").json()["sessions"]
     assert [s["id"] for s in back] == [sid] and back[0]["status"] == "done"
+
+
+def test_summary_counts_accessories_apart_from_work_sets(client):
+    """16 work sets and 13 accessory sets are not 29 working sets: main-lift sets and accessory sets are counted apart."""
+    sid, nxt = start(client)
+    sets = [s for lift in nxt["lifts"] for s in lift["sets"]]
+    warm = sum(1 for s in sets if s["kind"] in ("bar", "warmup"))
+    acc = sum(len(a["slots"]) for a in nxt["accessories"])
+    send(client, *set_events(sid, nxt), *accessory_events(sid, nxt))
+    one(client, event("session_ended", {}, session_id=sid))
+    d = detail(client, sid)
+    assert d["accessory_done"] == acc > 0 and d["accessory_skipped"] == 0
+    assert d["work_logged"] == d["working_sets_done"] == len(sets) - warm
+    assert d["sets_logged"] == warm + d["work_logged"] + acc
+    listed = get(client, "/history").json()["sessions"][0]
+    assert (listed["work_logged"], listed["accessory_done"]) == (d["work_logged"], acc)
+    slot = nxt["accessories"][0]["slots"][0]
+    one(client, event("set_skipped", {"slot": slot}, session_id=sid))
+    d = detail(client, sid)
+    assert (d["accessory_done"], d["accessory_skipped"], d["work_skipped"]) == (acc - 1, 1, 0)

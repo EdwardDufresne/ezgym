@@ -179,3 +179,74 @@ def test_rest_keep_hides_that_proposal(client):
     decide(client, sg, "keep")
     assert sg["id"] not in [r["id"] for r in pending(client)]
     assert state(client)["settings"]["rest_targets"] == before
+
+
+# ---- rest-bugs chunk: pair gaps, calibration, two sessions, outliers -------------------------------------------------
+def run_pair_session(client, *, cycle):
+    """A squat session where each FSL set and its partner row are tapped together, `cycle` seconds apart (the real habit)."""
+    from tests.event_helpers import set_events
+    _day[0] += 1
+    t0 = datetime(2027, 1, 1, 9, 0, tzinfo=timezone.utc) + timedelta(days=_day[0])
+    sid, nxt = start(client)
+    evs, t = [], t0
+    squat = next(lift for lift in nxt["lifts"] if lift["lift"] == "squat")
+    row = next(a for a in nxt["accessories"] if a["key"] == "one_arm_row")
+    for st in squat["sets"]:
+        if st["kind"] != "supplemental":
+            t += timedelta(seconds=100)
+            evs.append(event("set_logged", {"slot": st["slot"], "reps": st["reps"], "weight": st["weight"]}, session_id=sid, at=iso(t)))
+    fsl = [st for st in squat["sets"] if st["kind"] == "supplemental"]
+    t += timedelta(seconds=300)
+    for st, slot in zip(fsl, row["slots"]):
+        evs.append(event("set_logged", {"slot": st["slot"], "reps": st["reps"], "weight": st["weight"]}, session_id=sid, at=iso(t)))
+        evs.append(event("set_logged", {"slot": slot, "reps": 10, "weight": 50.0}, session_id=sid, at=iso(t + timedelta(seconds=1))))
+        t += timedelta(seconds=cycle)
+    evs.append(event("session_ended", {}, session_id=sid, at=iso(t)))
+    res = send(client, *evs)
+    assert all(r["status"] == "accepted" for r in res), [r for r in res if r["status"] != "accepted"]
+    return sid
+
+
+def test_rest_pair_gaps_go_to_the_fsl_target_less_both_sets(client):
+    """FSL + partner tapped together: the gap from the partner to the next FSL is the lift's FSL rest plus that next FSL
+    set and its partner set. 146 s cycle - 1 s - 45 (FSL) - 40 (partner) = 60 s of rest, filed under squat:supplemental."""
+    run_pair_session(client, cycle=146)
+    run_session(client, gap=120)                              # session B in between (no squat)
+    run_pair_session(client, cycle=146)
+    rest = [r for r in pending(client) if r["kind"] == "rest"]
+    fsl = by_title(rest, "Squat FSL rest")
+    assert len(fsl) == 1 and fsl[0]["proposed"] == 60 and fsl[0]["samples"] == 8 and fsl[0]["sessions"] == 2
+    assert fsl[0]["apply"] == {"rest_targets": {"squat:supplemental": 60}}
+    assert by_title(rest, "Accessory rest") == [], "pair gaps never reach the accessory bucket"
+
+
+def test_rest_needs_two_finished_sessions(client):
+    run_pair_session(client, cycle=146)                       # 4 pair gaps from ONE session: enough samples, not enough sessions
+    assert by_title(pending(client), "Squat FSL rest") == []
+    run_session(client, gap=120)
+    run_pair_session(client, cycle=146)
+    assert len(by_title(pending(client), "Squat FSL rest")) == 1
+
+
+def test_rest_calibration_set_is_filed_under_amrap(client, db_path, program):
+    from app import db as dbmod
+    from app.services.suggestions import _ended_sessions, _rest_samples
+    run_session(client, gap=100)                              # session A, week 1: the 85% set is calibration=true, amrap=false
+    conn = dbmod.connect(db_path)
+    try:
+        samples = _rest_samples(conn, program, _ended_sessions(conn))
+    finally:
+        conn.close()
+    assert sorted(g for per in samples["amrap"].values() for g in per) == [55, 55], "squat and bench calibration sets, 100 s less the FSL's 45"
+
+
+def test_rest_outliers_over_twice_the_target_are_trimmed(client, monkeypatch):
+    from app.services import suggestions as sug
+    a, _ = run_session(client, gap=100)
+    b, _ = run_session(client, gap=100)
+    cur = state(client)["settings"]["rest_targets"]["squat:work"]
+    big = 2 * cur + 60
+    fake = {"squat:work": {a: [100, 110, big, big, big], b: [105, 95, big]}}
+    monkeypatch.setattr(sug, "_rest_samples", lambda *args, **kw: fake)
+    sg = by_title(pending(client), "Squat work rest")
+    assert len(sg) == 1 and sg[0]["proposed"] == 105 and sg[0]["samples"] == 4, "the interruptions are dropped before the median"

@@ -4,7 +4,7 @@
 // (set_corrected, aux_set_corrected, session_deleted, session_restored). Until the outbox has sent them
 // the screen shows what the person asked for, marked "waiting to sync": `overlayList` and `applyPending` lay the
 // unsent events over the server's data. Results (AMRAP, e1RM, proposals) are only ever derived by the server.
-import { buildCards, isWarm } from './session.js';
+import { buildCards, isWarm, setCountsText } from './session.js';
 import { stepWeight } from './plates.js';
 import { e1rm } from './results.js';
 
@@ -57,15 +57,15 @@ export function localSession(w) {
     const works = c.steps.filter((s) => s.kind === 'work' && !s.aux), t = works.find((s) => s.amrap) || works[works.length - 1], lg = t && c.log[t.id];
     if (lg && lg.status !== 'skipped') { const weight = lg.weight ?? t.weight; top.push({ lift: c.key, slot: t.slot, weight, reps: lg.reps, e1rm: weight ? e1rm(weight, lg.reps) : null }); }
   }
-  let done = 0, skipped = 0, sets = 0, setsSkipped = 0;
+  let done = 0, skipped = 0, accDone = 0, accSkipped = 0, sets = 0, setsSkipped = 0;
   for (const c of w.cards) for (const s of c.steps) {
     const lg = c.log[s.id];
     if (s.aux) continue;
-    if (lg && lg.status !== 'skipped') { sets++; if (!isWarm(s)) done++; } else if (lg) { setsSkipped++; if (!isWarm(s)) skipped++; }
+    if (lg && lg.status !== 'skipped') { sets++; if (!isWarm(s)) { if (s.accessory) accDone++; else done++; } } else if (lg) { setsSkipped++; if (!isWarm(s)) { if (s.accessory) accSkipped++; else skipped++; } }
   }
   const b = w.rx.block || {};
   const row = { id: w.sessionId, seq: w.seq, session_key: w.sessionKey, program_id: w.programId, block_key: b.key || '', wave: b.wave || 0, started_at: iso(w.startedAt), ended_at: w.endedAt ? iso(w.endedAt) : null,
-    status: 'done', ended_early: !!w.endedEarly, minimum: false, note: w.noteSent || null, sets_logged: sets, sets_skipped: setsSkipped, work_logged: done, work_skipped: skipped, top_sets: top, deleted: false, local: true };
+    status: 'done', ended_early: !!w.endedEarly, minimum: false, note: w.noteSent || null, sets_logged: sets, sets_skipped: setsSkipped, work_logged: done, work_skipped: skipped, accessory_done: accDone, accessory_skipped: accSkipped, top_sets: top, deleted: false, local: true };
   const detail = { ...row, tms: w.rx.tms || {}, prescription: { tms: w.rx.tms || {}, lifts, accessories }, added_accessories: added, aux_sets: aux, plates: w.rx.plates || { inventory: [] } };
   return { row, detail };
 }
@@ -128,12 +128,16 @@ export function resultsOf(h) {
   return (h.top_sets || []).map((t) => ({ lift: t.lift, name: LIFT_NAME[t.lift] || t.lift, weight: t.weight, reps: t.reps, e1rm: t.e1rm }));
 }
 
-/** The set counts line. The one definition: working sets lifted, warm-ups never count, skipped sets named apart (same as Today and Workout complete). */
+/**
+ * The set counts line. The one definition (setCountsText, same as Today and Workout complete): main-lift work sets and accessory sets apart,
+ * warm-ups never count, skipped sets named. A server that predates `accessory_done` counted accessories as working sets: its line keeps the old wording.
+ */
 export function countsLine(h) {
   const done = h.working_sets_done ?? h.work_logged;
   if (done == null) return `${h.sets_logged} sets logged incl. warm-ups${h.sets_skipped ? ` · ${h.sets_skipped} skipped` : ''}`;
-  const skipped = h.working_sets_skipped ?? h.work_skipped ?? 0;
-  return `${done} working sets logged${skipped ? ` · ${skipped} skipped` : ''}`;
+  const skipped = (h.working_sets_skipped ?? h.work_skipped ?? 0) + (h.accessory_skipped || 0);
+  if (h.accessory_done == null) return `${done} working sets logged${skipped ? ` · ${skipped} skipped` : ''}`;
+  return setCountsText({ done, acc: h.accessory_done, skipped });
 }
 
 export function minutesOf(h) {
@@ -240,7 +244,10 @@ export function groupRows(rows) {
 }
 
 export const findRow = (sections, id) => { for (const s of sections) for (const r of s.rows) if (r.id === id) return { row: r, section: s }; return null; };
-export const setCountOf = (sections) => sections.reduce((n, s) => n + s.rows.filter((r) => !r.warm && !r.aux && r.status === 'logged').length, 0);
+const countRows = (sections, accessory) => sections.reduce((n, s) => n + s.rows.filter((r) => !r.warm && !r.aux && r.status === 'logged' && !!(r.step && r.step.accessory) === accessory).length, 0);
+/** Logged main-lift work sets (work + FSL) of a detail; accessory sets are counted apart by accCountOf. */
+export const setCountOf = (sections) => countRows(sections, false);
+export const accCountOf = (sections) => countRows(sections, true);
 
 /* ------------------------------------------------------------------ correcting a set */
 

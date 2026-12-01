@@ -40,7 +40,7 @@ test('print model: FSL alternates with the paired accessory, accessories show th
   assert.equal(partner.weight, '');
   assert.match(partner.text, /^10–12 \/ side$/);
   assert.equal(partner.plates, '5–50 lb / hand');
-  assert.equal(partner.rest, '1:30');
+  assert.equal(partner.rest, '2:00', 'after the partner the timer runs the lift\'s FSL rest, not the accessory rest');
   const bench = m.lifts[1].groups.find((g) => /^FSL/.test(g.name)).rows.find((r) => r.partner);
   assert.equal(bench.text, '12–15');
 });

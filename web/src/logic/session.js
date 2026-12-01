@@ -60,7 +60,7 @@ function liftStep(lift, set) {
   };
 }
 
-function accStep(acc, i, catalog, partnerOf, accW) {
+function accStep(acc, i, catalog, partnerOf, accW, pairLift) {
   const row = catalogRow(catalog, acc.name);
   const start = accW && accW[acc.name] != null ? accW[acc.name] : row && row.start_weight ? row.start_weight : null;
   return {
@@ -68,7 +68,7 @@ function accStep(acc, i, catalog, partnerOf, accW) {
     kind: 'accessory', ringKind: partnerOf ? 'partner' : 'work', sec: partnerOf ? 'supp' : 'acc', n: i + 1,
     lift: acc.key, liftName: acc.name, name: acc.name,
     weight: null, reps: acc.reps, repsMax: acc.reps_max || null, amrap: false, amrapText: '', amrapLong: '', calibration: false, main: false,
-    plates: [], flags: [], stepW: 2.5, equipment: equipmentOf(acc, catalog), perSide: !!acc.per_side, partnerOf: partnerOf || null, startWeight: start,
+    plates: [], flags: [], stepW: 2.5, equipment: equipmentOf(acc, catalog), perSide: !!acc.per_side, partnerOf: partnerOf || null, pairLift: partnerOf ? pairLift || null : null, startWeight: start,
   };
 }
 
@@ -96,7 +96,7 @@ export function buildCards(rx, { catalog = [], accW = {} } = {}) {
     const longest = Math.max(supp.length, ...partners.map((a) => a.slots.length), 0);
     for (let k = 0; k < longest; k++) {
       if (supp[k]) steps.push(supp[k]);
-      for (const a of partners) if (a.slots[k]) steps.push(accStep(a, k, catalog, supp[k] ? 'supplemental' : null, accW));
+      for (const a of partners) if (a.slots[k]) steps.push(accStep(a, k, catalog, supp[k] ? 'supplemental' : null, accW, lift.lift));
     }
     let workN = 0;
     for (const s of steps) if (s.kind === 'work') s.n = ++workN;   // the server's AMRAP set restarts n at 1; the labels run Set 1, 2, 3
@@ -156,15 +156,19 @@ export function restKindOf(step) {
   if (step.aux) return step.restOf || 'work';
   if (step.kind === 'bar') return 'bar';
   if (step.kind === 'warmup') return 'warmup';
-  if (step.kind === 'work') return step.amrap ? 'amrap' : 'work';
+  // the week-1 calibration set is an AMRAP at 2 RIR with amrap=false: its rest is the AMRAP rest
+  if (step.kind === 'work') return step.amrap || step.calibration ? 'amrap' : 'work';
   if (step.kind === 'supplemental') return 'supplemental';
+  // the partner set of an FSL superset ends the pair: the timer after it is that lift's FSL rest, not the accessory rest
+  if (step.accessory && step.partnerOf === 'supplemental') return 'supplemental';
   return 'accessory';
 }
 
 function targetFor(w, step, settings) {
   const t = (settings || {}).rest_targets || (w.rx.settings || {}).rest_targets || {};
   const kind = restKindOf(step);
-  const perLift = (kind === 'work' || kind === 'supplemental') && step.lift ? t[`${step.lift}:${kind}`] : undefined;   // Settings: each main lift's own work and FSL rest
+  const lift = step.accessory && step.partnerOf ? step.pairLift : step.lift;
+  const perLift = (kind === 'work' || kind === 'supplemental') && lift ? t[`${lift}:${kind}`] : undefined;   // Settings: each main lift's own work and FSL rest
   return perLift || t[kind] || 90;
 }
 
@@ -254,9 +258,13 @@ export function reduce(state, a, ctx = {}) {
       const wasEditing = card.editing;
       const reps = card.draft.reps, weight = card.draft.weight;
       const miss = step.amrap && reps < step.reps;
+      // saving a logged set with the numbers it already has is not a correction: no event (History's editChanged rule)
+      const unchanged = !!prev && prev.status !== 'skipped' && (weight ?? null) === (prev.weight ?? null) && reps === prev.reps;
       if (step.aux) {
         const exercise = step.name, note = step.group;
-        if (prev && prev.status !== 'skipped' && step.auxId) {
+        if (unchanged && step.auxId) {
+          // nothing changed: no event
+        } else if (prev && prev.status !== 'skipped' && step.auxId) {
           // a correction of a logged AUX set: one aux_set_corrected (the id stays; weight null clears it)
           events.push(ev(w, 'aux_set_corrected', { aux_id: step.auxId, reps, weight: weight == null ? null : weight }));
         } else {
@@ -265,7 +273,9 @@ export function reduce(state, a, ctx = {}) {
         }
       } else {
         const payload = { slot: step.slot, reps };
-        if (prev && prev.status !== 'skipped') {
+        if (unchanged) {
+          // nothing changed: no event
+        } else if (prev && prev.status !== 'skipped') {
           payload.weight = weight == null ? null : weight;
           events.push(ev(w, 'set_corrected', payload));
         } else {
@@ -505,19 +515,29 @@ function addAux(w, card, auxId) {
 
 /* ------------------------------------------------------------------ read-only views */
 
+/**
+ * The one set-count line: main-lift work sets (work + FSL) and accessory sets apart, warm-ups and AUX sets never counted, skipped sets
+ * named. "16 work sets · 13 accessory · 2 skipped". `skipped` is the total across both.
+ */
+export const setCountsText = ({ done, acc, skipped }) => `${done} work sets${acc ? ` · ${acc} accessory` : ''}${skipped ? ` · ${skipped} skipped` : ''}`;
+
 export function summary(w, now) {
-  let sets = 0, done = 0, skipped = 0;
+  // sets / done / skipped: every non-warm-up set (the "In progress · 9 of 29" line). mainDone / accDone / skipped counts: the finished-session lines
+  let sets = 0, done = 0, skipped = 0, mainDone = 0, accDone = 0, mainSkipped = 0, accSkipped = 0;
   const tops = [];
   for (const c of w.cards) {
     for (const s of c.steps) {
       if (isWarm(s) || s.aux) continue;
       sets++;
       const lg = c.log[s.id];
-      if (lg) { if (lg.status === 'skipped') skipped++; else done++; }
+      if (lg) {
+        if (lg.status === 'skipped') { skipped++; if (s.accessory) accSkipped++; else mainSkipped++; }
+        else { done++; if (s.accessory) accDone++; else mainDone++; }
+      }
     }
   }
   const end = w.endedAt || now;
-  return { sets, done, skipped, minutes: Math.max(1, Math.round((end - w.startedAt) / 60000)), tops };
+  return { sets, done, skipped, mainDone, mainSkipped, accDone, accSkipped, minutes: Math.max(1, Math.round((end - w.startedAt) / 60000)), tops };
 }
 
 /** How many sets this workout has logged (done or missed, warm-ups and AUX included; skipped ones are not logged). */

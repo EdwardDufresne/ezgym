@@ -126,6 +126,11 @@ def _tm_rows(conn: sqlite3.Connection, program: ProgramConfig) -> dict[str, dict
 WARM_KINDS = ("bar", "warmup")
 
 
+def _is_main(s) -> bool:
+    """A main-lift working set: not a warm-up and not an accessory (work, AMRAP and FSL sets)."""
+    return s["kind"] not in WARM_KINDS and s["kind"] != "accessory"
+
+
 def _summary(conn: sqlite3.Connection, program: ProgramConfig, r: sqlite3.Row) -> dict:
     sets = conn.execute("SELECT * FROM set_logs WHERE session_id = ? ORDER BY ord", (r["id"],)).fetchall()
     top = []
@@ -143,15 +148,17 @@ def _summary(conn: sqlite3.Connection, program: ProgramConfig, r: sqlite3.Row) -
             "status": "deleted" if r["deleted"] else ("done" if r["ended"] else "in_progress"),
             "ended_early": bool(r["ended_early"]), "minimum": bool(r["minimum"]), "note": r["note"],
             # sets_logged / sets_skipped keep their old meaning (every set, warm-ups included). The fields below are the
-            # definition the app shows on Today and Complete: working sets (everything but bar and warm-up sets) lifted
-            # and skipped, warm-ups apart. AUX sets are in neither.
+            # definition the app shows on Today, Workout complete and History: main-lift work sets (work, AMRAP, FSL) lifted
+            # and skipped, accessory sets counted apart, warm-ups apart again. AUX sets are in none.
             "sets_logged": sum(1 for s in sets if not s["skipped"] and s["reps"] is not None),
             "sets_skipped": sum(1 for s in sets if s["skipped"]),
-            # the one set count the app shows (Today, Workout complete, History): working sets only, warm-ups never count
-            "work_logged": sum(1 for s in sets if s["kind"] not in WARM_KINDS and not s["skipped"] and s["reps"] is not None),
-            "work_skipped": sum(1 for s in sets if s["kind"] not in WARM_KINDS and s["skipped"]),
-            "working_sets_done": sum(1 for s in sets if s["kind"] not in WARM_KINDS and not s["skipped"] and s["reps"] is not None),
-            "working_sets_skipped": sum(1 for s in sets if s["kind"] not in WARM_KINDS and s["skipped"]),
+            # work_logged / work_skipped are aliases of working_sets_done / working_sets_skipped (main-lift sets only)
+            "work_logged": sum(1 for s in sets if _is_main(s) and not s["skipped"] and s["reps"] is not None),
+            "work_skipped": sum(1 for s in sets if _is_main(s) and s["skipped"]),
+            "working_sets_done": sum(1 for s in sets if _is_main(s) and not s["skipped"] and s["reps"] is not None),
+            "working_sets_skipped": sum(1 for s in sets if _is_main(s) and s["skipped"]),
+            "accessory_done": sum(1 for s in sets if s["kind"] == "accessory" and not s["skipped"] and s["reps"] is not None),
+            "accessory_skipped": sum(1 for s in sets if s["kind"] == "accessory" and s["skipped"]),
             "warmups_done": sum(1 for s in sets if s["kind"] in WARM_KINDS and not s["skipped"] and s["reps"] is not None),
             "warmups_skipped": sum(1 for s in sets if s["kind"] in WARM_KINDS and s["skipped"]),
             "top_sets": top}

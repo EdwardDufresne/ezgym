@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { nextAfter, buildCards, startWorkout, reduce, firstOpen, summary, ringFor, isActive, stepsOf, nextUndone, platesFor } from '../src/logic/session.js';
+import { nextAfter, buildCards, startWorkout, reduce, firstOpen, summary, ringFor, isActive, stepsOf, nextUndone, platesFor, restKindOf } from '../src/logic/session.js';
 import { nextIsStale } from '../src/ui/today.js';
 import { loggedCount, discardWorkout } from '../src/logic/session.js';
 import { restView, buzzDue, newRest, mmss } from '../src/logic/rest.js';
@@ -100,7 +100,8 @@ test('FSL goes straight into its partner with no rest; the partner starts the re
   assert.equal(cur(r.w).slot, 'one_arm_row:1');
   assert.equal(r.w.cards[0].draft.weight, 50);                                         // the catalog's starting point, not a prescription
   r = R(R(r.w, { type: 'step', field: 'weight', dir: -1 }).w, { type: 'complete' });
-  assert.equal(r.w.rest.target, rx.settings.rest_targets.accessory);
+  assert.equal(r.w.rest.target, rx.settings.rest_targets['squat:supplemental'] || rx.settings.rest_targets.supplemental, 'after FSL + partner the timer runs the FSL target');
+  assert.notEqual(r.w.rest.target, rx.settings.rest_targets.accessory);
   assert.equal(r.events[0].payload.weight, 47.5);                                      // PowerBlock steps skip what it cannot make
   assert.ok(!('prescribed_weight' in r.events[0].payload));
   r = R(r.w, { type: 'complete' });                                                    // FSL 2
@@ -169,7 +170,11 @@ test('AUX sets: logging emits aux_set_added, editing sends one aux_set_corrected
   o = R(w, { type: 'complete' }); w = o.w;
   assert.deepEqual(o.events.map((e) => e.type), ['aux_set_corrected']);
   assert.deepEqual(o.events[0].payload, { aux_id: first, reps: 6, weight: 205 });
+  w = R(w, { type: 'open', i: auxIdx }).w;                                              // saving it unchanged is no correction
+  o = R(w, { type: 'complete' }); w = o.w;
+  assert.deepEqual(o.events, []);
   w = R(w, { type: 'open', i: auxIdx }).w;                                              // edit again: still the same id
+  w = R(w, { type: 'step', field: 'reps', dir: 1 }).w;
   o = R(w, { type: 'complete' }); w = o.w;
   assert.deepEqual(o.events.map((e) => e.type), ['aux_set_corrected']); assert.equal(o.events[0].payload.aux_id, first);
   w = R(w, { type: 'open', i: auxIdx }).w;
@@ -538,6 +543,8 @@ test('U32: correcting a finished lift\'s set goes back to the cards, not on to t
   w = logCard(w).w;                                                 // squat done, ring on bench
   w = R(R(w, { type: 'ringNav', dir: -1 }).w, { type: 'open', i: 2 }).w;   // back on squat: tap a ring dot
   assert.equal(w.cards[0].editing, true);
+  assert.deepEqual(R(w, { type: 'complete' }).events, [], 'Save with the same weight and reps is no correction');
+  w = R(w, { type: 'step', field: 'reps', dir: 1 }).w;
   const o = R(w, { type: 'complete' });
   assert.equal(o.events[0].type, 'set_corrected');
   assert.equal(o.w.screen, 'cards'); assert.equal(o.w.cards[0].done, true);
@@ -655,4 +662,28 @@ test('D1: Skip set and Not done on a logged set keep the rest timer, open no und
   // Not done needs a logged set on screen; Complete logs the cleared set again with a plain set_logged
   assert.equal(R(n.w, { type: 'notDone' }).events.length, 0);
   assert.equal(R(n.w, { type: 'complete' }).events[0].type, 'set_logged');
+});
+
+test('rest targets: the week-1 calibration set runs the AMRAP rest, the partner set ends the pair on that lift\'s FSL rest', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }, { type: 'skipWarmups' }).w;
+  w = run(w, { type: 'complete' }, { type: 'complete' }).w;                              // work 1, 2
+  assert.equal(cur(w).slot, 'squat:work:3');
+  assert.equal(cur(w).calibration, true);                                                 // the server sends this 85% set amrap=false; its label makes the step AMRAP
+  let r = R(w, { type: 'complete' });
+  assert.equal(r.w.rest.target, rx.settings.rest_targets.amrap);
+  assert.notEqual(r.w.rest.target, rx.settings.rest_targets.work);
+  // FSL into the row: the per-lift FSL target wins over the global one, and not the accessory rest
+  const settings = { rest_targets: { ...rx.settings.rest_targets, 'squat:supplemental': 135, 'bench:supplemental': 105, accessory: 165 } };
+  r = reduce(r.w, { type: 'complete' }, { now: (clock += 1000), newId: () => `id-${++idn}`, settings });          // FSL 1, straight into the partner
+  assert.equal(r.w.rest, null);
+  r = reduce(r.w, { type: 'complete' }, { now: (clock += 1000), newId: () => `id-${++idn}`, settings });          // the row
+  assert.equal(r.w.rest.target, 135);
+});
+
+test('restKindOf: a calibration set whose step lost its amrap flag still takes the AMRAP rest', () => {
+  assert.equal(restKindOf({ kind: 'work', amrap: false, calibration: true }), 'amrap');
+  assert.equal(restKindOf({ kind: 'work', amrap: false, calibration: false }), 'work');
+  assert.equal(restKindOf({ kind: 'accessory', accessory: true, partnerOf: 'supplemental' }), 'supplemental');
+  assert.equal(restKindOf({ kind: 'accessory', accessory: true, partnerOf: null }), 'accessory');
 });

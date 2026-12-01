@@ -106,8 +106,9 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       assert.match(t, /Mon 23 Nov/, 'dates read like Mon 23 Nov');
       const srv = await serverList();
       const a = srv.find((x) => x.id === sA), b = srv.find((x) => x.id === sB);
-      assert.ok(t.includes(`${b.work_logged} working sets logged`), 'list count is the working-set count Today and Complete use');
-      assert.ok(t.includes(`${a.work_logged} working sets logged · ${a.work_skipped} skipped`));
+      const counts = (x) => `${x.work_logged} work sets${x.accessory_done ? ` · ${x.accessory_done} accessory` : ''}${x.work_skipped + x.accessory_skipped ? ` · ${x.work_skipped + x.accessory_skipped} skipped` : ''}`;
+      assert.ok(t.includes(counts(b)), 'list count is the work-set / accessory count Today and Complete use');
+      assert.ok(t.includes(counts(a)));
       assert.equal(await page.locator('[data-deleted-row]').count(), 0, 'no Recently deleted row while nothing is deleted');
 
       // ---- open session A (the older one: two skipped sets, an AUX set) ----

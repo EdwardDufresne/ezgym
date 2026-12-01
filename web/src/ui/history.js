@@ -2,7 +2,8 @@
 // delete with a confirm, and "Recently deleted" to bring one back. Rules live in logic/history.js; this only draws them.
 import { A, esc, fmtW, hdrBtn, backName, emptyCard } from './common.js';
 import { tabBar } from './today.js';
-import { overlayList, overlayEntries, groupSessions, resultsOf, countsLine, dayLabel, minutesOf, buildDetail, applyPending, groupRows, findRow, setCountOf, localRows } from '../logic/history.js';
+import { overlayList, overlayEntries, groupSessions, resultsOf, countsLine, dayLabel, minutesOf, buildDetail, applyPending, groupRows, findRow, setCountOf, accCountOf, localRows } from '../logic/history.js';
+import { setCountsText } from '../logic/session.js';
 
 const EZ = () => window.EZ;
 
@@ -101,7 +102,7 @@ export function renderHistoryDetail(app, cover) {
     }).join('');
     return `<section class="hd-sec" data-lift="${esc(s.key)}"><span class="caps muted">${esc(s.name)}${s.tm ? ' · TM ' + fmtW(s.tm) : ''}</span>${line}${groups}</section>`;
   }).join('');
-  return wrap(`<div class="stack hd-stack">${head}${waiting}${note}${secs}<span class="meta muted" style="margin:0">${setCountOf(sections)} working sets logged. Tap a set to correct it.</span></div>`);
+  return wrap(`<div class="stack hd-stack">${head}${waiting}${note}${secs}<span class="meta muted" style="margin:0">${setCountsText({ done: setCountOf(sections), acc: accCountOf(sections) })}. Tap a set to correct it.</span></div>`);
 }
 
 /** Keep the open editor in view after each render (once per set, so scrolling by hand is never fought). */

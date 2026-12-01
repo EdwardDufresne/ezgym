@@ -25,6 +25,8 @@ MAX_LOAD = 700.0
 # ---- rest targets ------------------------------------------------------------------------------------------------
 REST_SESSIONS = 3              # sessions looked at, per rest kind
 REST_MIN_SAMPLES = 4           # gaps needed across those sessions before anything is suggested
+REST_MIN_SESSIONS = 2          # finished sessions the gaps must come from (one session is one evening, not a habit)
+REST_OUTLIER_X = 2             # a rest longer than this many times the target in force is an interruption, dropped before the median
 REST_DIFF_S = 30               # median must differ from the target by at least this much
 REST_ROUND_S = 15
 # A log gap is rest plus the next set itself (unrack, reps, re-rack, plate changes), because a set is logged when it
@@ -227,10 +229,18 @@ def _rest_samples(conn: sqlite3.Connection, program: ProgramConfig, sessions: li
                 continue                                  # straight into the partner: no rest timer ran
             gap = (datetime.fromisoformat(tb.replace("Z", "+00:00")) - datetime.fromisoformat(ta.replace("Z", "+00:00"))).total_seconds()
             if GAP_MIN_S <= gap <= GAP_MAX_S:
-                rest = max(gap - SET_DURATION_S.get(b["kind"], 0), 0)
-                # work and FSL rests have a target per lift (Settings), so they are measured per lift
-                key = f"{a['exercise']}:{a['kind']}" if a["kind"] in PER_LIFT_KINDS and a["exercise"] in program.lifts else a["kind"]
-                out.setdefault(key, {}).setdefault(s["id"], []).append(round(rest))
+                allowance = SET_DURATION_S.get(b["kind"], 0)
+                pair = partner.get(a["exercise"]) if a["kind"] == "accessory" else None
+                if pair is not None and b["kind"] == "supplemental" and b["exercise"] == pair.lift:
+                    # superset pair: the timer after the partner is the lift's FSL rest, and the next FSL set AND its partner set
+                    # were both done (then tapped together) inside this gap
+                    key = f"{pair.lift}:supplemental" if pair.lift in program.lifts else "supplemental"
+                    allowance += SET_DURATION_S["accessory"]
+                else:
+                    ak = "amrap" if a["kind"] == "work" and a["calibration"] else a["kind"]   # week-1 calibration set: the AMRAP timer ran
+                    # work and FSL rests have a target per lift (Settings), so they are measured per lift
+                    key = f"{a['exercise']}:{ak}" if ak in PER_LIFT_KINDS and a["exercise"] in program.lifts else ak
+                out.setdefault(key, {}).setdefault(s["id"], []).append(round(max(gap - allowance, 0)))
     return out
 
 
@@ -247,13 +257,15 @@ def rest_suggestions(conn: sqlite3.Connection, program: ProgramConfig, settings:
         per = samples.get(key)
         if not per:
             continue
-        ids = sorted(per, key=order.get)[-REST_SESSIONS:]
-        gaps = [g for i in ids for g in per[i]]
-        if len(gaps) < REST_MIN_SAMPLES:
-            continue
-        median = statistics.median(gaps)
         targets = settings["rest_targets"]
         current = int(targets.get(key, targets.get(kind, 0)))
+        ids = sorted(per, key=order.get)[-REST_SESSIONS:]
+        kept = {i: [g for g in per[i] if g <= REST_OUTLIER_X * current] for i in ids}     # a 6 minute "rest" on a 2 minute target is a phone call
+        ids = [i for i in ids if kept[i]]
+        gaps = [g for i in ids for g in kept[i]]
+        if len(ids) < REST_MIN_SESSIONS or len(gaps) < REST_MIN_SAMPLES:
+            continue
+        median = statistics.median(gaps)
         proposed = int(round(median / REST_ROUND_S)) * REST_ROUND_S
         if abs(median - current) < REST_DIFF_S or proposed == current or proposed <= 0:
             continue

@@ -1,5 +1,5 @@
 import { A, esc, fmtW, hdrBtn } from './common.js';
-import { summary } from '../logic/session.js';
+import { summary, setCountsText } from '../logic/session.js';
 import { reviewRows } from '../logic/proposals.js';
 import { LIFT_SHORT, LIFT_NAME, fmtSet } from '../logic/program.js';
 
@@ -29,11 +29,11 @@ export const tabBar = (active, cover) => {
   return `<div class="tabs-wrap${cover ? ' is-cover' : ''}">${tb}</div>`;
 };
 
-/** The one definition of a set count: working sets lifted (warm-ups and AUX sets never count; skipped sets are named, not counted). */
-export const doneLine = (dt) => `${dt.done} working sets logged${dt.skipped ? ` · ${dt.skipped} skipped` : ''} · ${dt.minutes} min`;
+/** The one definition of a set count (setCountsText): main-lift work sets and accessory sets apart, warm-ups and AUX sets never count, skipped sets named. */
+export const doneLine = (dt) => `${setCountsText({ done: dt.done, acc: dt.acc, skipped: dt.skipped })} · ${dt.minutes} min`;
 
-/** The finished session as one line: "✓ Session A done · 14 sets logged · 14 skipped" (same counts as doneLine, no minutes). */
-export const doneCheckLine = (dt) => `✓ ${dt.title} done · ${dt.done} sets logged${dt.skipped ? ` · ${dt.skipped} skipped` : ''}`;
+/** The finished session as one line: "✓ Session A done · 16 work sets · 13 accessory" (same counts as doneLine, no minutes). */
+export const doneCheckLine = (dt) => `✓ ${dt.title} done · ${setCountsText({ done: dt.done, acc: dt.acc, skipped: dt.skipped })}`;
 
 export function reviewOf(app) {
   return reviewRows({ proposals: (app.cache && app.cache.pending_proposals) || [], suggestions: (app.cache && app.cache.pending_suggestions) || [], decided: app.decided || {} });

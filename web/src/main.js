@@ -101,7 +101,7 @@ async function doAct(a) {
   const set = {};
   if (a.type === 'end') {
     const sm = summary(w, now());
-    app.doneToday = { title: w.title, seq: w.seq, done: sm.done, skipped: sm.skipped, minutes: sm.minutes, early: w.endedEarly };
+    app.doneToday = { title: w.title, seq: w.seq, done: sm.mainDone, acc: sm.accDone, skipped: sm.skipped, minutes: sm.minutes, early: w.endedEarly };
     Object.assign(set, { doneToday: app.doneToday, accW: w.accW, recents: w.recents });
     // the finished session also goes into History at once (not synced), so a mislogged set can be fixed before it syncs
     const ls = localSession(w);

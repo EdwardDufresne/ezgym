@@ -1,5 +1,5 @@
 // End-to-end: server-derived suggestions (accessory bump, rest targets) reviewed on Today with swipe and buttons, and
-// listed on Workout complete once synced. Real API on a temp DB, seeded with two sessions logged 100 s apart.
+// listed on Workout complete once synced. Real API on a temp DB, seeded with four sessions (A B A B) logged 100 s apart.
 // Run:  node --test web/e2e/suggestions.test.cjs        (screenshots go to web/test/shots/ unless SHOTS=<dir>)
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,13 +19,13 @@ async function until(fn, what, ms = 15000) {
   throw new Error('timed out waiting for ' + what + (last instanceof Error ? ': ' + last.message : ''));
 }
 
-/** Two finished sessions (A, B) with every set logged 100 s after the previous one; session A's lateral raise at the top of its range. */
+/** Four finished sessions (A, B, A, B) with every set logged 100 s after the previous one; session A's lateral raise at the top of its range. */
 async function seed(api) {
   const post = async (events) => {
     const r = await (await fetch(api + 'events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events }) })).json();
     assert.ok(r.results.every((x) => x.status === 'accepted'), JSON.stringify(r.results.filter((x) => x.status !== 'accepted')));
   };
-  for (let day = 0; day < 2; day++) {
+  for (let day = 0; day < 4; day++) {   // A, B, A, B: a rest suggestion needs gaps from two finished sessions of the lift
     const nxt = await (await fetch(api + 'sessions/next')).json();
     const sid = crypto.randomUUID();
     let t = Date.UTC(2026, 10, 18 + day, 9, 0, 0);

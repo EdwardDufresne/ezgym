@@ -1,5 +1,5 @@
 import { A, esc, fmtW } from './common.js';
-import { summary } from '../logic/session.js';
+import { summary, setCountsText } from '../logic/session.js';
 import { liftResults, skippedSets, resultLine, proposalsLine } from '../logic/results.js';
 import { reviewRows } from '../logic/proposals.js';
 
@@ -28,7 +28,7 @@ export function renderComplete(app, cover, now) {
   const propList = listed.length ? `<section class="cp-sec" data-proposal-list>` + A('finishDone', `<div class="cp-row cp-link" data-proposal-count="${listed.length}" style="min-height:var(--tap-secondary)"><span class="cp-main"><span class="label">${listed.length} ${listed.length === 1 ? 'proposal' : 'proposals'} · review on Today</span></span>${EZ().icon('next', 22)}</div>`) + '</section>' : '';
   const props = proposalsLine({ pending, serverProposals: listed.length });
   const sync = pending > 0 ? `${pending} not synced yet. It sends itself when a connection is back.` : 'All synced';
-  const head = `<div><h1 class="${cover ? 'heading' : 'title'}" style="margin:0">Workout complete</h1><span class="meta muted2">${sm.done} working sets logged · ${sm.skipped} skipped · <b class="ez-num cp-min">${sm.minutes} min</b>${w.endedEarly ? ' · ended early' : ''}</span></div>`;
+  const head = `<div><h1 class="${cover ? 'heading' : 'title'}" style="margin:0">Workout complete</h1><span class="meta muted2">${setCountsText({ done: sm.mainDone, acc: sm.accDone, skipped: sm.skipped })} · <b class="ez-num cp-min">${sm.minutes} min</b>${w.endedEarly ? ' · ended early' : ''}</span></div>`;
   const note = cover ? '' : `<label class="caps muted" for="note">Note · optional</label><textarea id="note" rows="3" placeholder="How did it go?" class="cp-note">${esc(app.note || '')}</textarea>`;
   const scroll = cover ? 'left:12px;right:12px;top:8px;height:316px' : 'left:16px;right:16px;top:24px;bottom:104px';
   const inner = head + `<div class="cp-grid">${cards}</div>` +

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { overlayList, groupSessions, countsLine, applyPending, buildDetail, groupRows, findRow, startEdit, stepEdit, editChanged, correctionEvents, deleteEvent, restoreEvent, setCountOf, resultsOf, waitingIds } from '../src/logic/history.js';
+import { overlayList, groupSessions, countsLine, applyPending, buildDetail, groupRows, findRow, startEdit, stepEdit, editChanged, correctionEvents, deleteEvent, restoreEvent, setCountOf, accCountOf, resultsOf, waitingIds } from '../src/logic/history.js';
 import { routeBack } from '../src/logic/back.js';
 
 const fx = (n) => JSON.parse(readFileSync(new URL('./fixtures/' + n, import.meta.url)));
@@ -19,7 +19,11 @@ test('the list counts working sets only, like Today and Workout complete', () =>
   assert.ok(list[0].work_logged < list[0].sets_logged, 'warm-ups are not in the count');
   assert.equal(countsLine({ sets_logged: 30, sets_skipped: 2 }), '30 sets logged incl. warm-ups · 2 skipped', 'an old cached list says what it counts');
   const sections = model();
-  assert.equal(setCountOf(sections), detail.work_logged, 'the detail agrees with the list');
+  assert.equal(setCountOf(sections) + accCountOf(sections), detail.work_logged, 'the fixture is an old server that counted accessories as working sets; the detail splits them');
+  assert.ok(accCountOf(sections) > 0 && setCountOf(sections) < detail.work_logged);
+  // a server that splits them: work sets, accessory sets apart, skipped across both
+  assert.equal(countsLine({ work_logged: 16, work_skipped: 1, accessory_done: 13, accessory_skipped: 1, sets_logged: 36, sets_skipped: 2 }), '16 work sets · 13 accessory · 2 skipped');
+  assert.equal(countsLine({ working_sets_done: 16, working_sets_skipped: 0, accessory_done: 0, accessory_skipped: 0, sets_logged: 23, sets_skipped: 0 }), '16 work sets');
 });
 
 test('main results for the list come from the server top sets', () => {
