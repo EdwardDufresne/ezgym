@@ -246,7 +246,21 @@ def test_rest_outliers_over_twice_the_target_are_trimmed(client, monkeypatch):
     b, _ = run_session(client, gap=100)
     cur = state(client)["settings"]["rest_targets"]["squat:work"]
     big = 2 * cur + 60
-    fake = {"squat:work": {a: [100, 110, big, big, big], b: [105, 95, big]}}
+    fake = {"squat:work": {a: [100, 110, 105, big, 95], b: [105, 95, 100, big, 110]}}
     monkeypatch.setattr(sug, "_rest_samples", lambda *args, **kw: fake)
     sg = by_title(pending(client), "Squat work rest")
-    assert len(sg) == 1 and sg[0]["proposed"] == 105 and sg[0]["samples"] == 4, "the interruptions are dropped before the median"
+    assert len(sg) == 1 and sg[0]["proposed"] == 105 and sg[0]["samples"] == 8, "the interruptions are dropped before the median"
+
+
+def test_rest_much_longer_than_target_still_proposes_a_longer_target(client, monkeypatch):
+    """Every real rest runs about 2.5x the target: judged against the target alone they would all be 'interruptions' and no suggestion
+    could ever appear. They are judged against the lifter's own rests, so the target is raised."""
+    from app.services import suggestions as sug
+    a, _ = run_session(client, gap=100)
+    b, _ = run_session(client, gap=100)
+    cur = state(client)["settings"]["rest_targets"]["squat:work"]
+    long = int(2.5 * cur)
+    fake = {"squat:work": {a: [long, long + 10, long - 10, long + 5], b: [long, long - 5, long + 10, long]}}
+    monkeypatch.setattr(sug, "_rest_samples", lambda *args, **kw: fake)
+    sg = by_title(pending(client), "Squat work rest")
+    assert len(sg) == 1 and sg[0]["proposed"] > cur and sg[0]["samples"] == 8

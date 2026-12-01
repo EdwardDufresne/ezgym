@@ -26,7 +26,7 @@ MAX_LOAD = 700.0
 REST_SESSIONS = 3              # sessions looked at, per rest kind
 REST_MIN_SAMPLES = 4           # gaps needed across those sessions before anything is suggested
 REST_MIN_SESSIONS = 2          # finished sessions the gaps must come from (one session is one evening, not a habit)
-REST_OUTLIER_X = 2             # a rest longer than this many times the target in force is an interruption, dropped before the median
+REST_OUTLIER_X = 2             # a rest longer than this many times the larger of the target in force and the median rest is an interruption, dropped before the median
 REST_DIFF_S = 30               # median must differ from the target by at least this much
 REST_ROUND_S = 15
 # A log gap is rest plus the next set itself (unrack, reps, re-rack, plate changes), because a set is logged when it
@@ -260,7 +260,11 @@ def rest_suggestions(conn: sqlite3.Connection, program: ProgramConfig, settings:
         targets = settings["rest_targets"]
         current = int(targets.get(key, targets.get(kind, 0)))
         ids = sorted(per, key=order.get)[-REST_SESSIONS:]
-        kept = {i: [g for g in per[i] if g <= REST_OUTLIER_X * current] for i in ids}     # a 6 minute "rest" on a 2 minute target is a phone call
+        # a 6 minute "rest" among 2 minute rests is a phone call. Judged against the lifter's own rests too (the median of all of them), not only the
+        # target: otherwise rests that run past 2x the target drop out entirely and a longer-rest suggestion could never appear.
+        every = [g for i in ids for g in per[i]]
+        limit = REST_OUTLIER_X * max(current, statistics.median(every) if every else 0)
+        kept = {i: [g for g in per[i] if g <= limit] for i in ids}
         ids = [i for i in ids if kept[i]]
         gaps = [g for i in ids for g in kept[i]]
         if len(ids) < REST_MIN_SESSIONS or len(gaps) < REST_MIN_SAMPLES:

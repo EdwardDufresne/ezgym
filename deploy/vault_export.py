@@ -220,7 +220,7 @@ def _rs_spans(evs, open_kind, close_kind, closers, end):
 def rest_summary(events: list[dict], sessions: list[dict], tz) -> list[dict]:
     by: dict[str, list[dict]] = {}
     for e in events:
-        if e.get("session_id") and e["type"] in ("rest_event", "set_logged", "set_skipped", "set_unskipped", "set_cleared",
+        if e.get("session_id") and e["type"] in ("rest_event", "set_logged", "set_skipped", "set_unskipped", "set_cleared", "set_corrected",
                                                   "session_ended"):
             by.setdefault(e["session_id"], []).append({**e, "t": _rs_t(e["at"])})
     out = []
@@ -236,6 +236,11 @@ def rest_summary(events: list[dict], sessions: list[dict], tz) -> list[dict]:
                 logged[slot] = (e["t"], e["at"]); skipped.discard(slot)
             elif e["type"] == "set_skipped":
                 skipped.add(slot)
+            elif e["type"] == "set_corrected":     # reps in a correction un-skip the slot, and log it again after a set_cleared (as the projection does)
+                if "reps" in e["payload"]:
+                    skipped.discard(slot)
+                    if slot not in logged:
+                        logged[slot] = (e["t"], e["at"])
             elif e["type"] == "set_unskipped":
                 skipped.discard(slot)
             elif e["type"] == "set_cleared":

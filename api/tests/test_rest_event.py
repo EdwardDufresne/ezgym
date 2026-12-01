@@ -114,6 +114,24 @@ def test_summary_without_telemetry_and_cleared_sets(client):
     assert [(x["slot"], x["rest_s"]) for x in s["sets"]] == [(slots[0], None), (slots[2], 120)]
 
 
+def test_summary_follows_set_corrected_like_the_projection(client):
+    """A correction with reps un-skips a set (D1 Skip, then fixed in History) and logs a cleared one again."""
+    sid = new_uuid()
+    nxt = get(client, "/sessions/next").json()
+    slots = [s["slot"] for lift in nxt["lifts"] for s in lift["sets"]][:4]
+    one(client, event("session_started", {"seq": nxt["seq"], "session_key": nxt["session_key"]}, session_id=sid, at=T(0)))
+    send(client, *[event("set_logged", {"slot": sl, "reps": 5, "weight": 100}, session_id=sid, at=T(60 * (i + 1)))
+                   for i, sl in enumerate(slots)],
+         event("set_skipped", {"slot": slots[1]}, session_id=sid, at=T(250)),
+         event("set_corrected", {"slot": slots[1], "reps": 6}, session_id=sid, at=T(260)),
+         event("set_cleared", {"slot": slots[2]}, session_id=sid, at=T(270)),
+         event("set_corrected", {"slot": slots[2], "reps": 4}, session_id=sid, at=T(280)))
+    (s,) = get(client, "/export").json()["rest_summary"]
+    by = {x["slot"]: x for x in s["sets"]}
+    assert set(by) == set(slots), "the un-skipped and the re-logged slot are both counted"
+    assert by[slots[1]]["rest_s"] == 60 and by[slots[3]]["rest_s"] is not None
+
+
 def test_csv_columns(client):
     sid, slots = timed_session(client)
     rows = list(csv.DictReader(io.StringIO(get(client, "/export.csv").text)))
