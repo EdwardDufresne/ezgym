@@ -252,6 +252,10 @@ async function runSeed(seed, opts = {}) {
 
     /* ---- heal and settle ---- */
     S.net.mode = 'ok'; S.offline = false; await S.ctx.setOffline(false).catch(() => {});
+    // An added accessory is held for its Undo strip and only sent on the next real action or on the next app load (main.js
+    // "dismiss" at boot). A run that stops right after an add is a phone in the pocket: bring the app back, as the lifter would.
+    const held = await readStore();
+    if (held && held.w && held.w.pendingAdd) { await S.page.reload({ timeout: 8000 }).catch(() => {}); await until(() => S.page.evaluate(() => document.documentElement.dataset.ready === '1'), 5000, 80); }
     let drained = false;
     for (let i = 0; i < 70 && !drained; i++) {
       await S.page.evaluate(() => { window.dispatchEvent(new Event('online')); document.dispatchEvent(new Event('visibilitychange')); }).catch(() => {});
