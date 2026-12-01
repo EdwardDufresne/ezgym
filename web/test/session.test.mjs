@@ -634,3 +634,25 @@ test('an added accessory is sent when the strip closes, is dismissed, or anythin
   // a later undo can no longer remove it
   assert.equal(R(lg.w, { type: 'undo' }).w.cards.length, o.w.cards.length);
 });
+
+test('D1: Skip set and Not done on a logged set keep the rest timer, open no undo strip, and send set_skipped / set_cleared', () => {
+  let { w } = fresh();
+  w = run(w, { type: 'openCard' }, { type: 'complete' }, { type: 'complete' }, { type: 'complete' }).w;     // bar + two warm-ups logged, rest running
+  const rest = w.rest; assert.ok(rest);
+  const slot1 = w.cards[0].steps[1].slot, slot2 = w.cards[0].steps[2].slot;
+  let o = R(w, { type: 'open', i: 1 });
+  assert.equal(o.w.cards[0].editing, true);
+  const s = R(o.w, { type: 'skip' });
+  assert.deepEqual(s.events.map((e) => [e.type, e.payload.slot]), [['set_skipped', slot1]]);
+  assert.equal(s.w.cards[0].log[w.cards[0].steps[1].id].status, 'skipped');
+  assert.equal(s.w.undo, null, 'no undo strip'); assert.deepEqual(s.w.rest, rest, 'the rest timer is untouched');
+  assert.equal(s.w.cards[0].editing, false); assert.equal(s.w.cards[0].cur, 3, 'back on the first open set');
+  assert.equal(R(R(s.w, { type: 'open', i: 1 }).w, { type: 'skip' }).events.length, 0, 'an already skipped set cannot be skipped again');
+  const n = R(R(s.w, { type: 'open', i: 2 }).w, { type: 'notDone' });
+  assert.deepEqual(n.events.map((e) => [e.type, e.payload.slot]), [['set_cleared', slot2]]);
+  assert.equal(n.w.cards[0].log[w.cards[0].steps[2].id], undefined); assert.equal(n.w.cards[0].cur, 2, 'the cleared set is the open one again');
+  assert.equal(n.w.cards[0].editing, false); assert.equal(n.w.undo, null); assert.deepEqual(n.w.rest, rest);
+  // Not done needs a logged set on screen; Complete logs the cleared set again with a plain set_logged
+  assert.equal(R(n.w, { type: 'notDone' }).events.length, 0);
+  assert.equal(R(n.w, { type: 'complete' }).events[0].type, 'set_logged');
+});

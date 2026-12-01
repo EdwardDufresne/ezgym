@@ -110,7 +110,7 @@ class Driver:
         sid = self._any_session(live=True)
         row = self.rng.choice(self.q("SELECT slot FROM set_logs WHERE session_id = ?", sid) or [None]) if sid else None
         if row is not None:
-            self.send(self.rng.choice(["set_skipped", "set_unskipped"]), {"slot": row["slot"]}, sid)
+            self.send(self.rng.choice(["set_skipped", "set_unskipped", "set_cleared"]), {"slot": row["slot"]}, sid)
 
     def do_aux(self):
         sid = self._any_session()
@@ -208,7 +208,7 @@ def test_the_driver_exercises_the_interesting_paths(tmp_path):
             _DRIVERS[seed] = Driver(seed, tmp_path / f"s{seed}.db")
             _DRIVERS[seed].run(STEPS)
         kinds |= {e["type"] for e in _DRIVERS[seed].log}
-    assert kinds == {"session_started", "set_logged", "set_corrected", "set_skipped", "set_unskipped", "aux_set_added",
+    assert kinds == {"session_started", "set_logged", "set_corrected", "set_skipped", "set_unskipped", "set_cleared", "aux_set_added",
                      "aux_set_corrected", "aux_set_deleted", "accessory_swapped", "accessory_added", "session_ended", "session_deleted",
                      "session_restored", "tm_proposal_decided", "suggestion_decided", "settings_changed"}
 

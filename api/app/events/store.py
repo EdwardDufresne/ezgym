@@ -154,7 +154,7 @@ def validate_semantics(proj: Projection, program: ProgramConfig, ev, payload: di
     if t in ("tm_proposal_decided", "suggestion_decided", "settings_changed"):
         return _validate_global(proj, program, t, payload, device_time(ev.at)), None
     row = _need_session(proj, sid)
-    if t in ("set_logged", "set_corrected", "set_skipped", "set_unskipped"):
+    if t in ("set_logged", "set_corrected", "set_skipped", "set_unskipped", "set_cleared"):
         if payload["slot"] not in proj.slots[sid]:
             if payload["slot"].startswith("added:"):
                 raise _retry("unknown_slot", f"slot {payload['slot']!r} is not known yet (accessory_added pending?)")

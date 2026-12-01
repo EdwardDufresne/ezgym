@@ -172,6 +172,55 @@ def test_skip_and_unskip(client):
     assert any(p["lift"] == "squat" for p in pending(client))                # the logged value is still there
 
 
+def test_skip_after_log_on_an_open_session_keeps_the_numbers_and_unskip_restores(client, db):
+    sid, nxt = start(client)
+    slot = nxt["lifts"][0]["sets"][0]["slot"]
+    one(client, event("set_logged", {"slot": slot, "reps": 5, "weight": 100}, session_id=sid))
+    assert one(client, event("set_skipped", {"slot": slot}, session_id=sid))["status"] == "accepted"
+    row = db.execute("SELECT * FROM set_logs WHERE slot = ?", (slot,)).fetchone()
+    assert (row["skipped"], row["reps"], row["weight"]) == (1, 5, 100.0)
+    one(client, event("set_unskipped", {"slot": slot}, session_id=sid))
+    assert db.execute("SELECT skipped FROM set_logs WHERE slot = ?", (slot,)).fetchone()["skipped"] == 0
+
+
+def test_set_cleared_returns_the_set_to_pending_and_logging_again_restores_it(client, db):
+    sid, nxt = start(client)
+    slot = nxt["lifts"][0]["sets"][0]["slot"]
+    one(client, event("set_logged", {"slot": slot, "reps": 5, "weight": 100}, session_id=sid))
+    assert db.execute("SELECT COUNT(*) c FROM set_logs WHERE slot = ?", (slot,)).fetchone()["c"] == 1
+    assert one(client, event("set_cleared", {"slot": slot}, session_id=sid))["status"] == "accepted"
+    assert db.execute("SELECT COUNT(*) c FROM set_logs WHERE slot = ?", (slot,)).fetchone()["c"] == 0
+    log = next(s for s in detail(client, sid)["prescription"]["lifts"][0]["sets"] if s["slot"] == slot)["log"]
+    assert not log or (log.get("status") in (None, "unlogged") and log.get("reps") is None)
+    one(client, event("set_logged", {"slot": slot, "reps": 6, "weight": 100}, session_id=sid))
+    assert db.execute("SELECT reps FROM set_logs WHERE slot = ?", (slot,)).fetchone()["reps"] == 6
+    # a skipped set cleared is pending too, and clearing a never-logged slot changes nothing
+    one(client, event("set_skipped", {"slot": slot}, session_id=sid))
+    one(client, event("set_cleared", {"slot": slot}, session_id=sid))
+    assert db.execute("SELECT COUNT(*) c FROM set_logs WHERE slot = ?", (slot,)).fetchone()["c"] == 0
+    r = one(client, event("set_cleared", {"slot": "squat:nope:9"}, session_id=sid))
+    assert (r["status"], r["code"]) == ("rejected", "unknown_slot")
+
+
+def test_set_cleared_on_the_calibration_set_rederives_the_proposal(client):
+    sid, nxt = do_session(client, calibration_extra=5)
+    assert any(p["lift"] == "squat" for p in pending(client))
+    top = [s["slot"] for s in nxt["lifts"][0]["sets"] if s["main"]][-1]
+    assert one(client, event("set_cleared", {"slot": top}, session_id=sid))["status"] == "accepted"
+    assert not any(p["lift"] == "squat" for p in pending(client))            # no logged top set, no proposal
+    one(client, event("set_logged", {"slot": top, "reps": 15}, session_id=sid))
+    assert any(p["lift"] == "squat" for p in pending(client))               # logging it again brings it back
+
+
+def test_set_cleared_orders_by_device_time_not_arrival(client, db):
+    sid, nxt = start(client)
+    slot = nxt["lifts"][0]["sets"][0]["slot"]
+    early = event("set_logged", {"slot": slot, "reps": 5, "weight": 100}, session_id=sid)
+    late = event("set_cleared", {"slot": slot}, session_id=sid)
+    send(client, late, early)                                                # arrives cleared-first, but was cleared last
+    assert db.execute("SELECT COUNT(*) c FROM set_logs WHERE slot = ?", (slot,)).fetchone()["c"] == 0
+
+
 def test_skipped_set_without_a_value_is_recorded(client, db):
     sid, _ = start(client)
     one(client, event("set_skipped", {"slot": "squat:supplemental:5"}, session_id=sid))

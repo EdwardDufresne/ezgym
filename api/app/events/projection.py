@@ -220,7 +220,7 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
         if s is None:
             ignored[e.id] = "no session_started for this session"
             continue
-        if t in ("set_logged", "set_corrected", "set_skipped", "set_unskipped"):
+        if t in ("set_logged", "set_corrected", "set_skipped", "set_unskipped", "set_cleared"):
             reg = s.regs.setdefault(p["slot"], {"reps": None, "weight": None, "prescribed_weight": None,
                                                 "skipped": False, "skip_reason": None, "logged_at": e.at, "event": e.id})
             reg["event"], reg["logged_at"] = e.id, e.at
@@ -235,6 +235,8 @@ def project(events: Iterable[Ev], program: ProgramConfig) -> Projection:
                     reg["skipped"], reg["skip_reason"] = False, None
             elif t == "set_skipped":
                 reg["skipped"], reg["skip_reason"] = True, p.get("reason")
+            elif t == "set_cleared":
+                reg.update(reps=None, weight=None, prescribed_weight=None, skipped=False, skip_reason=None)
             else:
                 reg["skipped"], reg["skip_reason"] = False, None
         elif t == "aux_set_added":

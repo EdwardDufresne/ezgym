@@ -355,3 +355,7 @@ span.cards-rest { display: inline-flex; flex-direction: row; align-items: baseli
 .rchip.is-paused .rchip-fill { opacity: .5; }
 .rchip.is-paused .rchip-lbl { color: var(--ink); }
 .rchip.is-paused .rchip-t { color: var(--ink-3); }
+
+/* the ring centre is only text and the weight button: a tap that lands on it must still reach a set marker underneath (the nearest-dot rule in stepIndexFromRing) */
+.ring-centre { pointer-events: none; }
+.ring-centre .wt-btn { pointer-events: auto; }

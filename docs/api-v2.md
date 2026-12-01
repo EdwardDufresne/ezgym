@@ -58,8 +58,9 @@ Session events carry `session_id`. `slot` ids are `<lift>:<kind>:<n>` (`squat:wo
 | `session_started` | `seq` (int >= 0), `session_key` ("A"/"B") | `seq` comes from the next-session payload. `seq` ahead of the next one: `retry seq_gap`. Wrong key for the seq: `rejected session_mismatch`. A seq already used by a live session is accepted with a `seq_taken` warning. |
 | `set_logged` | `slot`, `reps` (0-200), `weight` (lb, optional), `prescribed_weight` (optional, display only) | A second `set_logged` for a slot replaces the first (last writer by `at`). A main top set logged without a weight derives from the weight the plate plan prescribes. |
 | `set_corrected` | `slot`, and `reps` and/or `weight` (`weight: null` clears it) | Partial replacement. Corrections re-derive proposals of an ended session. |
-| `set_skipped` | `slot`, `reason` (optional) | A skipped set derives nothing. |
+| `set_skipped` | `slot`, `reason` (optional) | A skipped set derives nothing. Allowed after `set_logged` for the same slot (the app's "Skip set" on a logged set): the row stays with `skipped = 1`, its numbers are kept for `set_unskipped`. |
 | `set_unskipped` | `slot` | The slot's last logged value, if any, counts again. |
+| `set_cleared` | `slot` | Back to pending: the slot's logged numbers and any skip are dropped and it derives nothing (no `set_logs` row; its proposals re-derive). Reversible: a later `set_logged` (or `set_corrected` with reps) logs it again. Sent by the app's "Not done" on a set opened for editing. |
 | `aux_set_added` | `aux_id` (uuid), `exercise`, `reps`, `weight` (optional), `note` (optional) | An extra set outside the prescription. Never counts toward progress. |
 | `aux_set_corrected` | `aux_id`, and `reps` and/or `weight` (`weight: null` clears it) | Partial replacement of an AUX set, same rules as `set_corrected`. `retry` (`unknown_aux_set`) until its `aux_set_added` has arrived. The app sends this instead of delete + add when you edit a logged AUX set. |
 | `aux_set_deleted` | `aux_id` | |
@@ -118,7 +119,7 @@ Derived on every read from the projection tables and the raw `set_logged` device
 The cache tables (`sessions`, `set_logs`, `aux_sets`, `session_accessories`, `tm_proposals`, `tm_history`, `suggestion_decisions`, `settings`, `ignored_events`) are rewritten from the whole log after every accepted batch by `app.events.projection.project()`, a pure function of the SET of events:
 
 * Events are folded in `(at, id)` order, never in arrival order, so arrival order, duplicates and batching cannot change the result.
-* Per slot, the last of `set_logged` / `set_corrected` / `set_skipped` / `set_unskipped` wins (field by field for corrections).
+* Per slot, the last of `set_logged` / `set_corrected` / `set_skipped` / `set_unskipped` / `set_cleared` wins (field by field for corrections).
 * A session's TMs are the initial TMs plus the accepted decisions made before it started whose proposal exists; its slots, weights and proposals are derived from them with the sprint 1 engine (`prescription`, `progression`).
 * A session's proposals come from its own sets, so deleting it removes them and restoring it brings them back, including accepted TM changes.
 * `ignored_events` lists events that are in the log but changed nothing at projection time (for example a set for an unknown slot).

@@ -111,7 +111,7 @@ async function doAct(a) {
   if (a.type === 'swap' || a.type === 'addAccessory') set.recents = w.recents;
   await persist({ w, events, set });
   if (a.type === 'end') { app.view = 'complete'; app.dialog = null; app.pick = null; wake.release(); }
-  if (['swap', 'addAccessory', 'complete', 'skip', 'skipWarmups', 'deleteAux', 'cards'].includes(a.type)) app.pick = null;
+  if (['swap', 'addAccessory', 'complete', 'skip', 'skipWarmups', 'notDone', 'deleteAux', 'cards'].includes(a.type)) app.pick = null;
   if (a.type !== 'toggleWeight' && a.type !== 'step') app.adjustWeight = false;
   render();
 }
@@ -434,7 +434,7 @@ const ACTIONS = {
   pickAdd: (el) => { const row = app.w.catalog.find((c) => c.name === el.dataset.name); return act({ type: 'addAccessory', row }); },
   none: () => {},
 };
-const RING = new Set(['complete', 'skip', 'skipWarmups', 'addSet', 'deleteAux', 'pause', 'resume', 'cancelEdit', 'cards', 'prev', 'next']);
+const RING = new Set(['complete', 'skip', 'skipWarmups', 'notDone', 'addSet', 'deleteAux', 'pause', 'resume', 'cancelEdit', 'cards', 'prev', 'next']);
 const DIALOG_OK = {
   goHome: () => goHome(),
   leaveRing: () => act({ type: 'cards' }).then(() => { app.dialog = null; render(); }),

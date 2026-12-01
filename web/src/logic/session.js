@@ -291,13 +291,29 @@ export function reduce(state, a, ctx = {}) {
     }
     case 'cancelEdit': { if (!card) return noop(); goTo(w, card, firstOpen(card)); return { w, events }; }
     case 'skip': {
-      if (!card || card.done || step.aux || card.editing) return noop();
+      if (!card || card.done || step.aux) return noop();
+      if (card.editing) {
+        // D1: a logged set opened for editing has a live "Skip set". It leaves the rest timer alone and opens no undo strip (its dot is one tap away)
+        const lg = card.log[step.id];
+        if (!lg || lg.status === 'skipped') return noop();
+        events.push(ev(w, 'set_skipped', { slot: step.slot }));
+        card.log[step.id] = { status: 'skipped', weight: step.weight, reps: step.reps };
+        finishCard(w, card, idx, false);
+        return { w, events };
+      }
       events.push(ev(w, 'set_skipped', { slot: step.slot }));
       card.log[step.id] = { status: 'skipped', weight: step.weight, reps: step.reps };
       const label = step.label;
       const done = finishCard(w, card, idx, true);
       // every skip is undoable for 8 s (11-25 limited the strip to AUX delete, swap and a skipped lift; 11-28 extended it to each Skip)
       w.undo = { kind: 'skip', text: done ? `Skipped the rest of ${card.name}` : `Skipped ${label}`, until: now + UNDO_MS, card: card.key, step: step.id, steps: [step.id], inverse: [ev(w, 'set_unskipped', { slot: step.slot })] };
+      return { w, events };
+    }
+    case 'notDone': {
+      if (!card || card.done || step.aux || !card.editing || !card.log[step.id]) return noop();
+      events.push(ev(w, 'set_cleared', { slot: step.slot }));
+      delete card.log[step.id];
+      goTo(w, card, firstOpen(card));   // the cleared set is open again, so this lands on it or an earlier open one
       return { w, events };
     }
     case 'skipWarmups': {

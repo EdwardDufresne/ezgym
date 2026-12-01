@@ -76,13 +76,14 @@ function platePanel(w, card, step, cover) {
 
 /** Six fixed slots, always in the same place; dimmed when they do not apply, never moved. */
 function actions(w, card, step, cover) {
-  const sz = cover ? 'cover' : null, ed = card.editing, paused = w.rest && w.rest.pausedAt, done = card.done;
+  const sz = cover ? 'cover' : null, ed = card.editing, lg = card.log[step.id], paused = w.rest && w.rest.pausedAt, done = card.done;
   const IB = (name, icon, label, on, extra = {}) => A(name, EZ().IconButton({ icon, label, size: sz, ...extra }), on ? '' : ' class="dis"');
   const warmLeft = !ed && !done && card.steps.some((s) => isWarm(s) && !s.aux && !card.log[s.id]);
   return [
     paused ? IB('resume', 'play', 'Resume', true, { active: true }) : IB('pause', 'pause', 'Pause', !!w.rest),
-    IB('skip', 'skip', 'Skip', !done && !ed && !step.aux),
-    IB('skipWarmups', 'skip-all', 'Skip warm-ups', warmLeft),
+    IB('skip', 'skip', 'Skip set', !done && !step.aux && (!ed || (!!lg && lg.status !== 'skipped'))),   // editing a logged set: skips it (D1)
+    ed && !step.aux && lg ? IB('notDone', 'undo', 'Not done', !done, { tone: 'red' })       // the Skip warm-ups slot is dimmed while editing, so it carries Not done (D1)
+      : IB('skipWarmups', 'skip-all', 'Skip warm-ups', warmLeft),
     IB('addSet', 'plus', '+ Set', !ed),
     IB('deleteAux', 'close', 'Delete set', !done && !!step.aux, { tone: 'red' }),
     IB('openSwap', 'swap', 'Swap', !done && !!step.accessory),
@@ -93,8 +94,9 @@ function actions(w, card, step, cover) {
  *  accessory, and is simply absent otherwise (the three dimmed buttons it replaces only took room from the plates). */
 function coverActions(w, card, step) {
   const all = actions(w, card, step, true);   // [pause, skip, skipWarmups, addSet, deleteAux, swap]
-  const warmLeft = !all[2].includes('class="dis"');           // false while correcting a set, and once the lift is done
-  const ctx = card.done ? '' : step.aux ? all[4] : warmLeft ? all[2] : step.accessory ? all[5] : '';   // Delete set and Swap work while correcting too
+  const notDone = card.editing && !step.aux && !!card.log[step.id];     // D1: Not done takes the fourth slot while a logged set is open
+  const warmLeft = !notDone && !all[2].includes('class="dis"');   // false while correcting a set, and once the lift is done
+  const ctx = card.done ? '' : step.aux ? all[4] : notDone ? all[2] : warmLeft ? all[2] : step.accessory ? all[5] : '';   // Delete set and Swap work while correcting too
   return [all[0], all[1], all[3], ctx];
 }
 
@@ -111,7 +113,7 @@ export function renderRing(app, cover, now) {
     h += `<header class="wk-head">${A('cards', EZ().Button({ label: 'Cards', icon: 'back', variant: 'secondary' }))}` +
       `<div class="mid"><span class="heading">${esc(card.name)}</span><span class="meta muted">${esc(sub)}</span></div>` +
       (card.editing ? A('cancelEdit', EZ().Button({ label: 'Cancel', icon: 'close', variant: 'secondary' })) : `<span class="ez-num num-sm muted2">${pos} / ${card.steps.length}</span>`) + '</header>';
-    h += `<div class="abs" style="left:16px;top:98px;width:379px;height:379px">${rg}${syncPill(app.syncView)}<div class="abs" style="inset:21%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center">${centre(w, card, step, false)}</div></div>`;
+    h += `<div class="abs" style="left:16px;top:98px;width:379px;height:379px">${rg}${syncPill(app.syncView)}<div class="abs ring-centre" style="inset:21%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center">${centre(w, card, step, false)}</div></div>`;
     if (rv) h += restChip(rv, false);   // the chip's slot sits in the ring box's empty top margin and is fixed, resting or not: nothing moves when a rest starts
     h += `<div class="abs" style="left:16px;right:16px;top:467px;display:flex;flex-direction:column;gap:8px">${card.done ? '' : (bw ? '' : weightStepper(step, card.draft)) + repsStepper(step, card.draft, 'compact')}</div>`;
     h += `<div class="abs" style="left:16px;right:16px;top:${bw ? 540 : 600}px;bottom:174px;display:flex;align-items:center;min-height:0;overflow:hidden">${platePanel(w, card, step, false)}</div>`;
@@ -120,7 +122,7 @@ export function renderRing(app, cover, now) {
       (card.done ? A('cards', EZ().Button({ label: 'Back to cards', icon: 'check', variant: 'primary', size: 'lg', block: true }), ' style="flex:1;display:flex"')
         : A('complete', EZ().Button({ label: card.editing ? 'Save set' : 'Complete set', icon: 'check', variant: 'primary', size: 'lg', block: true }), ' style="flex:1;display:flex"')) + '</div>';
   } else {
-    h += `<div class="abs" style="left:6px;top:22px;width:300px;height:300px">${rg}${syncPill(app.syncView)}<div class="abs" style="inset:22%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center">${centre(w, card, step, true)}</div></div>`;
+    h += `<div class="abs" style="left:6px;top:22px;width:300px;height:300px">${rg}${syncPill(app.syncView)}<div class="abs ring-centre" style="inset:22%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center">${centre(w, card, step, true)}</div></div>`;
     if (rv) h += restChip(rv, true);
     h += `<div class="abs acts" style="left:312px;right:6px;top:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:4px;column-gap:6px">${coverActions(w, card, step).join('')}</div>`;
     if (card.done) h += '';
