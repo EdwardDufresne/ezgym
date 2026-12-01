@@ -21,7 +21,7 @@ export const STATE_VERSION = 2;
 const WARM = new Set(['bar', 'warmup']);
 const UNDO_MS = 8000;
 /** Actions that leave a held accessory_added alone: navigation, the rest clock and edits of an unlogged draft. */
-const HOLD_ADD_OK = new Set(['focus', 'next', 'prev', 'ringNav', 'openCard', 'cards', 'view', 'undo', 'pause', 'resume', 'buzzed', 'step', 'open', 'back', 'cancelEdit']);
+const HOLD_ADD_OK = new Set(['focus', 'next', 'prev', 'ringNav', 'openCard', 'cards', 'view', 'undo', 'pause', 'resume', 'buzzed', 'step', 'open', 'cancelEdit']);
 export const DOUBLE_TAP_MS = 400;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -189,22 +189,6 @@ export function nextUndone(w, from) {
   return n;
 }
 
-/** The set the ring's Back button reopens for correction (the one before the current set; the last one once the lift is done), or null at the first. */
-export function backTarget(card) {
-  const i = card.done ? card.steps.length - 1 : card.cur - 1;
-  return i >= 0 ? card.steps[i] : null;
-}
-
-/** Back's label: the set it opens ("Set 1", "FSL 2", "Warm 2", "Bar"). Warm-ups and the empty bar are shortened so the label fits the 72 px
- *  cover button and leaves "Complete set" its room on the open screen; a partner accessory set (its name would not fit) reads by the
- *  last word of the exercise ("Pull 2"). */
-export function backLabel(card) {
-  const s = backTarget(card);
-  if (!s) return 'Back';
-  if (s.partnerOf) { const w = shortName(s.name).split(' ').pop().toLowerCase(); return w[0].toUpperCase() + w.slice(1) + ' ' + s.n; }
-  return s.label.replace(/^Warm-up /, 'Warm ').replace('Empty bar', 'Bar');
-}
-
 /** The set after the current one, for the cover's "Next" line: label, the numbers it will open on (an accessory keeps the weight
  *  being lifted when it is the same exercise), AMRAP flag. Null on the last open set. */
 export function nextAfter(card) {
@@ -298,13 +282,6 @@ export function reduce(state, a, ctx = {}) {
         w.rest = straightIntoPartner ? null : { ...newRest({ now, target: targetFor(w, step, ctx.settings), after: step.label }), card: card.key };
       }
       finishCard(w, card, idx, !wasEditing);
-      return { w, events };
-    }
-    case 'back': {
-      if (!card) return noop();
-      if (card.done) return { w: (goTo(w, card, card.steps.length - 1), w), events };
-      if (card.cur === 0) return noop();
-      goTo(w, card, card.cur - 1);
       return { w, events };
     }
     case 'open': {

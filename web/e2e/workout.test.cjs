@@ -174,10 +174,11 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await click('addSet'); await page.waitForTimeout(200);
       await shot('09-ring-aux-added');
       await tap('complete');                                    // the AMRAP set itself (12 reps)
-      // continue to the squat FSL, then correct the previous set with Back
+      // continue to the squat FSL, then correct the previous set by tapping its dot
       await logCard('squat:supplemental:1');
-      await click('back'); await page.waitForTimeout(200); await shot('10-ring-correcting'); await audit('ring correcting');
-      await click('cancelEdit');                                // Back + Cancel leaves it alone
+      { const w0 = await kvGet(page, 'workout'); await page.locator(`.ez-ring-set[data-i="${w0.cards[w0.focus].cur - 1}"]`).click(); }   // tap the previous set's ring dot
+      await page.waitForTimeout(200); await shot('10-ring-correcting'); await audit('ring correcting');
+      await click('cancelEdit');                                // dot + Cancel leaves it alone
       await page.locator('.ez-ring-set[data-i="6"]').click(); // tapping a ring dot opens that set (the AMRAP set) for correcting
       await page.locator('[data-a="reps"] .ez-step__btn').nth(0).click();
       await tap('complete');
@@ -389,7 +390,7 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
 }
 
 for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { width: 480, height: 565 }]]) {
-  test(`ring: every Skip has an undo strip, Back names its set, the cover shows a fourth action only where it applies, ${size} screen`, async () => {
+  test(`ring: every Skip has an undo strip, there is no back-a-set button, the cover shows a fourth action only where it applies, ${size} screen`, async () => {
     const rig = await harness.start({ webDir: WEB });
     const browser = await chromium.launch();
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
@@ -399,19 +400,17 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
     const click = async (a) => { await page.waitForTimeout(450); await page.locator(`[data-a="${a}"]`).first().click(); };
     const text = async () => (await page.locator('#app').innerText()).replace(/\s+/g, ' ');
     const wk = () => kvGet(page, 'workout');
-    const backLabel = async () => (await page.locator('[data-a="back"]').first().innerText()).replace(/\s+/g, ' ').trim();
     try {
       await page.goto(rig.url); await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
       await until(() => page.locator('[data-a="start"]').count(), 'Start');
       await click('start'); await until(async () => (await screen()) === 'cards', 'cards');
       await click('openCard'); await until(async () => (await screen()) === 'ring', 'ring');
-      // U26: nothing before the first set; afterwards Back names the set it reopens, with the undo arrow (the chevron is Cards)
-      assert.equal(await backLabel(), 'Back');
+      // Edward 11-30: no back-a-set button (a ring dot reopens a set); its slot stays empty so Done / Complete set does not move
+      assert.equal(await page.locator('[data-a="back"]').count(), 0, 'no back-a-set button');
+      assert.equal(await page.locator('.slot-empty').count(), 1, 'the old Back slot is kept empty');
       await click('complete'); await until(async () => (await wk()).cards[0].cur === 1, 'bar logged');
-      assert.equal(await backLabel(), 'Bar');
-      assert.equal(await page.locator('[data-a="back"] svg').count(), 1);
+      assert.equal(await page.locator('[data-a="back"]').count(), 0);
       await click('complete'); await until(async () => (await wk()).cards[0].cur === 2, 'warm-up 1 logged');
-      assert.equal(await backLabel(), 'Warm 1');
       // U34: the cover has Pause, Skip and + Set always, and Skip warm-ups here (warm-ups are left); no dimmed Delete set / Swap
       if (cover) {
         assert.equal(await page.locator('.acts [data-a="skipWarmups"]').count(), 1);

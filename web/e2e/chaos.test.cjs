@@ -206,7 +206,7 @@ async function runSeed(seed, opts = {}) {
       const c = prof.complete;
       add(c, { k: 'click', a: 'complete', settle: rng() < 0.7 }); add(c * 0.12, { k: 'dbl', a: 'complete', gap: rng() < 0.5 ? 0 : 120 });
       add(9, { k: 'step', f: 'reps', d: rng() < 0.5 ? -1 : 1, n: 1 + Math.floor(rng() * 3) }); add(8, { k: 'step', f: 'weight', d: rng() < 0.5 ? -1 : 1, n: 1 + Math.floor(rng() * 2) });
-      add(6, { k: 'click', a: 'back' }); add(4, { k: 'click', a: 'cancelEdit' }); if (inf.dots) add(6, { k: 'dot', i: Math.floor(rng() * inf.dots) });
+      add(4, { k: 'click', a: 'cancelEdit' }); if (inf.dots) add(6, { k: 'dot', i: Math.floor(rng() * inf.dots) });
       add(5, { k: 'click', a: 'skip' }); add(2.5, { k: 'click', a: 'skipWarmups' }); add(6, { k: 'click', a: 'addSet' }); add(3.5, { k: 'click', a: 'deleteAux' });
       add(3, { k: 'click', a: 'pause' }); add(3, { k: 'click', a: 'resume' }); add(3.5, { k: 'click', a: 'cards' }); add(2, { k: 'click', a: 'prev' }); add(2, { k: 'click', a: 'next' });
       add(3, { k: 'swipe', x0: 330, x1: 120 }); add(3, { k: 'swipe', x0: 120, x1: 330 }); add(4, { k: 'click', a: 'openSwap' }); add(inf.undo ? 8 : 1, { k: 'undo' }); add(1.6, { k: 'click', a: 'endAsk' });

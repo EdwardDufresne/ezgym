@@ -125,6 +125,7 @@ async function playSession(browser, size, vp, issues, log) {
   const pendingN = async () => (await outboxRows(page)).filter((e) => e.status === 'pending').length;
   const cur = async () => { const w = await wk(); const c = w.cards[w.focus]; return { w, c, s: c.steps[c.cur] }; };
   const tap = async (sel, opt) => { await page.locator(sel).first().tap({ timeout: 6000, ...opt }); };
+  const dotBack = async () => { const { c } = await cur(); await page.locator(`.ez-ring-set[data-i="${c.cur - 1}"] .ez-ring-hit`).tap({ force: true }); await sleep(200); };   // the previous set's ring dot (there is no Back button)
   const act = async (a) => { await tap(`[data-a="${a}"]`); await sleep(160); };
   const ready = async () => { await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 15000 }); };
   const tch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
@@ -387,8 +388,8 @@ async function playSession(browser, size, vp, issues, log) {
   const squatHooks = {
     // after warm-up 2: Back -> correct it (weight and reps), Save
     'post:squat:warmup:2': async () => {
-      await act('back');
-      const { c } = await cur(); ck(c.editing && c.steps[c.cur].id === 'squat:warmup:2', `${size} Back opens warm-up 2 for correcting`);
+      await dotBack();
+      const { c } = await cur(); ck(c.editing && c.steps[c.cur].id === 'squat:warmup:2', `${size} the previous dot opens warm-up 2 for correcting`);
       await sleep(250); await shot('squat-back-editing'); await audit('squat back editing');
       ck((await restNow()) != null, `${size} rest keeps running while correcting`);
       await stepWeight(-1, 1);               // 115 -> 110
@@ -401,7 +402,7 @@ async function playSession(browser, size, vp, issues, log) {
     // after warm-up 3: Back + Cancel (nothing changes), then a ring dot + change + Cancel
     'post:squat:warmup:3': async () => {
       const nBefore = (await outboxRows(page)).length + 0;
-      await act('back'); await sleep(200);
+      await dotBack();
       await stepWeight(1, 1); await closeWeight();
       await act('cancelEdit'); await sleep(200);
       let w = await wk(); ck(!w.cards[0].editing && w.cards[0].log['squat:warmup:3'].weight === 145, `${size} Back + Cancel leaves warm-up 3 at 145`);
@@ -660,8 +661,8 @@ async function playSession(browser, size, vp, issues, log) {
   ck((await screen()) === 'cards', `${size} confirming goes back to the cards`);
   // Android back while correcting: cancels the correction first
   await act('openCard'); await until(async () => (await screen()) === 'ring', 'ring again');
-  await act('back'); await sleep(200);
-  ck((await cur()).c.editing, `${size} Back opens the last lateral raise set`);
+  await dotBack();
+  ck((await cur()).c.editing, `${size} the last dot opens the last lateral raise set`);
   await page.evaluate(() => history.back()); await sleep(300);
   ck(!(await cur()).c.editing && (await screen()) === 'ring', `${size} Android back cancels a correction first`);
 

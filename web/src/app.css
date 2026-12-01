@@ -2,6 +2,14 @@
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webkit-user-select: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #app { position: fixed; inset: 0; margin: 0 auto; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
 #app.open { max-width: 411px; }
+/* Bottom safe area. ezgym installs fullscreen, where Chrome on Android reports env(safe-area-inset-bottom) = 0 yet still draws the gesture pill over the page
+   (Android 15 edge-to-edge does the same for standalone PWAs). So the open screen keeps a floor of 20 px clear under anything bottom-anchored (tab bar, sheets);
+   a real inset (gesture bar reported, 3-button nav) wins when it is larger. The cover screen has its own band layout and needs none. */
+#app { --sab: max(env(safe-area-inset-bottom, 0px), 20px); }
+#app.cover { --sab: 0px; }
+.ez-tabbar { padding-bottom: var(--sab); }
+.ez-sheet { padding-bottom: calc(var(--space-4) + var(--sab)); }
+.cover .ez-sheet { padding-bottom: 6px; }
 #app.cover { width: 480px; height: 565px; max-width: none; inset: 0 auto auto 50%; transform: translateX(-50%); }
 .abs { position: absolute; }
 .dis { opacity: .3; pointer-events: none; }
@@ -43,8 +51,6 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 .acts .ez-ibtn { width: 100%; }
 .acts .ez-ibtn__lbl { text-align: center; line-height: 14px; text-wrap: balance; }
 /* cover Back names its set on one line inside the 72 px button: "Warm 1", "FSL 2" and the longer ones a size down */
-.cover .band [data-a="back"] .ez-btn { white-space: nowrap; }
-.cover .band [data-a="back"].is-long .ez-btn { font-size: 18px; }
 .edit2 .ez-step { grid-template-columns: 72px 1fr 72px; gap: 4px; }
 .edit2 .ez-step__btn { width: 72px; height: 72px; }
 .edit2 .ez-step__val { min-height: 72px; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 4px 2px; }
@@ -72,7 +78,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 /* tabs: bottom bar on the open screen, a strip above the camera band on the cover */
 .tabs-wrap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; }
 .tabs-wrap.is-cover { bottom: auto; top: 337px; }
-.screen.has-tabs { bottom: var(--tabbar-h); }
+.screen.has-tabs { bottom: calc(var(--tabbar-h) + var(--sab)); }
 .cover .screen.has-tabs { bottom: 228px; }
 .cover .ez-tab { min-height: 72px; }
 .cover .tabs-wrap .ez-tabbar { min-height: 72px; }
@@ -325,7 +331,11 @@ span.cards-rest { display: inline-flex; flex-direction: row; align-items: baseli
 /* Ring: the next lift's name sits on its own line and is cut with … (a long accessory name overflowed the cover ring); Back and Complete set never wrap */
 .next-lift { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
 .wt-btn.is-next { max-width: 100%; min-width: 0; }
-[data-a="back"] .ez-btn, [data-a="complete"] .ez-btn { white-space: nowrap; }
-[data-a="back"] .ez-btn--lg { padding-inline: 14px; }
+[data-a="complete"] .ez-btn { white-space: nowrap; }
+[data-a="complete"] .ez-btn--lg { padding-inline: 14px; }
 [data-a="complete"], [data-a="complete"] .ez-btn { min-width: 0; }
 .next-cap { max-width: 100%; overflow-wrap: anywhere; }
+
+/* AMRAP label: violet, inside the ring's inner box in every state (on the cover's rest button it replaces the "+ change" line) */
+.amrap-lbl, .wt-btn .wt-hint.amrap-lbl { color: var(--amrap); max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+.slot-empty { flex: none; width: 112px; }

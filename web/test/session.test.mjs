@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { backLabel, nextAfter, buildCards, startWorkout, reduce, firstOpen, summary, ringFor, isActive, stepsOf, nextUndone, platesFor } from '../src/logic/session.js';
+import { nextAfter, buildCards, startWorkout, reduce, firstOpen, summary, ringFor, isActive, stepsOf, nextUndone, platesFor } from '../src/logic/session.js';
 import { nextIsStale } from '../src/ui/today.js';
 import { loggedCount, discardWorkout } from '../src/logic/session.js';
 import { restView, buzzDue, newRest, mmss } from '../src/logic/rest.js';
@@ -184,11 +184,11 @@ test('AUX sets: logging emits aux_set_added, editing sends one aux_set_corrected
   assert.deepEqual(o.events, []);
 });
 
-test('back re-opens a logged set for correction; saving emits set_corrected and does not restart the rest', () => {
+test('opening a logged set (a tapped ring dot) for correction; saving emits set_corrected and does not restart the rest', () => {
   let { w } = fresh();
   w = run(w, { type: 'openCard' }, { type: 'complete' }, { type: 'complete' }).w;
   const restBefore = JSON.stringify(w.rest);
-  w = R(w, { type: 'back' }).w;
+  w = R(w, { type: 'open', i: 1 }).w;
   const c = w.cards[0];
   assert.equal(c.editing, true); assert.equal(c.cur, 1);
   w = R(w, { type: 'step', field: 'reps', dir: -1 }).w;
@@ -220,7 +220,7 @@ test('skip and skip warm-ups emit skipped events for this lift only; Skip is off
   const s = R(r.w, { type: 'skip' });
   assert.deepEqual(s.events.map((e) => [e.type, e.payload.slot]), [['set_skipped', 'squat:work:1']]);
   assert.equal(R(s.w, { type: 'skipWarmups' }).events.length, 0);
-  const e = R(R(s.w, { type: 'back' }).w, { type: 'skip' });
+  const e = R(R(s.w, { type: 'open', i: 0 }).w, { type: 'skip' });
   assert.equal(e.events.length, 0);
 });
 
@@ -589,21 +589,11 @@ test('U2: Skip warm-ups says how many and Undo brings every one of them back; on
   assert.equal(R(one, { type: 'skipWarmups' }).w.undo.text, 'Skipped 1 warm-up');
 });
 
-test('U26: Back names the set it reopens (Set 1, Warm 2, Bar: short enough for the 72 px cover button), Back at the first set', () => {
+test('the ring has no back-a-set action any more: tapping a dot (open) is the only way to a previous set', () => {
   let { w } = fresh();
   w = R(w, { type: 'openCard' }).w;
-  const c0 = () => w.cards[0];
-  assert.equal(backLabel(c0()), 'Back');                                           // nothing before the first set
-  w = R(w, { type: 'complete' }).w; w = R(w, { type: 'complete' }).w;                     // bar, warm-up 1 logged; now on warm-up 2
-  assert.equal(backLabel(c0()), 'Warm 1');
-  w = R(w, { type: 'skipWarmups' }).w;
-  assert.equal(backLabel(c0()), 'Warm 3');
-  const first = R(fresh().w, { type: 'openCard' }).w; first.cards[0].cur = 1;
-  assert.equal(backLabel(first.cards[0]), 'Bar');
-  const work = JSON.parse(JSON.stringify(c0())); work.cur = work.steps.findIndex((s) => s.slot === 'squat:work:2');
-  assert.equal(backLabel(work), 'Set 1');
-  const done = JSON.parse(JSON.stringify(c0())); done.done = true; done.cur = done.steps.length - 1;
-  assert.equal(backLabel(done), 'Row 5');   // a finished lift: Back reopens its last set, a superset partner by its exercise
+  const r = R(w, { type: 'back' });
+  assert.equal(r.events.length, 0); assert.equal(r.w.cards[0].cur, w.cards[0].cur);
 });
 
 test('U34: the cover\'s Next line is the set after this one, with its numbers; none on the last open set', () => {

@@ -434,7 +434,7 @@ const ACTIONS = {
   pickAdd: (el) => { const row = app.w.catalog.find((c) => c.name === el.dataset.name); return act({ type: 'addAccessory', row }); },
   none: () => {},
 };
-const RING = new Set(['complete', 'back', 'skip', 'skipWarmups', 'addSet', 'deleteAux', 'pause', 'resume', 'cancelEdit', 'cards', 'prev', 'next']);
+const RING = new Set(['complete', 'skip', 'skipWarmups', 'addSet', 'deleteAux', 'pause', 'resume', 'cancelEdit', 'cards', 'prev', 'next']);
 const DIALOG_OK = {
   goHome: () => goHome(),
   leaveRing: () => act({ type: 'cards' }).then(() => { app.dialog = null; render(); }),
