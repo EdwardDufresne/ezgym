@@ -13,10 +13,10 @@
 //   long-names    a program with very long accessory names
 //   storage       IndexedDB blocked
 //
-// Two things a reader of the screenshots must know. (1) On the ring the set display (hero weight x reps, the AMRAP label) only shows
-// while NO rest is running: that is the first set of a workout and the set after a superset partner. Every other set is first seen as
-// "Resting / next set" (those states are reached by real taps). For the static display of warm-up / work / AMRAP sets the walk clears
-// `rest` in the stored workout and reloads (`notes` says so): the rendering is the app's own, only the clock is gone.
+// Two things a reader of the screenshots must know. (1) Resting changes nothing about the ring: after Done it shows the NEXT set exactly as
+// the set screen does, with the rest clock as a chip above the ring (grey and filling, green READY with the overtime after the target,
+// outlined when paused). The `rest cleared` states drop the stored rest and reload to show the same set with no chip (the first set of a
+// workout and the set after a superset partner look like that naturally); `rest backdated` states move the rest's start so it is READY.
 // (2) On the cover the camera band is the BOTTOM 156 px (y 409..565), see core.cjs.
 const path = require('path');
 const core = require('./core.cjs');
@@ -61,12 +61,19 @@ function flow(t) {
     await until(async () => (await t.screen()) === 'ring', 'ring after reload');
     await page.waitForTimeout(150);
   }
+  /** Move the running rest's start back so it is `extra` seconds past its target (READY), and reload. */
+  async function overtimeRest(extra = 5) {
+    const w = await wk(); w.rest.startedAt = Date.now() - (w.rest.target + extra) * 1000; w.rest.buzzes = 2; await kvPut(page, 'workout', w);
+    await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+    await until(async () => (await t.screen()) === 'ring', 'ring after reload');
+    await page.waitForTimeout(150);
+  }
   const reps = async (dir, n = 1) => { for (let i = 0; i < n; i++) await page.locator('[data-a="reps"] .ez-step__btn').nth(dir > 0 ? 1 : 0).click(); };
   const toCards = async () => { await t.click('cards'); await until(async () => (await t.screen()) === 'cards', 'cards'); };
   const finishCard = async (id) => { await advanceTo(id); };
-  return { wk, curId, tap, advanceTo, clearRest, reps, toCards, finishCard, cardIndexOf };
+  return { wk, curId, tap, advanceTo, clearRest, overtimeRest, reps, toCards, finishCard, cardIndexOf };
 }
-const CLEAR = 'rest cleared in the stored workout (the set display only shows with no rest running)';
+const CLEAR = 'rest cleared in the stored workout (the same set display, no rest chip)';
 
 /* ------------------------------------------------------------------------------------------------ scenarios */
 async function firstRun(o) {
@@ -274,7 +281,7 @@ async function workoutA(o) {
     await t.click('openCard'); await until(async () => (await t.screen()) === 'ring', 'ring');
     await S('ring', 'empty-bar-first-set', 'first set of the workout: empty bar, no rest running (natural)');
     await f.tap('complete'); await page.waitForTimeout(1200);
-    await S('ring', 'rest-running-warmup-next', 'rest running after the bar set; next = warm-up 1');
+    await S('ring', 'rest-running-warmup-next', 'rest running after the bar set; the ring shows warm-up 1, the chip counts the rest');
     await t.click('pause'); await page.waitForTimeout(300);
     await S('ring', 'rest-paused', 'rest paused (Resume lit)');
     await t.click('resume'); await page.waitForTimeout(200);
@@ -289,7 +296,9 @@ async function workoutA(o) {
     if (cover) await t.click('toggleWeight');
     for (let i = 0; i < 20; i++) await page.locator('[data-a="weight"] .ez-step__btn').nth(1).click();
     await f.tap('complete'); await page.waitForTimeout(1500);
-    await S('ring', 'rest-before-amrap', 'rest running, next = the AMRAP set (natural)');
+    await S('ring', 'rest-before-amrap', 'rest running, the ring shows the AMRAP set (natural)');
+    await f.overtimeRest(5);
+    await S('ring', 'amrap-ready-overtime', 'rest backdated 5 s past the target: green READY chip with +0:05, the AMRAP set on the ring');
     await f.clearRest();
     await S('ring', 'amrap-at-minimum', 'AMRAP 5+ at the target; ' + CLEAR);
     await f.reps(1, 3);

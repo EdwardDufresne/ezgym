@@ -11,29 +11,30 @@ const weightText = (step, weight) => (step.equipment === 'bodyweight' ? 'BW' : w
 const handText = (step, weight) => weightText(step, weight) + (step.equipment === 'powerblock' && weight != null ? '/hand' : '');
 const unitOf = (step) => (step.equipment === 'powerblock' ? 'lb / hand' : 'lb');
 
-function centre(w, card, step, cover, now) {
-  const d = card.draft, rv = restView(w.rest, now);
+/** The rest clock: a slim chip above the ring (fixed slot, drawn only while a rest runs). Grey and filling while resting, green READY at the target
+ *  with the overtime counting up, outlined while paused. ticker() in main.js repaints the numbers in place; a change of phase re-renders. */
+export function restPhase(rv) { return rv.paused ? 'paused' : rv.over ? 'over' : 'resting'; }
+function restChip(rv, cover) {
+  const ph = restPhase(rv), pct = rv.target > 0 ? Math.min(1, rv.elapsed / rv.target) : 1;
+  const pos = cover ? 'left:44px;top:0;width:210px' : 'left:66px;top:72px;width:280px';
+  return `<div class="rchip is-${ph}" data-rest-chip data-phase="${ph}" role="timer" aria-label="Rest" style="${pos}"><i class="rchip-fill" data-rc="fill" style="width:${(pct * 100).toFixed(1)}%"></i>` +
+    `<span class="rchip-in"><span class="caps rchip-lbl" data-rc="lbl">${ph === 'paused' ? 'Paused' : ph === 'over' ? 'Ready' : 'Rest'}</span><b class="ez-num rchip-t" data-rc="elapsed">${mmss(rv.elapsed)}</b>` +
+    `<span class="meta rchip-target" data-rc="target">/ ${mmss(rv.target)}</span><b class="ez-num rchip-over" data-rc="over">${rv.over && rv.elapsed > rv.target ? '+' + mmss(rv.elapsed - rv.target) : ''}</b></span></div>`;
+}
+
+/** The ring's centre is always the set on screen: caption, weight, reps, the AMRAP target. Resting changes nothing here. */
+function centre(w, card, step, cover) {
+  const d = card.draft;
   if (card.done) return `<span class="caps muted">All sets logged</span><span class="label">Tap a dot to correct a set</span>`;
   const amrapLbl = step.amrap ? (step.amrapText || 'AMRAP') : '';
-  if (rv && !card.editing) {
-    const from = w.rest && w.rest.card && w.rest.card !== card.key ? `<span class="caps next-lift">${esc(card.name)}</span>` : '';   // the rest began on another lift: say which one this is (own line, cut with … so a long name never spills out of the ring)
-    const nextLine = (cover && step.amrap
-      ? `<span class="caps muted next-cap">Next · <span class="amrap-lbl" data-amrap-label>AMRAP</span></span>`   // cover: the AMRAP word replaces the set number, so the box stays one line shorter and clear of the star
-      : `<span class="caps muted next-cap">Next · ${esc(step.label)}</span>`) + from + `<span class="ez-num num-md" data-next-set>${cover ? weightText(step, d.weight) : handText(step, d.weight)} × ${d.reps}${step.amrap && d.reps === step.reps ? '+' : ''}</span>`;
-    return EZ().TimerDisplay({ elapsed: mmss(rv.elapsed), target: mmss(rv.target), over: mmss(Math.max(0, rv.elapsed - rv.target)), state: rv.paused ? 'paused' : rv.over ? 'over' : 'resting' }) +
-      (cover ? `<span class="cv-rest-lift" aria-hidden="true"></span><span class="wt-btn is-next${step.amrap ? ' is-amrap' : ''}" data-a="toggleWeight" role="button" aria-label="Change the next set's weight or reps" data-weight>${nextLine}` +
-        (step.amrap ? '' : `<span class="wt-hint caps">${EZ().icon('plus', 14)} change</span>`) + '</span>'
-        : nextLine + (amrapLbl ? `<span class="caps amrap-lbl" data-amrap-label>${esc(amrapLbl)}</span>` : ''));
-  }
-  const lbl = ((card.editing ? 'Editing ' : '') + (step.amrap && !cover ? `${step.label} · ${amrapLbl}` : step.label)).toUpperCase();   // cover: the AMRAP label sits in the weight button (below), the lift name is the ring's own arc label, a long caption wrapped over the dots
+  const lbl = ((card.editing ? 'Editing ' : '') + step.label).toUpperCase();   // cover: the AMRAP label sits in the weight button (below), the lift name is the ring's own arc label, a long caption wrapped over the dots
   const missed = step.amrap && d.reps < step.reps;
   const reps = step.amrap ? (d.reps === step.reps ? d.reps + '+' : d.reps) : step.repsMax ? `${d.reps}<span style="font-size:.5em;color:var(--ink-3)"> /${step.reps}–${step.repsMax}</span>` : d.reps;
   const rc = missed ? 'var(--red)' : step.amrap ? 'var(--amrap)' : 'var(--ink)';
-  const rt = card.editing && rv ? `<span class="meta rest-tick muted">Rest <b class="ez-num" style="color:var(--ink-2)">${mmss(rv.elapsed)}</b>${rv.paused ? ' · paused' : ''}</span>` : '';
   return `<span class="caps" style="color:${card.editing ? 'var(--ink)' : step.amrap ? 'var(--amrap)' : 'var(--ink-3)'}">${esc(lbl)}</span>` +
-    (cover ? `<span class="wt-btn" data-a="toggleWeight" role="button" aria-label="Change the weight" data-weight><span class="ez-num num-xl">${weightText(step, d.weight)}</span>${step.amrap ? `<span class="wt-hint caps amrap-lbl" data-amrap-label>AMRAP</span>` : '<span class="wt-hint caps">lb ±</span>'}</span>` : `<span class="ez-num num-hero" data-weight>${weightText(step, d.weight)}</span>`) +
+    (cover ? `<span class="wt-btn" data-a="toggleWeight" role="button" aria-label="Change the weight" data-weight><span class="ez-num num-xl">${weightText(step, d.weight)}</span>${step.amrap ? `<span class="wt-hint caps amrap-lbl" data-amrap-label>AMRAP</span>` : '<span class="wt-hint caps">lb ±</span>'}</span>` : `<span class="ez-num num-hero" data-weight>${weightText(step, d.weight)}</span>` + (amrapLbl ? `<span class="caps amrap-lbl" data-amrap-label>${esc(amrapLbl)}</span>` : '')) +
     `<span style="display:flex;align-items:baseline;gap:6px"><span class="meta muted">${step.equipment === 'bodyweight' ? '' : unitOf(step) + ' '}×</span><span class="ez-num ${cover ? 'num-md' : 'num-lg'}" style="color:${rc}">${reps}</span></span>` +
-    (step.amrap ? `<span class="amrap-tgt" style="color:${missed ? 'var(--red)' : 'var(--amrap)'}"><span class="meta">${missed ? 'missed · min' : 'beat'}</span><span class="ez-num num-md" data-amrap-target>${step.reps}</span></span>` : '') + rt;
+    (step.amrap ? `<span class="amrap-tgt" style="color:${missed ? 'var(--red)' : 'var(--amrap)'}"><span class="meta">${missed ? 'missed · min' : 'beat'}</span><span class="ez-num num-md" data-amrap-target>${step.reps}</span></span>` : '');
 }
 
 function repsStepper(step, d, size) {
@@ -99,7 +100,7 @@ function coverActions(w, card, step) {
 
 export function renderRing(app, cover, now) {
   const w = app.w, card = w.cards[w.focus], step = card.steps[card.cur];
-  const ring = ringFor(w, card);
+  const ring = ringFor(w, card), rv = card.done ? null : restView(w.rest, now);
   const rg = EZ().SetRing({ sets: ring, id: 'w', label: card.name });
   const pos = card.cur + 1;
   const sub = card.done ? 'All sets logged' : card.editing ? 'Correcting a logged set' : w.rest ? `Resting · next ${step.label}` : step.label;
@@ -110,7 +111,8 @@ export function renderRing(app, cover, now) {
     h += `<header class="wk-head">${A('cards', EZ().Button({ label: 'Cards', icon: 'back', variant: 'secondary' }))}` +
       `<div class="mid"><span class="heading">${esc(card.name)}</span><span class="meta muted">${esc(sub)}</span></div>` +
       (card.editing ? A('cancelEdit', EZ().Button({ label: 'Cancel', icon: 'close', variant: 'secondary' })) : `<span class="ez-num num-sm muted2">${pos} / ${card.steps.length}</span>`) + '</header>';
-    h += `<div class="abs" style="left:16px;top:76px;width:379px;height:379px">${rg}${syncPill(app.syncView)}<div class="abs" style="inset:21%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center">${centre(w, card, step, false, now)}</div></div>`;
+    h += `<div class="abs" style="left:16px;top:98px;width:379px;height:379px">${rg}${syncPill(app.syncView)}<div class="abs" style="inset:21%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center">${centre(w, card, step, false)}</div></div>`;
+    if (rv) h += restChip(rv, false);   // the chip's slot sits in the ring box's empty top margin and is fixed, resting or not: nothing moves when a rest starts
     h += `<div class="abs" style="left:16px;right:16px;top:467px;display:flex;flex-direction:column;gap:8px">${card.done ? '' : (bw ? '' : weightStepper(step, card.draft)) + repsStepper(step, card.draft, 'compact')}</div>`;
     h += `<div class="abs" style="left:16px;right:16px;top:${bw ? 540 : 600}px;bottom:174px;display:flex;align-items:center;min-height:0;overflow:hidden">${platePanel(w, card, step, false)}</div>`;
     h += `<div class="abs acts" style="left:8px;right:8px;bottom:100px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:start">${actions(w, card, step, false).join('')}</div>`;
@@ -118,7 +120,8 @@ export function renderRing(app, cover, now) {
       (card.done ? A('cards', EZ().Button({ label: 'Back to cards', icon: 'check', variant: 'primary', size: 'lg', block: true }), ' style="flex:1;display:flex"')
         : A('complete', EZ().Button({ label: card.editing ? 'Save set' : 'Complete set', icon: 'check', variant: 'primary', size: 'lg', block: true }), ' style="flex:1;display:flex"')) + '</div>';
   } else {
-    h += `<div class="abs" style="left:6px;top:6px;width:300px;height:300px">${rg}${syncPill(app.syncView)}<div class="abs" style="inset:22%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center">${centre(w, card, step, true, now)}</div></div>`;
+    h += `<div class="abs" style="left:6px;top:22px;width:300px;height:300px">${rg}${syncPill(app.syncView)}<div class="abs" style="inset:22%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center">${centre(w, card, step, true)}</div></div>`;
+    if (rv) h += restChip(rv, true);
     h += `<div class="abs acts" style="left:312px;right:6px;top:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:4px;column-gap:6px">${coverActions(w, card, step).join('')}</div>`;
     if (card.done) h += '';
     else if (edit) {

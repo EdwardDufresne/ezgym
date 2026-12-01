@@ -11,7 +11,7 @@
 //       of view by the screen / sheet / deck, elements under a scrim or sheet (the dialog's own buttons count, not the page behind it),
 //       and controls only partly scrolled into view (reported in the sidecar as "partial"; the same control is measured whole where it
 //       fits on screen). No inline-prose-link exemption was needed: the build has none.
-//  2. Main numbers: the weight, reps, rest timer and next-set number on the ring, the big number on lift cards and the results on
+//  2. Main numbers: the weight and reps on the ring (always the set on screen, rest or not), the rest chip's digits (floor 28 px), the big number on lift cards and the results on
 //     Workout complete have a rendered font-size at or above the FONT_FLOOR in ux/core.cjs.
 //  3. Contrast: every visible text node is at least 4.5:1 against the colour it really sits on (computed colour with opacity, over the
 //     translucent / opaque backgrounds found walking up the ancestors). Inert dimmed controls (pointer-events:none and opacity < .9)

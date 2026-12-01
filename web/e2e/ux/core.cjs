@@ -105,17 +105,17 @@ function measureInPage({ cover, band }) {
     if (cover && cl.y0 < 156) out.band.topHits.push({ kind: 'control', name: rec.name, y0: round(cl.y0), y1: round(cl.y1) });
   }
 
-  /* ---- ring overlap: the ring's centre content (caption, AMRAP label, weight box, timer) must never cross a set marker (dot / star) */
+  /* ---- ring overlap: the ring's centre content (caption, AMRAP label, weight box) must never cross a set marker (dot / star) */
   {
     const marks = [...document.querySelectorAll('.ez-ring-set')].map((g) => {
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       for (const c of g.children) { if (c.classList.contains('ez-ring-hit')) continue; const r = c.getBoundingClientRect(); if (!r.width) continue; x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); }
       return { i: g.getAttribute('data-i'), x0, y0, x1, y1 };
     }).filter((m) => m.x1 > m.x0);
-    const centreBox = [...document.querySelectorAll('div.abs')].find((d) => /^2[12]%|^22%/.test(d.style.inset || '') && !hidden(d));
+    const centreBox = [...document.querySelectorAll('div.abs')].find((d) => /^2[12]%/.test(d.style.inset || '') && !hidden(d));
     out.ringOverlap = [];
     if (centreBox && marks.length && !document.querySelector('.ez-sheet, .ez-scrim, .toast-wrap .ez-toast')) {
-      const subs = [...centreBox.querySelectorAll('.caps, .wt-btn, .ez-timer, .ez-timer *, [data-amrap-label]')].filter((e) => !hidden(e) && !(e.closest('.ez-timer') === e) && (e.children.length === 0 || !e.closest('.ez-timer')) && (e.textContent.trim() || e.classList.contains('wt-btn')));   // the timer is measured by its leaf text (a block's union box spans the corner gaps)
+      const subs = [...centreBox.querySelectorAll('.caps, .wt-btn, [data-amrap-label]')].filter((e) => !hidden(e) && (e.textContent.trim() || e.classList.contains('wt-btn')));   // the timer is measured by its leaf text (a block's union box spans the corner gaps)
       for (const e of subs) {
         // text spans: use the text's own box (a block span is as wide as its parent)
         const rg = document.createRange(); rg.selectNodeContents(e);
@@ -147,14 +147,11 @@ function measureInPage({ cover, band }) {
   if (wt && !wt.closest('.is-next')) {
     addNum('weight', wt);
     const centre = (wt.closest('[data-weight]').parentElement || document.body);
-    for (const n of centre.querySelectorAll('.ez-num')) if (n !== wt && !wt.contains(n) && !n.closest('.ez-timer')) addNum('reps', n);
+    for (const n of centre.querySelectorAll('.ez-num')) if (n !== wt && !wt.contains(n) ) addNum('reps', n);
   }
-  const tm = document.querySelector('.ez-timer__t');
-  if (tm) {
-    addNum('rest', tm);
-    const centre = tm.closest('.ez-timer').parentElement;
-    for (const n of centre.querySelectorAll('.ez-num')) if (!n.closest('.ez-timer') && n !== tm) addNum('next-set', n);
-  }
+  // the rest chip above the ring (digits read at 1 m: elapsed, and the overtime once it is READY)
+  addNum('rest', document.querySelector('[data-rest-chip] [data-rc="elapsed"]'));
+  addNum('rest', document.querySelector('[data-rest-chip].is-over [data-rc="over"]'));
   for (const n of document.querySelectorAll('.ez-card .ez-num')) addNum('card', n);
   addNum('amrap-target', document.querySelector('[data-amrap-target]'));       // "beat N" in the ring centre (open and cover)
   addNum('cards-rest', document.querySelector('[data-cards-rest] b'));          // the rest timer on the cards header (open chip, cover line)
@@ -216,8 +213,8 @@ async function measure(page, size) {
 /* ------------------------------------------------------------------------------------------------ the floors */
 /** The thresholds (see ux-floors.test.cjs for how they were chosen). Font floors in rendered CSS px, per size. */
 const FONT_FLOOR = {
-  open: { weight: 40, reps: 28, rest: 40, 'next-set': 28, card: 28, result: 28, 'amrap-target': 28, 'cards-rest': 28 },
-  cover: { weight: 40, reps: 28, rest: 40, 'next-set': 28, card: 28, result: 28, 'amrap-target': 28, 'cards-rest': 28 },
+  open: { weight: 40, reps: 28, rest: 28, card: 28, result: 28, 'amrap-target': 28, 'cards-rest': 28 },
+  cover: { weight: 40, reps: 28, rest: 28, card: 28, result: 28, 'amrap-target': 28, 'cards-rest': 28 },
 };
 const CONTRAST_FLOOR = 4.5;
 
@@ -267,7 +264,7 @@ async function scenario(name, { size, onState, onMissing, rigOpts = {}, init = I
   const vp = VIEWPORTS[size];
   const rig = await harness.start({ webDir: WEB, ...rigOpts });
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: +process.env.DSF || 1 });
   const page = await ctx.newPage();
   if (init) await page.addInitScript(init);
   const errors = [];

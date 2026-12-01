@@ -524,7 +524,7 @@ async function playSession(browser, size, vp, issues, log) {
   // the last squat set opens the bench ring in place, the rest timer carrying on and naming the lift; the deck is one tap on Cards
   await until(async () => (await screen()) === 'ring' && (await wk()).focus === 1, 'bench ring after squat');
   await sleep(400);
-  ck(/NEXT · (EMPTY BAR|WARM-UP 1)\s*BENCH PRESS/i.test(await page.locator('#app').innerText()), `${size} the rest line names the next lift`);
+  ck(/bench/i.test((await kvGet(page, 'workout')).cards[1].name), `${size} the bench card is open (the rest chip carries on)`);
   ck(!!(await restNow()), `${size} the rest timer carries on into the bench ring`);
   await shot('ring-bench-after-squat'); await audit('bench ring right after squat');
   await act('cards'); await until(async () => (await screen()) === 'cards', 'cards after squat');
@@ -545,7 +545,7 @@ async function playSession(browser, size, vp, issues, log) {
     await checkPrescribed('bench');
     await complete('bench wu1');
     await sleep(1300);
-    const before = await text(); const t1 = (await page.locator('.ez-timer__t').innerText().catch(() => '0:00'));
+    const before = await text(); const t1 = (await page.locator('[data-rest-chip] [data-rc="elapsed"]').innerText().catch(() => '0:00'));
     const { s: s1 } = await cur(); const r1 = await restNow();
     await page.close(); await attach();
     await page.goto(TARGET); await ready();
@@ -553,7 +553,7 @@ async function playSession(browser, size, vp, issues, log) {
     const { s: s2 } = await cur(); const r2 = await restNow();
     ck(s2.id === s1.id, `${size} kill + reopen: same set (${s1.id} -> ${s2.id})`);
     ck(r1 && r2 && r1.startedAt === r2.startedAt, `${size} kill + reopen: same rest start time`);
-    const t2 = await page.locator('.ez-timer__t').innerText().catch(() => 'none');
+    const t2 = await page.locator('[data-rest-chip] [data-rc="elapsed"]').innerText().catch(() => 'none');
     const sec = (x) => { const [m, s] = x.split(':').map(Number); return m * 60 + s; };
     ck(t2 !== 'none' && sec(t2) >= sec(t1) && sec(t2) - sec(t1) < 15, `${size} kill + reopen: timer continued ${t1} -> ${t2}`);
     void before;
@@ -640,13 +640,13 @@ async function playSession(browser, size, vp, issues, log) {
     await sleep(1200);
     await act('pause'); await sleep(300);
     ck(!!(await restNow()).pausedAt, `${size} Pause pauses the rest`);
-    const tp1 = await page.locator('.ez-timer__t').innerText(); await shot('ring-paused');
-    ck(await page.locator('.ez-timer.is-paused').count(), `${size} timer shows paused`);
+    const tp1 = await page.locator('[data-rest-chip] [data-rc="elapsed"]').innerText(); await shot('ring-paused');
+    ck(await page.locator('[data-rest-chip].is-paused').count(), `${size} timer shows paused`);
     await sleep(1600);
-    const tp2 = await page.locator('.ez-timer__t').innerText();
+    const tp2 = await page.locator('[data-rest-chip] [data-rc="elapsed"]').innerText();
     ck(tp1 === tp2, `${size} paused timer holds still (${tp1} -> ${tp2})`);
     await act('resume'); await sleep(1500);
-    const tp3 = await page.locator('.ez-timer__t').innerText();
+    const tp3 = await page.locator('[data-rest-chip] [data-rc="elapsed"]').innerText();
     ck(tp3 !== tp2, `${size} timer runs again after Resume (${tp2} -> ${tp3})`);
     await complete('lateral raise 2');
   }

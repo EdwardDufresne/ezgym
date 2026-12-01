@@ -76,6 +76,7 @@ test('offline launch: the app starts from the cache and still offers the session
 });
 
 let nextLabel;
+const centreText = (pg) => pg.evaluate(() => document.querySelector('[data-weight]').closest('[data-weight]').parentElement.innerText.replace(/\s+/g, ' ').trim());
 test('logging offline, then killing the tab mid-set: same set, same draft, same rest timer', async () => {
   await click(page, 'start');
   await until(async () => (await view(page)) === 'workout', 'workout view');
@@ -88,16 +89,16 @@ test('logging offline, then killing the tab mid-set: same set, same draft, same 
   await page.locator('[data-a="reps"] .ez-step__btn').nth(1).click();   // draft reps +1 (not logged)
   await page.waitForTimeout(1200);
   const before = await root(page).innerText();
-  nextLabel = (/NEXT · [^\n]+/i.exec(before) || [])[0];
-  assert.ok(nextLabel, 'rest panel shows what is next: ' + before);
-  const restBefore = await page.locator('.ez-timer__t').innerText();
+  assert.equal(await page.locator('[data-rest-chip]').count(), 1, 'the rest chip is up: ' + before);
+  nextLabel = await centreText(page);   // the ring shows the NEXT set exactly as the set screen does
+  assert.match(nextLabel, /\d/, 'the ring shows the next set: ' + nextLabel);
+  const restBefore = await page.locator('[data-rest-chip] [data-rc="elapsed"]').innerText();
   await page.close();                                     // the tab is killed
   page = await newPage();
   await open(page);
   assert.equal(await view(page), 'workout');
-  const after = await root(page).innerText();
-  assert.ok(after.toUpperCase().includes(nextLabel.toUpperCase()), `same set: ${nextLabel}`);
-  const restAfter = await page.locator('.ez-timer__t').innerText();
+  assert.equal(await centreText(page), nextLabel, 'same set after the tab was killed');
+  const restAfter = await page.locator('[data-rest-chip] [data-rc="elapsed"]').innerText();
   const sec = (t) => { const [m, s] = t.split(':').map(Number); return m * 60 + s; };
   assert.ok(sec(restAfter) >= sec(restBefore) && sec(restAfter) - sec(restBefore) < 20, `rest timer continued: ${restBefore} -> ${restAfter}`);
   assert.equal(await pendingCount(page), 4);

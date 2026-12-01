@@ -16,7 +16,7 @@ import { attach as attachSwipe } from './swipe.js';
 import { VERSION } from './version.js';
 import { syncBanner, esc } from './ui/common.js';
 import { renderToday, nextIsStale, reviewOf } from './ui/today.js';
-import { renderRing, stepIndexFromRing } from './ui/ring.js';
+import { renderRing, stepIndexFromRing, restPhase } from './ui/ring.js';
 import { renderCards } from './ui/cards.js';
 import { renderPicker, newPick, afterPicker } from './ui/pickers.js';
 import { renderComplete } from './ui/complete.js';
@@ -612,13 +612,14 @@ function tick() {
   const v = restView(w.rest, t);
   if (!v) return;
   const cr = root.querySelector('[data-cards-rest] b'); if (cr) cr.textContent = mmss(v.elapsed);
-  const rt = root.querySelector('.rest-tick b'); if (rt) rt.textContent = mmss(v.elapsed);
-  const tm = root.querySelector('.ez-timer');
-  if (!tm) return;
-  const want = v.paused ? 'paused' : v.over ? 'over' : 'resting';
-  if (!tm.classList.contains('is-' + want)) return render();
-  tm.querySelector('.ez-timer__t').textContent = mmss(v.elapsed);
-  tm.querySelector('.ez-timer__target').textContent = v.over ? `target ${mmss(v.target)} · +${mmss(v.elapsed - v.target)}` : `/ ${mmss(v.target)}`;
+  const chip = root.querySelector('[data-rest-chip]');
+  if (!chip) return;
+  const want = restPhase(v);
+  if (chip.dataset.phase !== want) return render();   // resting -> ready (green) / paused: the look changes, so draw it afresh
+  const set = (k, txt) => { const el = chip.querySelector(`[data-rc="${k}"]`); if (el && el.textContent !== txt) el.textContent = txt; };
+  set('elapsed', mmss(v.elapsed)); set('target', '/ ' + mmss(v.target));
+  set('over', v.over && v.elapsed > v.target ? '+' + mmss(v.elapsed - v.target) : '');
+  const fill = chip.querySelector('[data-rc="fill"]'); if (fill) fill.style.width = (v.target > 0 ? Math.min(1, v.elapsed / v.target) * 100 : 100).toFixed(1) + '%';
 }
 
 /* ---------- boot ---------- */

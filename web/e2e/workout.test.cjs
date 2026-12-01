@@ -137,14 +137,15 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await page.waitForTimeout(1200);
       await shot('06-ring-rest');
       // reload mid-rest keeps the set and the timer
-      const nextBefore = (/NEXT · [^\n]+/i.exec(await page.locator('#app').innerText()) || [])[0];
-      const t1 = await page.locator('.ez-timer__t').innerText();
-      assert.ok(nextBefore, 'rest shows what is next');
+      const centreText = () => page.evaluate(() => document.querySelector('[data-weight]').closest('[data-weight]').parentElement.innerText.replace(/\s+/g, ' ').trim());
+      const nextBefore = await centreText();
+      const t1 = await page.locator('[data-rest-chip] [data-rc="elapsed"]').innerText();
+      assert.ok(/\d/.test(nextBefore) && await page.locator('[data-rest-chip]').count() === 1, 'the next set is the screen, the rest is a chip: ' + nextBefore);
       await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
       assert.equal(await view(), 'workout'); assert.equal(await screen(), 'ring');
-      assert.ok((await page.locator('#app').innerText()).toUpperCase().includes(nextBefore.toUpperCase()), 'same set after reload');
+      assert.equal(await centreText(), nextBefore, 'same set after reload');
       const sec = (x) => { const [m, s] = x.split(':').map(Number); return m * 60 + s; };
-      const t2 = await page.locator('.ez-timer__t').innerText();
+      const t2 = await page.locator('[data-rest-chip] [data-rc="elapsed"]').innerText();
       assert.ok(sec(t2) >= sec(t1) && sec(t2) - sec(t1) < 15, `timer continued ${t1} -> ${t2}`);
       // the rest timer is a hero number on the cards too (and Print is not in the in-workout header)
       await click('cards'); await until(async () => (await screen()) === 'cards', 'cards mid-rest');
@@ -186,8 +187,9 @@ for (const [size, vp] of [['open', { width: 411, height: 964 }], ['cover', { wid
       await logCard();                                          // rest of squat incl. the AUX set and the rows
       // U32: the last squat set opens the bench ring in place, the rest timer carries on and names the lift
       await until(async () => (await screen()) === 'ring' && (await kvGet(page, 'workout')).focus === 1, 'bench ring straight after squat');
-      assert.match(await page.locator('#app').innerText(), /NEXT · (EMPTY BAR|WARM-UP 1)\s*BENCH PRESS/i, 'the rest line names the next lift');
-      assert.equal(await page.locator('.ez-timer__t').count(), 1, 'the rest timer carries on');
+      assert.match((await kvGet(page, 'workout')).cards[1].name, /bench/i, 'the focused card is the bench');
+      assert.match(await centreText(), /(EMPTY BAR|BAR|WARM-UP 1|WARM 1)/i, 'the rest left over from squat sits on the bench ring\'s first set');
+      assert.equal(await page.locator('[data-rest-chip] [data-rc="elapsed"]').count(), 1, 'the rest timer carries on');
       await shot('11-ring-bench-opens-after-squat'); await audit('ring after the lift hand-over');
       // the deck is one tap away (Cards) and bench is the centred card
       await click('cards'); await until(async () => (await screen()) === 'cards', 'cards after squat');
